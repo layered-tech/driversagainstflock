@@ -106,6 +106,10 @@ test('the Android adapter registers the cluster component through the public API
     const { autoPlayPlatform } = loadModule(
         '../../auto-play-platform.android.js',
         {
+            'react-native': {},
+            '../lib/app-target': { IS_AUTOMOTIVE: false },
+            './automotive/runtime': {},
+            './automotive/native': {},
             './android-auto-map-surface': { AndroidAutoMapSurface() {} },
             './auto-play-cluster-surface': {
                 AutoPlayClusterSurface: ClusterSurface,

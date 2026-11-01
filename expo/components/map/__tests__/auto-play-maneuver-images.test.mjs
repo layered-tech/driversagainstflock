@@ -43,6 +43,7 @@ function makeManeuver(platform, maneuver) {
             context,
         ),
         getAutoPlayManeuverConfig,
+        IS_AUTOMOTIVE: false,
         AndroidAutoMapSurface() {},
         CarPlayMapSurface() {},
         getSelectedDirectionsRouteOption: () => ({ routeKey: 'route' }),

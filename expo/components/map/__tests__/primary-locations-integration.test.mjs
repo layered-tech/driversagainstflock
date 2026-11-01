@@ -44,12 +44,14 @@ describe('Home and Work map search integration', () => {
     test('Android Auto keeps settings visible while switching saved shortcuts to route steps', () => {
         const platform = vm.runInNewContext(
             androidPlatformSource
-                .replace(/^import .*;\n/gm, '')
+                .slice(
+                    androidPlatformSource.indexOf('export const autoPlayPlatform'),
+                )
                 .replace(
                     'export const autoPlayPlatform =',
                     'const autoPlayPlatform =',
                 ) + '\nautoPlayPlatform;',
-            { AndroidAutoMapSurface: null },
+            { AndroidAutoMapSurface: null, IS_AUTOMOTIVE: false },
         );
         const headerActionsSource = autoPlaySource.slice(
             autoPlaySource.indexOf('function getRootMapHeaderActions() {'),

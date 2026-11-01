@@ -94,16 +94,18 @@ test('a delayed native connect replay installs one root and a late disconnect le
     assert.equal(disconnections.length, disconnectCount + 1);
 });
 
-function startRootPresentation() {
+function startRootPresentation({ prepareAutomotiveSession } = {}) {
     let nativeSession = 3;
     let route = 'original';
     let finishPresentation;
     let failPresentation;
     let onDidAppear;
     const receivedRoutes = [];
+    const roadMatchingGenerations = [];
     const templates = [];
     const timers = [];
     const noop = () => {};
+    const isAutomotive = Boolean(prepareAutomotiveSession);
     const context = vm.createContext({
         autoPlayConnectionGeneration: 0,
         DEFAULT_AUTO_PLAY_STATE: {},
@@ -124,15 +126,18 @@ function startRootPresentation() {
         }),
         hydrateSharedRoutingStateAsync: async () => {},
         setAutoPlaySessionConnected: noop,
-        retainAutoPlayConnectionRoadMatchingSession: noop,
+        retainAutoPlayConnectionRoadMatchingSession: (generation) =>
+            roadMatchingGenerations.push(generation),
         setAutoPlayState: noop,
         getRootMapHeaderActions: noop,
         getRootMapButtons: noop,
         getTemplateChromeKey: noop,
         getAutoPlayMapGestureCallbacks: noop,
         autoPlayPlatform: {
-            serializesRootTemplatePresentation: true,
+            isAutomotive,
+            serializesRootTemplatePresentation: !isAutomotive,
             getMapTemplatePlatformConfig: noop,
+            prepareSession: prepareAutomotiveSession,
         },
         handleAutoDriveEnabled: noop,
         updateRootTemplateHeaderActions: noop,
@@ -162,6 +167,7 @@ function startRootPresentation() {
         context,
         templates,
         receivedRoutes,
+        roadMatchingGenerations,
         changeRoute: () => {
             route = 'latest';
         },
@@ -213,6 +219,36 @@ test('presentation from a replaced CarPlay session cannot activate navigation', 
     assert.equal(car.context.rootMapTemplateIsReady, false);
     assert.deepEqual(car.receivedRoutes, []);
 });
+
+for (const sessionIsReplaced of [false, true]) {
+    test(`Automotive location setup ${sessionIsReplaced ? 'ignores a replaced session' : 'starts road matching for the current session'}`, async () => {
+        const permission = Promise.withResolvers();
+        let preparationStarted = false;
+        const car = startRootPresentation({
+            prepareAutomotiveSession: () => {
+                preparationStarted = true;
+                return permission.promise;
+            },
+        });
+        car.finish();
+        await new Promise(setImmediate);
+        assert.equal(preparationStarted, true);
+        assert.deepEqual(car.roadMatchingGenerations, []);
+        assert.deepEqual(car.receivedRoutes, []);
+
+        if (sessionIsReplaced) car.reconnect();
+        permission.resolve();
+        await car.setup;
+        assert.deepEqual(
+            car.roadMatchingGenerations,
+            sessionIsReplaced ? [] : [1],
+        );
+        assert.deepEqual(
+            car.receivedRoutes,
+            sessionIsReplaced ? [] : ['original'],
+        );
+    });
+}
 
 const hybridMapTemplateSource = readAutoPlaySource(
     'ios/hybrid/HybridMapTemplate.swift',
