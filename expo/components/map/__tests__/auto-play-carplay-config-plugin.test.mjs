@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
 const require = createRequire(import.meta.url);
@@ -191,6 +195,76 @@ describe('CarPlay Auto Play config plugin', () => {
         assert.match(delegate, /rootViewFactory\.initializeReactHost\(/);
         assert.doesNotMatch(delegate, /startReactNative\(/);
     });
+
+    test(
+        'CarPlay starts with a configured, default, or absent developer menu',
+        {
+            skip: process.platform !== 'darwin',
+        },
+        (t) => {
+            const delegate = addAutoPlayRootViewToAppDelegate(
+                currentExpoAppDelegateFixture,
+            );
+            const [, callback] = delegate.match(
+                /@objc private func (carSceneWillConnect\([\s\S]*?\n  \})/,
+            );
+            const cache = mkdtempSync(join(tmpdir(), 'carplay-swift-'));
+            t.after(() => rmSync(cache, { recursive: true, force: true }));
+
+            const result = spawnSync(
+                'xcrun',
+                ['swift', '-module-cache-path', cache, '-'],
+                {
+                    encoding: 'utf8',
+                    timeout: 60_000,
+                    input: `
+import Foundation
+class UIScene {}
+class CPTemplateApplicationScene: UIScene {}
+class CPTemplateApplicationDashboardScene: UIScene {}
+class CPTemplateApplicationInstrumentClusterScene: UIScene {}
+class RCTDevMenuConfiguration {
+  static var frameworkDefault: RCTDevMenuConfiguration?
+  static func \`default\`() -> RCTDevMenuConfiguration! { frameworkDefault }
+}
+class RootViewFactory {
+  var configurations = [RCTDevMenuConfiguration]()
+  func initializeReactHost(launchOptions: NSDictionary?, bundleConfiguration: Int,
+                           devMenuConfiguration: RCTDevMenuConfiguration) {
+    configurations.append(devMenuConfiguration)
+  }
+}
+class Factory {
+  let rootViewFactory = RootViewFactory()
+  let bundleConfiguration = 1
+  var devMenuConfiguration: RCTDevMenuConfiguration?
+}
+class Delegate {
+  var reactNativeFactory: Factory?
+  func ${callback}
+}
+let delegate = Delegate()
+let factory = Factory()
+delegate.reactNativeFactory = factory
+let scene = Notification(name: Notification.Name("connect"), object: CPTemplateApplicationScene())
+delegate.carSceneWillConnect(scene)
+precondition(factory.rootViewFactory.configurations.count == 1)
+RCTDevMenuConfiguration.frameworkDefault = RCTDevMenuConfiguration()
+delegate.carSceneWillConnect(scene)
+precondition(factory.rootViewFactory.configurations.last === RCTDevMenuConfiguration.frameworkDefault)
+factory.devMenuConfiguration = RCTDevMenuConfiguration()
+delegate.carSceneWillConnect(scene)
+precondition(factory.rootViewFactory.configurations.last === factory.devMenuConfiguration)
+`,
+                },
+            );
+            assert.equal(
+                result.status,
+                0,
+                result.error?.message ?? result.stderr,
+            );
+        },
+    );
 
     test('applies Info.plist changes idempotently', () => {
         const initialInfoPlist = {

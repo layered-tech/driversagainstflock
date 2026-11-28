@@ -50,9 +50,14 @@ const GET_ROOT_VIEW_FOR_AUTOPLAY = `
 
     // On a car-only launch there is no phone window to load the JS entry point.
     // The scene delegates request their own surfaces once JS registers them.
+    // React Native returns nil from default() when the dev menu is compiled out,
+    // but its Swift host initializer still requires a configuration object.
+    let devMenuConfiguration = factory.devMenuConfiguration
+      ?? RCTDevMenuConfiguration.default()
+      ?? RCTDevMenuConfiguration()
     factory.rootViewFactory.initializeReactHost(launchOptions: nil,
       bundleConfiguration: factory.bundleConfiguration,
-      devMenuConfiguration: factory.devMenuConfiguration ?? RCTDevMenuConfiguration.default())
+      devMenuConfiguration: devMenuConfiguration)
   }
 
   @objc func getRootViewForAutoplay(
