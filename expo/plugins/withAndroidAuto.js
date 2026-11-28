@@ -25,6 +25,56 @@ const LOADER_METADATA = 'org.unimodules.core.AppLoader#react-native-headless';
 const LOADER_PACKAGE = 'com.driversagainstflock.auto';
 const LOADER_CLASS = 'CarHeadlessAppLoader';
 
+function addLucideCompassRotation(source) {
+    const marker = '// Rotate the Lucide compass heading.';
+    if (source.includes(marker)) {
+        return source;
+    }
+
+    const codepoint = 'val codepoint = glyphImage.glyph.toInt()';
+    const drawText = 'canvas.drawText(text, x, y, paint)';
+    if (!source.includes(codepoint) || !source.includes(drawText)) {
+        throw new Error(
+            `${PLUGIN_NAME}: unable to locate the AutoPlay glyph renderer`,
+        );
+    }
+
+    return source
+        .replace(
+            codepoint,
+            `${marker}
+        val compassHeading = glyphImage.glyph.toInt() - 0xE900
+        val isLucideCompass = glyphImage.fontName == "lucide" && compassHeading in 0 until 32
+        val codepoint = if (isLucideCompass) 0xE124 else glyphImage.glyph.toInt()`,
+        )
+        .replace(
+            drawText,
+            `if (isLucideCompass) {
+            val center = canvasSize / 2f
+            canvas.rotate(compassHeading * 11.25f, center, center)
+        }
+        ${drawText}`,
+        );
+}
+
+async function patchAutoPlayLucideCompass(projectRoot) {
+    const projectRequire = createRequire(
+        path.join(projectRoot, 'package.json'),
+    );
+    const packageRoot = path.dirname(
+        projectRequire.resolve('@iternio/react-native-auto-play/package.json'),
+    );
+    const target = path.join(
+        packageRoot,
+        'android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/utils/SymbolFont.kt',
+    );
+    const source = await readFile(target, 'utf8');
+    const patched = addLucideCompassRotation(source);
+    if (source !== patched) {
+        await writeFile(target, patched);
+    }
+}
+
 // Expo releases its headless runtime when no phone Activity owns it. Its
 // manifest loader hook lets this app include the bound car service as an owner.
 async function writeCarHeadlessAppLoader(projectRoot, androidRoot) {
@@ -241,12 +291,14 @@ function withAndroidAuto(config) {
                 mod.modRequest.projectRoot,
                 mod.modRequest.platformProjectRoot,
             );
+            await patchAutoPlayLucideCompass(mod.modRequest.projectRoot);
             return mod;
         },
     ]);
 }
 
 withAndroidAuto.__testables = {
+    addLucideCompassRotation,
     applyAndroidAutoManifest,
     writeCarHeadlessAppLoader,
 };

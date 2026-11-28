@@ -27,16 +27,20 @@ function createHarness(platform, isDarkMapLayer) {
         DRIVING_MAP_VIEW_PERSPECTIVE: 'perspective',
         DRIVING_MAP_VIEW_ROUTE_OVERVIEW: 'overview',
         activeNavigationRoute: null,
-        compassImageRequests: [],
         rootMapButtonAppearance: {
             isDarkMapLayer,
             trackingState: 'inactive',
             compassNorthDirection: 0,
             drivingMapViewMode: 'perspective',
         },
-        getAutoPlayCompassNeedleImage: (direction, dark, size) => {
-            context.compassImageRequests.push({ direction, dark, size });
-            return `compass-asset-${direction}-${dark}`;
+        getAutoPlayCompassNeedleCodepoint: (direction) => 0xe900 + direction,
+        require: (name) => {
+            assert.equal(name, '@iternio/react-native-auto-play');
+            return {
+                setIconFont(fontName, glyphMap) {
+                    context.iconFont = { fontName, glyphMap };
+                },
+            };
         },
     });
     vm.runInContext(
@@ -46,7 +50,12 @@ function createHarness(platform, isDarkMapLayer) {
         context,
     );
     vm.runInContext(
-        sourceBetween('const AUTO_PLAY_GLYPH_COLOR', 'let autoPlayModule;') +
+        sourceBetween('const AUTO_PLAY_ICON_FONT_NAME', 'let autoPlayModule;') +
+            'let autoPlayModule;' +
+            sourceBetween(
+                'function loadAutoPlayModule()',
+                'function applyAutoPlayPrimaryLocations(',
+            ) +
             sourceBetween(
                 'function getRootMapPanButtonImage()',
                 'function setAutoPlayDrivingModeIsActive(',
@@ -61,6 +70,17 @@ function createHarness(platform, isDarkMapLayer) {
         JSON.parse(JSON.stringify(vm.runInContext(expression, context)));
 }
 
+test('CarPlay and Android Auto register the same Lucide glyphs', () => {
+    const evaluateAndroid = createHarness('android', false);
+    const evaluateCarPlay = createHarness('ios', false);
+    const android = evaluateAndroid('loadAutoPlayModule(); iconFont');
+    const carPlay = evaluateCarPlay('loadAutoPlayModule(); iconFont');
+    assert.equal(android.fontName, 'lucide');
+    assert.equal(android.glyphMap.arrows, 0xe121);
+    assert.equal(android.glyphMap.search, 0xe151);
+    assert.deepEqual(android, carPlay);
+});
+
 for (const isDarkMapLayer of [false, true]) {
     const mode = isDarkMapLayer ? 'dark' : 'light';
 
@@ -72,22 +92,19 @@ for (const isDarkMapLayer of [false, true]) {
                 evaluate(
                     `rootMapButtonAppearance.compassNorthDirection = ${direction}`,
                 );
-                assert.equal(
-                    evaluate('getRootHeaderDrivingMapViewButtonImage().type'),
-                    'asset',
+                const image = evaluate(
+                    'getRootHeaderDrivingMapViewButtonImage()',
                 );
-                assert.equal(
-                    evaluate('getRootHeaderDrivingMapViewButtonImage().image'),
-                    `compass-asset-0-${isDarkMapLayer}`,
-                );
+                assert.equal(image.type, 'glyph');
+                assert.equal(image.codepoint, 0xe900);
             }
             evaluate(
                 "rootMapButtonAppearance.drivingMapViewMode = 'perspective'",
             );
             evaluate('rootMapButtonAppearance.compassNorthDirection = 12');
             assert.equal(
-                evaluate('getRootHeaderDrivingMapViewButtonImage()').image,
-                `compass-asset-12-${isDarkMapLayer}`,
+                evaluate('getRootHeaderDrivingMapViewButtonImage().codepoint'),
+                0xe90c,
             );
             if (platform === 'ios') {
                 evaluate('activeNavigationRoute = {}');
@@ -117,7 +134,9 @@ for (const isDarkMapLayer of [false, true]) {
             'getRootMapZoomOutButtonImage',
             'getRootHeaderDrivingMapViewButtonImage',
         ]) {
-            assert.equal(evaluate(`${factory}()`).color, 'default', factory);
+            const image = evaluate(`${factory}()`);
+            assert.equal(image.color, 'default', factory);
+            assert.equal(image.backgroundColor, 'transparent', factory);
         }
     });
 
@@ -131,6 +150,19 @@ for (const isDarkMapLayer of [false, true]) {
             assert.equal(image.color, 'default', trackingState);
             assert.equal(image.backgroundColor, 'transparent', trackingState);
         }
+    });
+
+    test(`Android Auto uses the standard map control tint to return to perspective on a ${mode} map`, () => {
+        const evaluate = createHarness('android', isDarkMapLayer);
+        evaluate('activeNavigationRoute = {}');
+        evaluate("rootMapButtonAppearance.drivingMapViewMode = 'overview'");
+
+        const image = evaluate('getRootHeaderDrivingMapViewButtonImage()');
+        const zoomImage = evaluate('getRootMapZoomInButtonImage()');
+
+        assert.equal(image.name, 'map');
+        assert.equal(image.color, zoomImage.color);
+        assert.equal(image.backgroundColor, 'transparent');
     });
 
     test(`CarPlay requests host colors for all button states on a ${mode} map`, () => {
@@ -165,8 +197,8 @@ for (const isDarkMapLayer of [false, true]) {
         }
         evaluate("rootMapButtonAppearance.drivingMapViewMode = 'north-up'");
         assert.equal(
-            evaluate('getRootHeaderDrivingMapViewButtonImage().image'),
-            `compass-asset-0-${isDarkMapLayer}`,
+            evaluate('getRootHeaderDrivingMapViewButtonImage().codepoint'),
+            0xe900,
         );
         assert.equal(
             evaluate('getRootHeaderDrivingMapViewButtonImage()').color,
@@ -186,28 +218,41 @@ for (const isDarkMapLayer of [false, true]) {
         );
     });
 
-    test(`CarPlay sizes the tinted compass at 26 points on a ${mode} map`, () => {
+    test(`CarPlay applies the same size and host tint to all 32 compass headings on a ${mode} map`, () => {
         const evaluate = createHarness('ios', isDarkMapLayer);
-        evaluate('getRootHeaderDrivingMapViewButtonImage()');
-        assert.deepEqual(evaluate('compassImageRequests.at(-1)'), {
-            direction: 0,
-            dark: isDarkMapLayer,
-            size: 26,
-        });
+        const pan = evaluate('getRootMapPanButtonImage()');
+        for (let direction = 0; direction < 32; direction++) {
+            evaluate(
+                `rootMapButtonAppearance.compassNorthDirection = ${direction}`,
+            );
+            const image = evaluate('getRootHeaderDrivingMapViewButtonImage()');
+            assert.equal(image.type, 'glyph');
+            assert.equal(image.codepoint, 0xe900 + direction);
+            assert.equal(image.fontScale, pan.fontScale);
+            assert.equal(image.color, 'default');
+        }
+    });
+
+    test(`Android Auto preserves the compass scale and host tint through all 32 headings on a ${mode} map`, () => {
+        const evaluate = createHarness('android', isDarkMapLayer);
+        for (let direction = 0; direction < 32; direction++) {
+            evaluate(
+                `rootMapButtonAppearance.compassNorthDirection = ${direction}`,
+            );
+            const image = evaluate('getRootHeaderDrivingMapViewButtonImage()');
+            assert.equal(image.type, 'glyph');
+            assert.equal(image.codepoint, 0xe900 + direction);
+            assert.equal(image.fontScale, 0.88);
+            assert.equal(image.color, 'default');
+        }
     });
 
     for (const platform of ['android']) {
-        test(`${platform} retains blue active controls and red exit icons on a ${mode} map`, () => {
+        test(`${platform} retains blue active tracking and red exit icons on a ${mode} map`, () => {
             const evaluate = createHarness(platform, isDarkMapLayer);
             evaluate("rootMapButtonAppearance.trackingState = 'active'");
             assert.equal(
                 evaluate('getRootMapTrackingButtonImage().color'),
-                '#2563eb',
-            );
-            evaluate('activeNavigationRoute = {}');
-            evaluate("rootMapButtonAppearance.drivingMapViewMode = 'overview'");
-            assert.equal(
-                evaluate('getRootHeaderDrivingMapViewButtonImage().color'),
                 '#2563eb',
             );
             assert.deepEqual(
@@ -221,6 +266,7 @@ for (const isDarkMapLayer of [false, true]) {
 test('Auto Play applies glyph-specific scales to the toolbar and map controls', () => {
     for (const platform of ['android', 'ios']) {
         const evaluate = createHarness(platform, false);
+        const carPlay = platform === 'ios';
         assert.deepEqual(
             evaluate(`[
                 ROOT_HEADER_SEARCH_IMAGE,
@@ -228,7 +274,9 @@ test('Auto Play applies glyph-specific scales to the toolbar and map controls', 
                 ROOT_HEADER_MAP_OPTIONS_IMAGE,
                 ...Object.values(ROOT_HEADER_PRIMARY_LOCATION_IMAGES),
             ].map(({ fontScale }) => fontScale)`),
-            [0.94, 0.87, 1, 0.98, 0.78],
+            carPlay
+                ? [0.69, 0.7, 0.69, 0.66, 0.64]
+                : [0.95, 0.94, 0.94, 0.9, 0.84],
         );
         assert.deepEqual(
             evaluate(`[
@@ -238,13 +286,19 @@ test('Auto Play applies glyph-specific scales to the toolbar and map controls', 
                 getRootMapTrackingButtonImage(),
                 getRootHeaderExitNavigationButtonImage(),
             ].map(({ fontScale }) => fontScale)`),
-            [0.78, 0.94, 0.94, 0.94, 0.87],
+            carPlay
+                ? [0.6, 0.83, 0.83, 0.6, 0.98]
+                : [0.84, 1.08, 1.08, 0.84, 0.73],
         );
         evaluate('activeNavigationRoute = {}');
         evaluate("rootMapButtonAppearance.drivingMapViewMode = 'overview'");
         assert.equal(
             evaluate('getRootHeaderDrivingMapViewButtonImage().fontScale'),
-            0.7,
+            carPlay ? 0.66 : 0.82,
+        );
+        assert.equal(
+            evaluate("makeGlyphImage('briefcase').fontScale ?? null"),
+            carPlay ? 0.64 : 0.84,
         );
     }
 });

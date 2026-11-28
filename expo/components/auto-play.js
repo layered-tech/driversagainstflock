@@ -3,7 +3,7 @@ import { createPlaceSearchSessionToken } from '../lib/place-search-session';
 import { createAutoPlayPlaceSearch } from './auto-play-place-search';
 import { createAutoPlayArrivalDetector } from './auto-play-arrival-state';
 import { createAutoPlayMapOptionsTemplate } from './auto-play-map-options';
-import { getAutoPlayCompassNeedleImage } from './auto-play-compass-images';
+import { getAutoPlayCompassNeedleCodepoint } from './auto-play-compass-images';
 import {
     startAutoDriveSimulation,
     stopAutoDriveSimulation,
@@ -133,30 +133,31 @@ const AUTO_PLAY_SEARCH_LOCATION_TIMEOUT_MS = 1000;
 const NAVIGATION_LOCATION_INTERVAL_MS = 4000;
 const NAVIGATION_LOCATION_DISTANCE_METERS = 12;
 const NAVIGATION_GUIDANCE_MIN_INTERVAL_MS = 1000;
-const AUTO_PLAY_ICON_FONT_NAME = 'font_awesome';
+const AUTO_PLAY_ICON_FONT_NAME = 'lucide';
+// Codepoints from Lucide Static 1.23.0, bundled unmodified on both platforms.
 const AUTO_PLAY_ICON_GLYPH_MAP = {
-    'arrow-left': 0xf060,
-    'arrow-right': 0xf061,
-    'arrow-up': 0xf062,
-    arrows: 0xf047,
-    briefcase: 0xf0b1,
-    clock: 0xf017,
-    crosshairs: 0xf05b,
-    'flag-checkered': 0xf11e,
-    house: 0xf015,
-    'level-up-alt': 0xf3bf,
-    'list-ul': 0xf0ca,
-    location: 0xf3c5,
-    'location-arrow': 0xf124,
-    map: 0xf279,
-    minus: 0xf068,
-    microphone: 0xf130,
-    plus: 0xf067,
-    rotate: 0xf021,
-    search: 0xf002,
-    sliders: 0xf1de,
-    star: 0xf005,
-    xmark: 0xf00d,
+    'arrow-left': 0xe048,
+    'arrow-right': 0xe049,
+    'arrow-up': 0xe04a,
+    arrows: 0xe121,
+    briefcase: 0xe5d5,
+    clock: 0xe087,
+    crosshairs: 0xe1db,
+    'flag-checkered': 0xe0d1,
+    house: 0xe0f5,
+    'level-up-alt': 0xe0a8,
+    'list-ul': 0xe106,
+    location: 0xe111,
+    'location-arrow': 0xe123,
+    map: 0xe110,
+    minus: 0xe11c,
+    microphone: 0xe118,
+    plus: 0xe13d,
+    rotate: 0xe149,
+    search: 0xe151,
+    sliders: 0xe29a,
+    star: 0xe176,
+    xmark: 0xe1b2,
 };
 const AUTO_PLAY_GLYPH_COLOR = autoPlayPlatform?.buttonIconColor ?? {
     darkColor: 'white',
@@ -219,45 +220,26 @@ function getManeuverCardIconColor() {
 }
 
 function makeGlyphImage(name, options = {}) {
+    const fontScale =
+        options.fontScale ??
+        autoPlayPlatform?.buttonGlyphScales?.[name] ??
+        autoPlayPlatform?.buttonGlyphScale;
+    const usesHostColors = autoPlayPlatform?.usesHostButtonColors;
     return {
-        backgroundColor:
-            options.backgroundColor ?? AUTO_PLAY_GLYPH_BACKGROUND_COLOR,
-        color: options.color ?? AUTO_PLAY_GLYPH_COLOR,
+        backgroundColor: usesHostColors
+            ? 'transparent'
+            : (options.backgroundColor ?? AUTO_PLAY_GLYPH_BACKGROUND_COLOR),
+        color: usesHostColors
+            ? 'default'
+            : (options.color ?? AUTO_PLAY_GLYPH_COLOR),
+        ...(fontScale === undefined ? {} : { fontScale }),
         name,
         type: 'glyph',
     };
 }
 
-// Match the perceived size of these Font Awesome glyphs within their native buttons.
-const AUTO_PLAY_BUTTON_GLYPH_SCALES = {
-    arrows: 0.78,
-    briefcase: 0.78,
-    crosshairs: 0.94,
-    house: 0.98,
-    'list-ul': 0.87,
-    'location-arrow': 0.76,
-    map: 0.7,
-    minus: 0.94,
-    plus: 0.94,
-    search: 0.94,
-    sliders: 1,
-    xmark: 0.87,
-};
-
 function makeButtonGlyphImage(name, options = {}) {
-    return {
-        ...makeGlyphImage(
-            name,
-            autoPlayPlatform?.usesHostButtonColors
-                ? {
-                      ...options,
-                      color: 'default',
-                      backgroundColor: 'transparent',
-                  }
-                : options,
-        ),
-        fontScale: AUTO_PLAY_BUTTON_GLYPH_SCALES[name],
-    };
+    return makeGlyphImage(name, { backgroundColor: 'transparent', ...options });
 }
 
 let autoPlayModule;
@@ -3437,19 +3419,12 @@ function getRootHeaderDrivingMapViewButtonImage() {
             (autoPlayPlatform?.usesPanZoomControlsOnly === true &&
                 !activeNavigationRoute))
     ) {
+        const direction = northUpIsActive
+            ? 0
+            : rootMapButtonAppearance.compassNorthDirection;
         return {
-            backgroundColor: 'transparent',
-            color: autoPlayPlatform?.usesHostButtonColors
-                ? 'default'
-                : autoPlayPlatform?.buttonIconColor,
-            image: getAutoPlayCompassNeedleImage(
-                northUpIsActive
-                    ? 0
-                    : rootMapButtonAppearance.compassNorthDirection,
-                rootMapButtonAppearance.isDarkMapLayer,
-                autoPlayPlatform?.usesHostButtonColors ? 26 : undefined,
-            ),
-            type: 'asset',
+            ...makeButtonGlyphImage('compass-needle'),
+            codepoint: getAutoPlayCompassNeedleCodepoint(direction),
         };
     }
 
@@ -3457,9 +3432,7 @@ function getRootHeaderDrivingMapViewButtonImage() {
         routeOverviewIsActive ? 'map' : 'location-arrow',
         {
             backgroundColor: 'transparent',
-            color: routeOverviewIsActive
-                ? ROOT_MAP_BUTTON_ACTIVE_ICON_COLOR
-                : AUTO_PLAY_GLYPH_COLOR,
+            color: getRootMapButtonDefaultIconColor(),
         },
     );
 }

@@ -121,15 +121,18 @@ function position(timestamp, speed = 10, heading = 90) {
     };
 }
 
-test('the top-down phone map cannot overwrite the shared CarPlay puck while following a different heading', () => {
-    const source = readFileSync(
-        new URL('../shared-map-state.js', import.meta.url),
-        'utf8',
-    );
-    const locationContext = source.match(
-        /const locationValue = useMemo\([\s\S]+?^    \);/m,
-    )[0];
-    for (const platformOS of ['ios', 'android']) {
+for (const [platformOS, display] of [
+    ['ios', 'CarPlay'],
+    ['android', 'Android Auto'],
+]) {
+    test(`${display} keeps the matcher heading as the phone enters and leaves Free Drive`, () => {
+        const source = readFileSync(
+            new URL('../shared-map-state.js', import.meta.url),
+            'utf8',
+        );
+        const locationContext = source.match(
+            /const locationValue = useMemo\([\s\S]+?^    \);/m,
+        )[0];
         const harness = createHarness({ platformOS });
         const phone = new Function(
             'useMemo',
@@ -149,27 +152,33 @@ test('the top-down phone map cannot overwrite the shared CarPlay puck while foll
         };
         phone.setUserLocation(raw);
         assert.equal(harness.getSharedMapUserLocation(), raw);
+
         harness.setAutoPlaySessionConnected(true);
         harness.publishSharedRoadMatchedLocation(position(1000));
         const matched = harness.getSharedMapUserLocation();
-        assert.equal(matched.heading, 90);
+        assert.equal(matched.courseHeading, 90);
         phone.setUserLocation({ ...matched, heading: 82, courseHeading: 82 });
-        assert.equal(
-            harness.getSharedMapUserLocation().courseHeading,
-            platformOS === 'ios' ? 90 : 82,
-        );
-        phone.setUserLocation({ ...raw, recordedAt: 1100 });
-        if (platformOS === 'ios') {
-            assert.equal(harness.getSharedMapUserLocation(), matched);
-        } else {
-            assert.equal(harness.getSharedMapUserLocation().heading, 75);
-        }
+        assert.equal(harness.getSharedMapUserLocation(), matched);
+
+        harness.publishSharedRoadMatchedLocation(position(2000, 10, 95));
+        const freeDriveFix = harness.getSharedMapUserLocation();
+        assert.equal(freeDriveFix.courseHeading, 95);
+        phone.setUserLocation(freeDriveFix);
+        assert.equal(harness.getSharedMapUserLocation(), freeDriveFix);
+
+        harness.publishSharedRoadMatchedLocation(position(3000, 10, 110));
+        const nextMatch = harness.getSharedMapUserLocation();
+        assert.equal(nextMatch.courseHeading, 110);
+        phone.setUserLocation({ ...nextMatch, heading: 98, courseHeading: 98 });
+        phone.setUserLocation({ ...raw, recordedAt: 3100 });
+        assert.equal(harness.getSharedMapUserLocation(), nextMatch);
+
         harness.setAutoPlaySessionConnected(false);
-        const afterDisconnect = { ...raw, recordedAt: 1200 };
+        const afterDisconnect = { ...raw, recordedAt: 3200 };
         phone.setUserLocation(afterDisconnect);
         assert.equal(harness.getSharedMapUserLocation(), afterDisconnect);
-    }
-});
+    });
+}
 
 test('car-owned publication supplies a secondary display with position, motion, road and limit', () => {
     const harness = createHarness();

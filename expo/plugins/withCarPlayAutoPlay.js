@@ -1,4 +1,6 @@
 const { createRequire } = require('module');
+const { readFile, writeFile } = require('node:fs/promises');
+const { dirname, join } = require('node:path');
 const {
     carPlayInstrumentClusterEnabled: instrumentClusterEnabled,
 } = require('../car-display-config');
@@ -16,6 +18,7 @@ function requireConfigPlugins() {
 const {
     createRunOncePlugin,
     withAppDelegate,
+    withDangerousMod,
     withEntitlementsPlist,
     withInfoPlist,
 } = requireConfigPlugins();
@@ -341,6 +344,55 @@ function addExpoWindowSceneDelegateToAppDelegate(source) {
     return `${sanitizedSource}\n\n${header}\n${EXPO_WINDOW_SCENE_DELEGATE.trim()}\n${footer}\n`;
 }
 
+function addLucideCompassRotation(source) {
+    const marker =
+        '// DAF CarPlay: decode compass headings as rotations of Lucide navigation-2.';
+    if (source.includes(marker)) {
+        return source;
+    }
+
+    const scalar =
+        'guard let scalar = UnicodeScalar(UInt32(glyphImage.glyph)) else {';
+    const draw = 'attrString.draw(at: CGPoint(x: x, y: y))';
+    if (!source.includes(scalar) || !source.includes(draw)) {
+        throw new Error(
+            `${PLUGIN_NAME}: unable to locate the AutoPlay glyph renderer`,
+        );
+    }
+
+    return source
+        .replace(
+            scalar,
+            `${marker}
+        let compassHeading = Int(glyphImage.glyph) - 0xE900
+        let isLucideCompass = glyphImage.fontName == "lucide" && (0..<32).contains(compassHeading)
+        let glyphCodepoint = isLucideCompass ? UInt32(0xE124) : UInt32(glyphImage.glyph)
+        guard let scalar = UnicodeScalar(glyphCodepoint) else {`,
+        )
+        .replace(
+            draw,
+            `if isLucideCompass {
+            context.translateBy(x: canvasSize.width / 2, y: canvasSize.height / 2)
+            context.rotate(by: CGFloat(compassHeading) * .pi / 16)
+            context.translateBy(x: -canvasSize.width / 2, y: -canvasSize.height / 2)
+        }
+        ${draw}`,
+        );
+}
+
+async function patchAutoPlayLucideCompass(projectRoot) {
+    const projectRequire = createRequire(join(projectRoot, 'package.json'));
+    const packageRoot = dirname(
+        projectRequire.resolve('@iternio/react-native-auto-play/package.json'),
+    );
+    const target = join(packageRoot, 'ios/utils/SymbolFont.swift');
+    const source = await readFile(target, 'utf8');
+    const patched = addLucideCompassRotation(source);
+    if (source !== patched) {
+        await writeFile(target, patched);
+    }
+}
+
 function withCarPlayAutoPlay(config) {
     let nextConfig = withEntitlementsPlist(config, (entitlementsConfig) => {
         entitlementsConfig.modResults['com.apple.developer.carplay-maps'] =
@@ -358,7 +410,7 @@ function withCarPlayAutoPlay(config) {
         return infoPlistConfig;
     });
 
-    return withAppDelegate(nextConfig, (appDelegateConfig) => {
+    nextConfig = withAppDelegate(nextConfig, (appDelegateConfig) => {
         if (appDelegateConfig.modResults.language !== 'swift') {
             throw new Error(
                 `${PLUGIN_NAME}: only Swift AppDelegate templates are supported`,
@@ -374,6 +426,14 @@ function withCarPlayAutoPlay(config) {
 
         return appDelegateConfig;
     });
+
+    return withDangerousMod(nextConfig, [
+        'ios',
+        async (mod) => {
+            await patchAutoPlayLucideCompass(mod.modRequest.projectRoot);
+            return mod;
+        },
+    ]);
 }
 
 const plugin = createRunOncePlugin(
@@ -387,6 +447,8 @@ plugin.__testables = {
     addExpoWindowSceneDelegateToAppDelegate,
     applyCarPlayInfoPlist,
     mergeCarPlaySceneManifest,
+    addLucideCompassRotation,
+    patchAutoPlayLucideCompass,
 };
 
 module.exports = plugin;

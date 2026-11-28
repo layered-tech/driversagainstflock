@@ -1,4 +1,3 @@
-import { Platform } from 'react-native';
 import { getAutoDriveSimulationIsActive } from '../auto-play-drive-simulation';
 import { getAutoPlaySessionState } from '../auto-play-session-state';
 import { getLocationWithDrivingMotionState } from './driving-location-state';
@@ -11,9 +10,8 @@ import {
 } from './shared-map-preferences-sync';
 
 export function publishPhoneMapLocation(location) {
-    // The phone can still smooth its own follow camera. The connected CarPlay
-    // displays share the position and road bearing published by the matcher.
-    if (Platform.OS === 'ios' && getAutoPlaySessionState().isConnected) {
+    // Keep the phone's camera smoothing out of the automotive location stream.
+    if (getAutoPlaySessionState().isConnected) {
         return;
     }
 

@@ -8,6 +8,7 @@ import { getCarPlayE2EVoice } from './map/carplay-e2e-fixture';
 
 let voiceSearchController;
 let refreshDashboardButtons;
+const DASHBOARD_SHORTCUT_GLYPH_SCALE = 0.98;
 
 function applyDashboardButtons({
     CarPlayDashboard,
@@ -17,7 +18,9 @@ function applyDashboardButtons({
 }) {
     const buttons = [
         {
-            image: makeGlyphImage('search'),
+            image: makeGlyphImage('search', {
+                fontScale: DASHBOARD_SHORTCUT_GLYPH_SCALE,
+            }),
             launchHeadUnitScene: true,
             onPress: () => onDashboardAction('search'),
             subtitleVariants: [],
@@ -34,6 +37,7 @@ function applyDashboardButtons({
         buttons.push({
             image: makeGlyphImage(
                 primaryType === 'home' ? 'house' : 'briefcase',
+                { fontScale: DASHBOARD_SHORTCUT_GLYPH_SCALE },
             ),
             launchHeadUnitScene: true,
             onPress: () => onDashboardAction(primaryType),
@@ -50,6 +54,19 @@ export const autoPlayPlatform = {
     MapSurface: CarPlayMapSurface,
     serializesRootTemplatePresentation: true,
     usesHostButtonColors: true,
+    buttonGlyphScale: 0.6,
+    buttonGlyphScales: {
+        briefcase: 0.64,
+        house: 0.66,
+        'list-ul': 0.7,
+        'location-arrow': 0.66,
+        map: 0.66,
+        minus: 0.83,
+        plus: 0.83,
+        search: 0.69,
+        sliders: 0.69,
+        xmark: 0.98,
+    },
     prepareSearchMap(options) {
         return prepareCarPlaySearchMap(options);
     },

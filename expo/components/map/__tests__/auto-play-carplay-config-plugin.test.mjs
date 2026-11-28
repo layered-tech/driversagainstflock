@@ -11,6 +11,7 @@ const carPlayAutoPlayPlugin = require('../../../plugins/withCarPlayAutoPlay.js')
 const {
     addAutoPlayRootViewToAppDelegate,
     addExpoWindowSceneDelegateToAppDelegate,
+    addLucideCompassRotation,
     applyCarPlayInfoPlist,
     mergeCarPlaySceneManifest,
 } = carPlayAutoPlayPlugin.__testables;
@@ -30,6 +31,33 @@ public class AppDelegate: ExpoAppDelegate {
 `;
 
 describe('CarPlay Auto Play config plugin', () => {
+    test('rotates the published Lucide navigation glyph only for encoded compass headings', () => {
+        const swiftRenderer = `
+        guard let scalar = UnicodeScalar(UInt32(glyphImage.glyph)) else {
+            return nil
+        }
+        attrString.draw(at: CGPoint(x: x, y: y))`;
+        const patched = addLucideCompassRotation(swiftRenderer);
+
+        assert.equal(addLucideCompassRotation(patched), patched);
+        assert.match(
+            patched,
+            /glyphImage\.fontName == "lucide" && \(0\.\.<32\)\.contains\(compassHeading\)/,
+        );
+        assert.match(
+            patched,
+            /isLucideCompass \? UInt32\(0xE124\) : UInt32\(glyphImage\.glyph\)/,
+        );
+        assert.match(
+            patched,
+            /context\.rotate\(by: CGFloat\(compassHeading\) \* \.pi \/ 16\)/,
+        );
+        assert.throws(
+            () => addLucideCompassRotation('unexpected renderer'),
+            /unable to locate/,
+        );
+    });
+
     test('injects the Expo factory-provider AppDelegate idempotently', () => {
         const declaration =
             'class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {';
