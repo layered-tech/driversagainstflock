@@ -57,6 +57,7 @@ export function getCoordinateKey(coordinate) {
 
 export function RouteWaypointMarker({ marker }) {
     const markerStyle = getDirectionsWaypointMarkerStyle(marker.role);
+    const isEndpoint = marker.role === 'start' || marker.role === 'destination';
     const accessibilityLabel = [markerStyle.label, marker.title]
         .filter(Boolean)
         .join(': ');
@@ -70,10 +71,18 @@ export function RouteWaypointMarker({ marker }) {
             <View
                 accessibilityLabel={accessibilityLabel}
                 accessibilityRole="image"
-                className="h-16 w-14 items-center justify-start"
+                className={
+                    isEndpoint
+                        ? 'h-[34px] w-[28px]'
+                        : 'h-16 w-14 items-center justify-start'
+                }
                 testID={markerStyle.testID}
             >
-                <Svg height={58} viewBox="0 0 48 58" width={48}>
+                <Svg
+                    height={isEndpoint ? '100%' : 58}
+                    viewBox="0 0 48 58"
+                    width={isEndpoint ? '100%' : 48}
+                >
                     <Path
                         d="M24 56C21.5 51.9 7 36.4 7 23.5C7 13.9 14.6 6 24 6C33.4 6 41 13.9 41 23.5C41 36.4 26.5 51.9 24 56Z"
                         fill={markerStyle.fill}

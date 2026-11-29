@@ -85,7 +85,7 @@ function makeDashboard(primaryLocations = {}) {
             HybridAutoPlay: { addListenerRenderState() {} },
         },
         getPrimaryLocations: () => primaryLocations,
-        makeGlyphImage: (glyph) => glyph,
+        makeGlyphImage: (glyph, options) => ({ glyph, ...options }),
         onDashboardAction: (action) => pressed.push(action),
     });
     return {
@@ -103,7 +103,7 @@ test('Dashboard Search uses a search icon and opens the app search flow', () => 
     const h = makeDashboard();
     assert.equal(h.buttons().length, 1);
     const [search] = h.buttons();
-    assert.equal(search.image, 'search');
+    assert.deepEqual(search.image, { glyph: 'search', fontScale: 0.98 });
     assert.deepEqual(Array.from(search.titleVariants), ['Search']);
     assert.deepEqual(Array.from(search.subtitleVariants), []);
     assert.equal(search.launchHeadUnitScene, true);
@@ -120,7 +120,7 @@ test('Dashboard prefers Home and falls back to Work for its second shortcut', ()
         const h = makeDashboard(locations);
         assert.equal(h.buttons().length, 2);
         const button = h.buttons()[1];
-        assert.equal(button.image, icon);
+        assert.deepEqual(button.image, { glyph: icon, fontScale: 0.98 });
         assert.deepEqual(Array.from(button.titleVariants), [label]);
         assert.equal(button.launchHeadUnitScene, true);
         button.onPress();

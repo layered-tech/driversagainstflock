@@ -9,52 +9,22 @@ const source = readFileSync(
 );
 
 function createHarness() {
-    const context = vm.createContext({
-        Image: {
-            resolveAssetSource: (asset) => ({
-                __packager_asset: true,
-                uri: asset,
-                width: 128,
-                height: 128,
-                scale: 1,
-            }),
-        },
-        require: (path) => path,
-    });
-    vm.runInContext(
-        source
-            .replace(/^import .* from 'react-native';\n/m, '')
-            .replaceAll('export ', ''),
-        context,
-    );
+    const context = vm.createContext();
+    vm.runInContext(source.replaceAll('export ', ''), context);
     return context;
 }
 
-test('CarPlay compass remains 26 points after native host tinting at every heading', () => {
+test('each compass heading has a distinct codepoint for both native renderers', () => {
     const context = createHarness();
-    for (const dark of [false, true]) {
-        for (let direction = 0; direction < 32; direction++) {
-            const asset = context.getAutoPlayCompassNeedleImage(
-                direction,
-                dark,
-            );
-            const sized = context.getAutoPlayCompassNeedleImage(
-                direction,
-                dark,
-                26,
-            );
-            assert.equal(typeof asset, 'string');
-            assert.equal(sized.uri, asset);
-            // RCTConvert decodes the asset at its scale. AutoPlay's tint renderer
-            // uses that point size as its pixel size, then applies the scale again.
-            const decodedPoints = 128 / sized.scale;
-            const tintedPoints = Math.trunc(decodedPoints) / sized.scale;
-            assert.ok(tintedPoints >= 25.5 && tintedPoints <= 26);
-            assert.equal(sized.width, decodedPoints);
-            assert.equal(sized.height, decodedPoints);
-            assert.equal(sized.__packager_asset, true);
-        }
+    for (let direction = 0; direction < 32; direction++) {
+        assert.equal(
+            context.getAutoPlayCompassNeedleCodepoint(direction),
+            0xe900 + direction,
+        );
     }
+    assert.equal(context.getAutoPlayCompassNeedleCodepoint(-1), 0xe91f);
+    assert.equal(context.getAutoPlayCompassNeedleCodepoint(32), 0xe900);
+    assert.equal(context.getAutoPlayCompassNeedleCodepoint(NaN), 0xe900);
 });
 
 test('compass needle points north relative to the camera throughout a full rotation', () => {

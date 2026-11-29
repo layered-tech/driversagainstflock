@@ -1,14 +1,59 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const androidAutoPlugin = require('../../../plugins/withAndroidAuto.js');
-const { applyAndroidAutoManifest } = androidAutoPlugin.__testables;
+const { addLucideCompassRotation, applyAndroidAutoManifest } =
+    androidAutoPlugin.__testables;
 
 const ANDROID_NAME = 'android:name';
 const NAVIGATE_ACTION = 'androidx.car.app.action.NAVIGATE';
 const VIEW_ACTION = 'android.intent.action.VIEW';
+
+test('the installed Expo task loader releases its record while a bound car keeps its React runtime', async (t) => {
+    const temporary = await mkdtemp(
+        path.join(tmpdir(), 'android-auto-loader-'),
+    );
+    t.after(() => rm(temporary, { recursive: true, force: true }));
+    const project = fileURLToPath(new URL('../../../', import.meta.url));
+    const manifest = makeManifest();
+    const normalMetadata = {
+        $: { 'android:name': 'other', 'android:value': 'untouched' },
+    };
+    manifest.manifest.application[0]['meta-data'] = [normalMetadata];
+    applyAndroidAutoManifest(applyAndroidAutoManifest(manifest));
+    const [other, loader] = manifest.manifest.application[0]['meta-data'];
+    assert.equal(other, normalMetadata);
+    assert.equal(
+        loader.$['android:name'],
+        'org.unimodules.core.AppLoader#react-native-headless',
+    );
+    assert.equal(loader.$['tools:replace'], 'android:value');
+    assert.equal(manifest.manifest.application[0]['meta-data'].length, 2);
+    await androidAutoPlugin.__testables.writeCarHeadlessAppLoader(
+        project,
+        temporary,
+    );
+    const className = loader.$['android:value'];
+    const source = await readFile(
+        path.join(
+            temporary,
+            'app/src/main/java',
+            className.replaceAll('.', '/') + '.kt',
+        ),
+        'utf8',
+    );
+    assert.match(source, /class CarHeadlessAppLoader/);
+    assert.match(
+        source,
+        /if \(reactHost.lifecycleState == LifecycleState.BEFORE_CREATE && AndroidAutoService.instance == null\) \{\s*reactHost.destroy\([^\n]+\)\s*\}\s*appRecords.remove\(appScopeKey\)/,
+    );
+});
 
 function makeIntentFilter(actionName, scheme) {
     return {
@@ -54,6 +99,53 @@ function getActions(component) {
 }
 
 describe('Android Auto config plugin', () => {
+    test('registers Lucide as an Android font resource for Auto Play', () => {
+        const config = require('../../../app.config.js');
+        const [, fonts] = config.plugins.find(
+            (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-font',
+        );
+        assert.deepEqual(fonts.android.fonts, [
+            {
+                fontDefinitions: [
+                    { path: './assets/auto-play/lucide.ttf', weight: 400 },
+                ],
+                fontFamily: 'lucide',
+            },
+        ]);
+        assert.deepEqual(fonts.ios.fonts, ['./assets/auto-play/lucide.ttf']);
+    });
+
+    test('rotates the Lucide navigation glyph only for the compass codepoints', async () => {
+        const packageRoot = path.dirname(
+            require.resolve('@iternio/react-native-auto-play/package.json'),
+        );
+        const renderer = await readFile(
+            path.join(
+                packageRoot,
+                'android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/utils/SymbolFont.kt',
+            ),
+            'utf8',
+        );
+        const patched = addLucideCompassRotation(renderer);
+        assert.equal(addLucideCompassRotation(patched), patched);
+        assert.match(
+            patched,
+            /glyphImage\.fontName == "lucide" && compassHeading in 0 until 32/,
+        );
+        assert.match(
+            patched,
+            /val codepoint = if \(isLucideCompass\) 0xE124 else glyphImage\.glyph\.toInt\(\)/,
+        );
+        assert.match(
+            patched,
+            /canvas\.rotate\(compassHeading \* 11\.25f, center, center\)[\s\S]*canvas\.drawText\(text, x, y, paint\)/,
+        );
+        assert.throws(
+            () => addLucideCompassRotation('unexpected renderer'),
+            /unable to locate/,
+        );
+    });
+
     test('replaces inherited car filters with navigation and instrument cluster support', () => {
         const manifest = applyAndroidAutoManifest(makeManifest());
         const service = manifest.manifest.application[0].service.find((entry) =>

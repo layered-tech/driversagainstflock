@@ -63,6 +63,46 @@ describe('E2E marker tap target', () => {
     });
 });
 
+test('route endpoints use compact pins anchored by their tips', () => {
+    const { RouteWaypointMarker } = loadTourModule(
+        new URL('../map-marker-views.js', import.meta.url),
+        {
+            '@rnmapbox/maps': { MarkerView: 'MarkerView' },
+            'react-native': { Pressable: 'Pressable', View: 'View' },
+            'react-native-svg': {
+                default: 'Svg',
+                Circle: 'Circle',
+                Path: 'Path',
+            },
+            './geo': {},
+        },
+    );
+    const coordinate = [-88, 43];
+
+    for (const role of ['start', 'destination']) {
+        const { props: marker } = RouteWaypointMarker({
+            marker: { coordinate, role, title: 'Selected place' },
+        });
+        const { props: view } = marker.children;
+        const { props: image } = view.children;
+
+        assert.equal(view.testID, `map-directions-${role}-marker`);
+        assert.ok(view.className.split(' ').includes('h-[34px]'));
+        assert.ok(view.className.split(' ').includes('w-[28px]'));
+        assert.equal(image.height, '100%');
+        assert.equal(image.width, '100%');
+        assert.strictEqual(marker.coordinate, coordinate);
+        assert.deepEqual(marker.anchor, { x: 0.5, y: 1 });
+    }
+
+    const stop = RouteWaypointMarker({
+        marker: { coordinate, role: 'stop-1' },
+    });
+    const { height, width } = stop.props.children.props.children.props;
+    assert.equal(height, 58);
+    assert.equal(width, 48);
+});
+
 test('search pins render their list number and keep the same destination on press', () => {
     const { SubmittedSearchResultMarker } = loadTourModule(
         new URL('../map-marker-views.js', import.meta.url),

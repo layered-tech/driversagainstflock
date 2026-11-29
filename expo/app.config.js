@@ -13,7 +13,7 @@ const environment = IS_E2E
       : IS_STAGING
         ? 'staging'
         : 'production';
-const autoPlayIconFont = './assets/auto-play/font_awesome.ttf';
+const autoPlayIconFont = './assets/auto-play/lucide.ttf';
 const androidGoogleServicesFile =
     process.env.FIREBASE_ANDROID_GOOGLE_SERVICES_FILE ||
     './firebase-android-config.json';
@@ -172,7 +172,7 @@ module.exports = {
                                     weight: 400,
                                 },
                             ],
-                            fontFamily: 'font_awesome',
+                            fontFamily: 'lucide',
                         },
                     ],
                 },

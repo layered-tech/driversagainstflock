@@ -104,8 +104,8 @@ function createHarness({
     return { context, opened, errors, steps, focused, events };
 }
 
-test('the route steps icon uses the Font Awesome 4.7 list-ul glyph', () => {
-    assert.match(source, /'list-ul': 0xf0ca/);
+test('the route steps icon uses the Lucide list glyph', () => {
+    assert.match(source, /'list-ul': 0xe106/);
     assert.match(
         source,
         /ROOT_HEADER_ROUTE_STEPS_IMAGE = makeButtonGlyphImage\('list-ul'/,
