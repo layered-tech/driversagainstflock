@@ -413,7 +413,7 @@
                                     >Android Auto — available now</DafBadge
                                 >
                                 <DafBadge tone="neutral"
-                                    >CarPlay — in testing</DafBadge
+                                    >CarPlay — available now</DafBadge
                                 >
                             </div>
                         </div>
@@ -474,7 +474,8 @@
                             Plug in and DAF takes over the head unit with full
                             turn-by-turn — big, glanceable directions, your live
                             speed, and the same private routing you get on the
-                            phone. CarPlay is on the way.
+                            phone. Available on compatible Android Auto and
+                            CarPlay displays.
                         </p>
                     </div>
 
