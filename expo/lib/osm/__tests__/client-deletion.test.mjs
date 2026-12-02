@@ -5,7 +5,7 @@ import { runChangesetUpload } from '../changeset-lifecycle.js';
 import { normalizeOSMRequestError, throwOSMResponseError } from '../errors.js';
 import * as xml from '../xml.js';
 
-function loadClient(uploadResponse) {
+function loadClient(uploadResponse, platform = 'android') {
     const requests = [];
     const response = (body, status = 200) => ({
         ok: status < 400,
@@ -13,8 +13,8 @@ function loadClient(uploadResponse) {
         text: async () => body,
     });
     const client = loadTourModule(new URL('../client.js', import.meta.url), {
-        'expo-constants': { default: { expoConfig: { version: 'test' } } },
-        'react-native': { Platform: { OS: 'android' } },
+        'expo-constants': { expoConfig: { version: '3.4.5' } },
+        'react-native': { Platform: { OS: platform } },
         '../auth/http': {
             fetchWithTimeout: async (url, options) => {
                 requests.push({ url, ...options });
@@ -72,6 +72,7 @@ test('deletion creates a changeset, uploads the versioned node, then closes it',
         /<delete><node id="123" changeset="42" version="2"/,
     );
     assert.equal(requests[1].headers.Authorization, 'Bearer test-token');
+    assert.ok(requests.every(({ headers }) => !('User-Agent' in headers)));
 });
 
 test('a server version conflict is preserved while its changeset is cleaned up', async () => {
@@ -157,4 +158,30 @@ test('publishes a mixed diff in one upload and separates created modified and de
     assert.deepEqual(result.deletedNodes, [
         { oldId: 456, newId: null, newVersion: null },
     ]);
+});
+
+test('iOS sends the versioned User-Agent when creating, uploading, and closing a changeset', async () => {
+    const { client, requests } = loadClient(
+        {
+            body: '<diffResult><node old_id="123"/></diffResult>',
+            status: 200,
+        },
+        'ios',
+    );
+
+    await client.publishNodes({
+        accessToken: deletion.accessToken,
+        changesetTags: deletion.changesetTags,
+        deletedNodes: [deletion.node],
+    });
+
+    assert.deepEqual(
+        requests.map(({ headers }) => headers['User-Agent']),
+        Array(3).fill('DriversAgainstFlock/3.4.5'),
+    );
+    assert.ok(
+        requests.every(
+            ({ headers }) => headers.Authorization === 'Bearer test-token',
+        ),
+    );
 });

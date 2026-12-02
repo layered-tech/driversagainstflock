@@ -31,7 +31,11 @@ import {
     parseOsmChangeXML,
 } from './xml';
 
-const OSM_CREATED_BY = `DriversAgainstFlock.org (${Platform.OS}:${Constants.expoConfig?.version ?? 'unknown'})`;
+const APP_VERSION = Constants.expoConfig?.version;
+const OSM_CREATED_BY = `DriversAgainstFlock.org (${Platform.OS}:${APP_VERSION ?? 'unknown'})`;
+const OSM_USER_AGENT = APP_VERSION
+    ? `DriversAgainstFlock/${APP_VERSION}`
+    : 'DriversAgainstFlock';
 const OSM_UPLOAD_TIMEOUT_MS = 30000;
 const BACKEND_SYNC_TIMEOUT_MS = 15000;
 const OSM_XML_CONTENT_TYPE = 'text/xml; charset=utf-8';
@@ -39,10 +43,17 @@ const OSM_NODE_IDS_PER_REQUEST = 100;
 const OSM_NODE_REQUEST_CONCURRENCY = 3;
 
 async function fetchOSM(url, options) {
+    const requestOptions =
+        Platform.OS === 'ios'
+            ? {
+                  ...options,
+                  headers: { ...options.headers, 'User-Agent': OSM_USER_AGENT },
+              }
+            : options;
     let response;
 
     try {
-        response = await fetchWithTimeout(url, options);
+        response = await fetchWithTimeout(url, requestOptions);
     } catch (error) {
         throw normalizeOSMRequestError(error);
     }
