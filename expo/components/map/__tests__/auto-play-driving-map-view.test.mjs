@@ -42,7 +42,7 @@ test('Android Auto and CarPlay expose route mode in header actions', () => {
     );
     assert.match(
         headerActionsSource,
-        /android: \[\s*searchButton,\s*\.\.\.androidPrimaryLocationButtons,\s*\.\.\.\(routeStepsButton \? \[routeStepsButton\] : \[\]\),\s*mapOptionsButton/,
+        /android: \[\s*\.\.\.\(automotiveEndRouteButton \? \[automotiveEndRouteButton\] : \[\]\),\s*searchButton,\s*\.\.\.androidPrimaryLocationButtons,\s*\.\.\.\(routeStepsButton \? \[routeStepsButton\] : \[\]\),\s*mapOptionsButton/,
     );
     assert.match(
         headerActionsSource,

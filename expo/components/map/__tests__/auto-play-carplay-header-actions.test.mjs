@@ -98,4 +98,28 @@ test('Android Auto header actions retain persistence and existing callbacks', ()
         button.onPress();
     }
     assert.deepEqual(h.pressed, ['search', 'home', 'work', 'options']);
+
+    h.pressed.length = 0;
+    h.context.activeNavigationRoute = {};
+    h.actions().android.forEach((button) => button.onPress());
+    assert.deepEqual(h.pressed, ['search', 'steps', 'options']);
+});
+
+test('Android Automotive shows a persistent End route action only during guidance', () => {
+    const h = harness();
+    h.context.autoPlayPlatform = { isAutomotive: true };
+    assert.equal(h.actions().android[0].image, 'search');
+
+    h.context.activeNavigationRoute = {};
+    const actions = h.actions().android;
+    assert.equal(actions.length, 4);
+    assert.equal(actions[0].type, 'image');
+    assert.equal(actions[0].image, 'cancel');
+    assert.equal(actions[0].title, undefined);
+    assert.equal(actions[0].flags & 4, 4);
+    actions.forEach((button) => button.onPress());
+    assert.deepEqual(h.pressed, ['cancel', 'search', 'steps', 'options']);
+
+    h.context.activeNavigationRoute = null;
+    assert.equal(h.actions().android[0].image, 'search');
 });

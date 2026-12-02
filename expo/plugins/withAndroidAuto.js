@@ -24,6 +24,8 @@ const CLUSTER_CATEGORY = 'androidx.car.app.category.FEATURE_CLUSTER';
 const LOADER_METADATA = 'org.unimodules.core.AppLoader#react-native-headless';
 const LOADER_PACKAGE = 'com.driversagainstflock.auto';
 const LOADER_CLASS = 'CarHeadlessAppLoader';
+const AUTO_PLAY_SOURCE_ROOT =
+    'android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay';
 
 function addLucideCompassRotation(source) {
     const marker = '// Rotate the Lucide compass heading.';
@@ -57,21 +59,49 @@ function addLucideCompassRotation(source) {
         );
 }
 
-async function patchAutoPlayLucideCompass(projectRoot) {
+const automotiveClusterLogs = {
+    'AndroidAutoSession.kt': {
+        before: 'if (clusterId != null) {\n            HybridCluster.emit(ClusterEventName.DIDCONNECTWITHWINDOW, clusterId)',
+        after: 'if (clusterId != null) {\n            Log.i(TAG, "$moduleName: Automotive cluster session opened")\n            HybridCluster.emit(ClusterEventName.DIDCONNECTWITHWINDOW, clusterId)',
+    },
+    'VirtualRenderer.kt': {
+        before: '                applySurface(surfaceContainer)',
+        after: `                if (isCluster) {
+                    Log.i(TAG, "$moduleName: Automotive cluster surface received")
+                }
+                applySurface(surfaceContainer)`,
+    },
+};
+
+function addAutomotiveClusterLog(source, file) {
+    const { before, after } = automotiveClusterLogs[file];
+    if (source.includes(after)) return source;
+    if (!source.includes(before)) {
+        throw new Error(
+            `${PLUGIN_NAME}: unable to locate the cluster handoff in ${file}`,
+        );
+    }
+    return source.replace(before, after);
+}
+
+async function patchAutoPlayAndroidSources(projectRoot, isAutomotive) {
     const projectRequire = createRequire(
         path.join(projectRoot, 'package.json'),
     );
     const packageRoot = path.dirname(
         projectRequire.resolve('@iternio/react-native-auto-play/package.json'),
     );
-    const target = path.join(
-        packageRoot,
-        'android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/utils/SymbolFont.kt',
-    );
-    const source = await readFile(target, 'utf8');
-    const patched = addLucideCompassRotation(source);
-    if (source !== patched) {
-        await writeFile(target, patched);
+    const patches = [['utils/SymbolFont.kt', addLucideCompassRotation]];
+    if (isAutomotive) {
+        for (const file of Object.keys(automotiveClusterLogs)) {
+            patches.push([file, addAutomotiveClusterLog]);
+        }
+    }
+    for (const [file, patch] of patches) {
+        const target = path.join(packageRoot, AUTO_PLAY_SOURCE_ROOT, file);
+        const source = await readFile(target, 'utf8');
+        const patched = patch(source, file);
+        if (source !== patched) await writeFile(target, patched);
     }
 }
 
@@ -283,11 +313,12 @@ function applyAndroidAutoManifest(
 
 function withAndroidAuto(config) {
     const { withAndroidManifest, withDangerousMod } = requireConfigPlugins();
+    const isAutomotive = config.extra?.appTarget === 'automotive';
 
     const manifest = withAndroidManifest(config, (manifestConfig) => {
         manifestConfig.modResults = applyAndroidAutoManifest(
             manifestConfig.modResults,
-            { isAutomotive: config.extra?.appTarget === 'automotive' },
+            { isAutomotive },
         );
 
         return manifestConfig;
@@ -299,13 +330,17 @@ function withAndroidAuto(config) {
                 mod.modRequest.projectRoot,
                 mod.modRequest.platformProjectRoot,
             );
-            await patchAutoPlayLucideCompass(mod.modRequest.projectRoot);
+            await patchAutoPlayAndroidSources(
+                mod.modRequest.projectRoot,
+                isAutomotive,
+            );
             return mod;
         },
     ]);
 }
 
 withAndroidAuto.__testables = {
+    addAutomotiveClusterLog,
     addLucideCompassRotation,
     applyAndroidAutoManifest,
     writeCarHeadlessAppLoader,

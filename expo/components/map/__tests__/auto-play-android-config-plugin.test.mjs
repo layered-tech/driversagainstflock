@@ -8,12 +8,37 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const androidAutoPlugin = require('../../../plugins/withAndroidAuto.js');
-const { addLucideCompassRotation, applyAndroidAutoManifest } =
-    androidAutoPlugin.__testables;
+const {
+    addAutomotiveClusterLog,
+    addLucideCompassRotation,
+    applyAndroidAutoManifest,
+} = androidAutoPlugin.__testables;
 
 const ANDROID_NAME = 'android:name';
 const NAVIGATE_ACTION = 'androidx.car.app.action.NAVIGATE';
 const VIEW_ACTION = 'android.intent.action.VIEW';
+
+test('Automotive cluster logs identify host session and surface handoffs', async () => {
+    const sourceRoot = new URL(
+        '../../../node_modules/@iternio/react-native-auto-play/android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/',
+        import.meta.url,
+    );
+    for (const [file, expected] of [
+        [
+            'AndroidAutoSession.kt',
+            /if \(clusterId != null\) \{\s*Log\.i\(TAG, "\$moduleName: Automotive cluster session opened"\)\s*HybridCluster\.emit/,
+        ],
+        [
+            'VirtualRenderer.kt',
+            /if \(isCluster\) \{\s*Log\.i\(TAG, "\$moduleName: Automotive cluster surface received"\)\s*\}\s*applySurface\(surfaceContainer\)/,
+        ],
+    ]) {
+        const original = await readFile(new URL(file, sourceRoot), 'utf8');
+        const patched = addAutomotiveClusterLog(original, file);
+        assert.match(patched, expected);
+        assert.equal(addAutomotiveClusterLog(patched, file), patched);
+    }
+});
 
 test('the installed Expo task loader releases its record while a bound car keeps its React runtime', async (t) => {
     const temporary = await mkdtemp(

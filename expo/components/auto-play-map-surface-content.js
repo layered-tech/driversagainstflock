@@ -2808,6 +2808,11 @@ export function AutoPlayMapSurfaceContent({
                 />
                 {rendersAppOverlays ? (
                     <AutoPlayTopRightStatusOverlay
+                        automotiveNetworkIssue={
+                            isRootMapSurface
+                                ? sharedAutoPlayState.automotiveNetworkIssue
+                                : undefined
+                        }
                         isDarkMode={presentation.isDarkMapLayer}
                         mapControlLayoutInsets={
                             presentation.mapControlLayoutInsets

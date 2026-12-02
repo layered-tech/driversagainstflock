@@ -72,7 +72,7 @@ test('AutoPlay status cards use an explicit car appearance with a handset fallba
     );
     assert.match(
         autoPlayStatusOverlaySource,
-        /<AutoPlaySearchLoadingCard[\s\S]*?isDarkMode=\{resolvedIsDarkMode\}/,
+        /<AutoPlayStatusCard[\s\S]*?isDarkMode=\{resolvedIsDarkMode\}/,
     );
     assert.match(
         autoPlayStatusOverlaySource,

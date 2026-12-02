@@ -26,7 +26,8 @@ export const autoPlayPlatform = {
         plus: 1.08,
         search: 0.95,
         sliders: 0.94,
-        xmark: 0.73,
+        // The X has a narrower outline than the other header glyphs.
+        xmark: 1.09,
     },
     isAutomotive: IS_AUTOMOTIVE,
     openSetup: IS_AUTOMOTIVE ? openAutomotiveSetup : undefined,

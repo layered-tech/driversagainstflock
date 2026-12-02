@@ -276,6 +276,17 @@ test('Automotive boots shared services without router or watch initialization', 
                     };
                 if (id === './lib/app-target')
                     return { IS_AUTOMOTIVE: automotive };
+                if (id === './lib/network-error-monitor')
+                    return {
+                        installNetworkErrorMonitor: ({ onRequestSettled }) => {
+                            assert.equal(typeof onRequestSettled, 'function');
+                            events.push('network-status');
+                        },
+                    };
+                if (id === './components/automotive/network-status')
+                    return {
+                        createAutomotiveNetworkStatusObserver: () => () => {},
+                    };
                 if (id === './lib/analytics')
                     return {
                         initializeAnalytics: () => events.push('analytics'),
@@ -319,6 +330,12 @@ test('Automotive boots shared services without router or watch initialization', 
         assert.equal(events.includes('router'), !automotive);
         assert.equal(events.includes('watch'), !automotive);
         assert.equal(events.includes('register:main'), automotive);
+        assert.equal(events.includes('network-status'), automotive);
+        if (automotive) {
+            assert.ok(
+                events.indexOf('network-status') < events.indexOf('presence'),
+            );
+        }
     }
 });
 

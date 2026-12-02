@@ -134,6 +134,7 @@ for (const isDarkMapLayer of [false, true]) {
             'getRootMapZoomInButtonImage',
             'getRootMapZoomOutButtonImage',
             'getRootHeaderDrivingMapViewButtonImage',
+            'getRootHeaderExitNavigationButtonImage',
         ]) {
             const image = evaluate(`${factory}()`);
             assert.equal(image.color, 'default', factory);
@@ -249,16 +250,12 @@ for (const isDarkMapLayer of [false, true]) {
     });
 
     for (const platform of ['android']) {
-        test(`${platform} retains blue active tracking and red exit icons on a ${mode} map`, () => {
+        test(`${platform} retains blue active tracking on a ${mode} map`, () => {
             const evaluate = createHarness(platform, isDarkMapLayer);
             evaluate("rootMapButtonAppearance.trackingState = 'active'");
             assert.equal(
                 evaluate('getRootMapTrackingButtonImage().color'),
                 '#2563eb',
-            );
-            assert.deepEqual(
-                evaluate('getRootHeaderExitNavigationButtonImage().color'),
-                { darkColor: '#fca5a5', lightColor: '#b91c1c' },
             );
         });
     }
@@ -289,7 +286,7 @@ test('Auto Play applies glyph-specific scales to the toolbar and map controls', 
             ].map(({ fontScale }) => fontScale)`),
             carPlay
                 ? [0.6, 0.83, 0.83, 0.6, 0.98]
-                : [0.84, 1.08, 1.08, 0.84, 0.73],
+                : [0.84, 1.08, 1.08, 0.84, 1.09],
         );
         evaluate('activeNavigationRoute = {}');
         evaluate("rootMapButtonAppearance.drivingMapViewMode = 'overview'");

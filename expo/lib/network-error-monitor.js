@@ -48,26 +48,59 @@ function isErrorResponse(response) {
     return Number.isInteger(status) && status >= 400 && status < 600;
 }
 
-export function installNetworkErrorMonitor({ onHttpError } = {}) {
+export function installNetworkErrorMonitor({
+    onHttpError,
+    onRequestSettled,
+} = {}) {
     const store = getNetworkErrorMonitorStore();
 
+    if (typeof onHttpError === 'function') {
+        store.onHttpError = onHttpError;
+    }
+    if (typeof onRequestSettled === 'function') {
+        store.onRequestSettled = onRequestSettled;
+    }
     if (
         store.fetchIsInstalled ||
         typeof globalThis.fetch !== 'function' ||
-        typeof onHttpError !== 'function'
+        (!store.onHttpError && !store.onRequestSettled)
     ) {
         return false;
     }
 
     const originalFetch = globalThis.fetch.bind(globalThis);
+    let latestRequestId = 0;
 
     store.fetchIsInstalled = true;
     globalThis.fetch = async function networkErrorMonitorFetch(input, init) {
-        const response = await originalFetch(input, init);
-
-        if (isErrorResponse(response)) {
+        const requestId = ++latestRequestId;
+        const notifyRequestSettled = (status) => {
             try {
-                onHttpError({
+                if ((init?.signal ?? input?.signal)?.aborted) return;
+                store.onRequestSettled?.({
+                    requestId,
+                    status,
+                    url: stripRequestURLSearchAndHash(getRequestURL(input)),
+                });
+            } catch {}
+        };
+
+        let response;
+        try {
+            response = await originalFetch(input, init);
+        } catch (error) {
+            if (store.onRequestSettled && error?.name !== 'AbortError') {
+                notifyRequestSettled(null);
+            }
+            throw error;
+        }
+
+        if (store.onRequestSettled) {
+            notifyRequestSettled(Number(response.status));
+        }
+        if (store.onHttpError && isErrorResponse(response)) {
+            try {
+                store.onHttpError({
                     method: getRequestMethod(input, init),
                     status: Number(response.status),
                     url: stripRequestURLSearchAndHash(getRequestURL(input)),

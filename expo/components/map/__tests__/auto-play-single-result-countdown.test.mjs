@@ -18,6 +18,7 @@ const { AutoPlayTopRightStatusOverlay } = loadTourModule(
             }),
         },
         './design-system/tokens': { dafSemanticColors: { brand: '#7A5CFF' } },
+        './map/current-road-pill-layout': {},
         './map/driving-location-road-stack': {},
         './map/marker-loading-indicator': {},
         './map/navigation-puck-layout': {},
@@ -57,4 +58,26 @@ test('search progress still renders its query and only its search card', () => {
     const card = overlay.props.children.type(overlay.props.children.props);
     assert.equal(card.props.testID, 'auto-play-search-loading-card');
     assert.equal(card.props.accessibilityLabel, 'Searching for Coffee');
+});
+
+test('the map shows a distinct accessible icon for each network issue', () => {
+    for (const [automotiveNetworkIssue, label, glyph] of [
+        ['connection', 'Check car internet', '\uE1AF'],
+        ['service', 'App service unavailable', '\uE633'],
+    ]) {
+        const overlay = AutoPlayTopRightStatusOverlay({
+            automotiveNetworkIssue,
+            searchLoading: { query: 'Coffee' },
+        });
+        const card = overlay.props.children.type(overlay.props.children.props);
+        assert.equal(overlay.props.pointerEvents, 'none');
+        assert.equal(card.props.testID, 'auto-play-network-status-card');
+        assert.equal(card.props.accessibilityLabel, label);
+        assert.equal(card.props.accessibilityLiveRegion, 'polite');
+        assert.equal(card.props.accessible, true);
+        const icon = card.props.children;
+        assert.equal(icon.type, 'Text');
+        assert.equal(icon.props.style.fontFamily, 'lucide');
+        assert.equal(icon.props.children, glyph);
+    }
 });

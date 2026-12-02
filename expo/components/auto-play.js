@@ -178,11 +178,6 @@ const ROOT_MAP_BUTTON_ACTIVE_ICON_COLOR = '#2563eb';
 const ROOT_MAP_BUTTON_DARK_ICON_COLOR = '#ffffff';
 const ROOT_MAP_BUTTON_LIGHT_ICON_COLOR = '#171717';
 const ROOT_MAP_BUTTON_ACTIVE_BACKGROUND_COLOR = 'rgba(239,246,255,0.78)';
-const ROOT_MAP_BUTTON_EXIT_ICON_COLOR = {
-    darkColor: '#fca5a5',
-    lightColor: '#b91c1c',
-};
-const ROOT_MAP_BUTTON_EXIT_BACKGROUND_COLOR = 'transparent';
 const AUTO_PLAY_MANEUVER_CARD_BACKGROUND_COLOR = {
     darkColor: '#111827',
     lightColor: '#f9fafb',
@@ -3399,10 +3394,7 @@ function getRootMapTrackingButtonImage() {
 }
 
 function getRootHeaderExitNavigationButtonImage() {
-    return makeButtonGlyphImage('xmark', {
-        backgroundColor: ROOT_MAP_BUTTON_EXIT_BACKGROUND_COLOR,
-        color: ROOT_MAP_BUTTON_EXIT_ICON_COLOR,
-    });
+    return makeButtonGlyphImage('xmark');
 }
 
 function getRootHeaderDrivingMapViewButtonImage() {
@@ -4066,6 +4058,8 @@ let cachedRootMapHeaderActionsKey = '';
 
 function getRootMapHeaderActions() {
     const hasActiveNavigation = Boolean(activeNavigationRoute);
+    const automotiveEndRouteButtonIsVisible =
+        hasActiveNavigation && autoPlayPlatform?.isAutomotive === true;
     const drivingMapViewModeKey = hasActiveNavigation
         ? rootMapButtonAppearance.drivingMapViewMode
         : 'hidden';
@@ -4081,7 +4075,7 @@ function getRootMapHeaderActions() {
             primaryLocations: autoPlayPrimaryLocations,
         });
     const primaryLocationTypes = primaryLocationHeaderActionTypes.android;
-    const rootMapHeaderActionsKey = `${drivingMapViewModeKey}:${navigationExitButtonIsVisible ? 'navigating' : 'ready'}:${trailingNavigationButtonIsVisible ? 'trailing' : 'search-only'}:${primaryLocationTypes.join(':')}`;
+    const rootMapHeaderActionsKey = `${drivingMapViewModeKey}:${navigationExitButtonIsVisible ? 'navigating' : 'ready'}:${trailingNavigationButtonIsVisible ? 'trailing' : 'search-only'}:${automotiveEndRouteButtonIsVisible}:${primaryLocationTypes.join(':')}`;
 
     if (
         cachedRootMapHeaderActions &&
@@ -4096,6 +4090,13 @@ function getRootMapHeaderActions() {
         onPress: handleRootHeaderSearchPress,
         type: 'image',
     };
+    const automotiveEndRouteButton = automotiveEndRouteButtonIsVisible
+        ? {
+              image: getRootHeaderExitNavigationButtonImage(),
+              onPress: handleRootHeaderExitNavigationPress,
+              type: 'image',
+          }
+        : null;
     const routeStepsButton = hasActiveNavigation
         ? {
               image: ROOT_HEADER_ROUTE_STEPS_IMAGE,
@@ -4129,6 +4130,7 @@ function getRootMapHeaderActions() {
 
     cachedRootMapHeaderActions = {
         android: [
+            ...(automotiveEndRouteButton ? [automotiveEndRouteButton] : []),
             searchButton,
             ...androidPrimaryLocationButtons,
             ...(routeStepsButton ? [routeStepsButton] : []),

@@ -138,7 +138,7 @@ describe('Auto Play loading presentation', () => {
         );
         assert.match(
             mapStatusOverlaySource,
-            /function AutoPlayTopRightStatusOverlay[\s\S]*?pointerEvents="none"[\s\S]*?<AutoPlaySearchLoadingCard/,
+            /function AutoPlayTopRightStatusOverlay[\s\S]*?pointerEvents="none"[\s\S]*?<AutoPlayStatusCard/,
         );
     });
 });
@@ -159,6 +159,6 @@ test('search alone uses the compact destination pill', () => {
     );
     assert.match(
         mapStatusOverlaySource,
-        /if \(!searchLoading\) \{\s*return null/,
+        /if \(!automotiveNetworkIssue && !searchLoading\) \{\s*return null/,
     );
 });

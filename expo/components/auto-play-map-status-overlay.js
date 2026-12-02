@@ -23,29 +23,57 @@ import {
 } from './map/speed-limit';
 import { AUTO_PLAY_SPEED_LIMIT_BADGE_SIZE } from './map/speed-limit-layout';
 
-function AutoPlaySearchLoadingCard({ isDarkMode, searchLoading }) {
-    const destinationLabel = String(searchLoading.query ?? '').trim();
-    const loadingText = `Searching for ${destinationLabel}`;
+// Wi-Fi Off and Cloud Alert in the bundled Lucide font.
+const AUTOMOTIVE_NETWORK_WARNINGS = {
+    connection: { glyph: '\uE1AF', label: 'Check car internet' },
+    service: { glyph: '\uE633', label: 'App service unavailable' },
+};
+
+function AutoPlayStatusCard({ isDarkMode, label, warningGlyph }) {
+    const isWarning = Boolean(warningGlyph);
 
     return (
         <View
-            accessibilityLabel={loadingText}
-            accessibilityRole="progressbar"
+            accessible
+            accessibilityLabel={label}
+            accessibilityLiveRegion={isWarning ? 'polite' : undefined}
+            accessibilityRole={isWarning ? 'alert' : 'progressbar'}
             className={`${isDarkMode ? 'border-daf-border-glass-dark bg-daf-surface-dark/95' : 'border-daf-border-glass bg-white/95'} max-w-[360px] flex-row items-center gap-2 rounded-dafPill border px-3 py-2`}
-            testID="auto-play-search-loading-card"
+            testID={
+                isWarning
+                    ? 'auto-play-network-status-card'
+                    : 'auto-play-search-loading-card'
+            }
         >
-            <ActivityIndicator color={dafSemanticColors.brand} size="small" />
-            <Text
-                className={`min-w-0 flex-shrink text-[14px] font-medium leading-[18px] ${isDarkMode ? 'text-white' : 'text-daf-text-primary'}`}
-                numberOfLines={2}
-            >
-                {loadingText}
-            </Text>
+            {isWarning ? (
+                <Text
+                    allowFontScaling={false}
+                    className={`text-[20px] leading-[24px] ${isDarkMode ? 'text-daf-warning' : 'text-amber-700'}`}
+                    importantForAccessibility="no"
+                    style={{ fontFamily: 'lucide', includeFontPadding: false }}
+                >
+                    {warningGlyph}
+                </Text>
+            ) : (
+                <>
+                    <ActivityIndicator
+                        color={dafSemanticColors.brand}
+                        size="small"
+                    />
+                    <Text
+                        className={`min-w-0 flex-shrink text-[14px] font-medium leading-[18px] ${isDarkMode ? 'text-white' : 'text-daf-text-primary'}`}
+                        numberOfLines={2}
+                    >
+                        {label}
+                    </Text>
+                </>
+            )}
         </View>
     );
 }
 
 export function AutoPlayTopRightStatusOverlay({
+    automotiveNetworkIssue,
     isDarkMode,
     mapControlLayoutInsets,
     searchLoading,
@@ -53,13 +81,15 @@ export function AutoPlayTopRightStatusOverlay({
     const systemColorScheme = useColorScheme();
     const resolvedIsDarkMode = isDarkMode ?? systemColorScheme === 'dark';
 
-    if (!searchLoading) {
+    if (!automotiveNetworkIssue && !searchLoading) {
         return null;
     }
 
     const layout = getAutoPlayTopRightStatusOverlayLayout({
         mapControlLayoutInsets,
     });
+    const warning = AUTOMOTIVE_NETWORK_WARNINGS[automotiveNetworkIssue];
+    const destinationLabel = String(searchLoading?.query ?? '').trim();
 
     return (
         <View
@@ -68,9 +98,10 @@ export function AutoPlayTopRightStatusOverlay({
             style={layout.positionStyle}
             testID="auto-play-top-right-status-overlay"
         >
-            <AutoPlaySearchLoadingCard
+            <AutoPlayStatusCard
                 isDarkMode={resolvedIsDarkMode}
-                searchLoading={searchLoading}
+                label={warning?.label ?? `Searching for ${destinationLabel}`}
+                warningGlyph={warning?.glyph}
             />
         </View>
     );
