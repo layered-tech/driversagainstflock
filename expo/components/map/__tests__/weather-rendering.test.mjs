@@ -1,3 +1,4 @@
+import { readMapCanvasSource } from './map-canvas-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -11,7 +12,10 @@ const jsx = require('@babel/plugin-transform-react-jsx');
 
 function loadComponent(mocks) {
     const source = readFileSync(
-        new URL('../weather-effect.js', import.meta.url),
+        new URL(
+            '../../../packages/map-ui/weather/weather-effect.js',
+            import.meta.url,
+        ),
         'utf8',
     );
     const transformed = transformSync(source, {
@@ -37,7 +41,7 @@ function loadComponent(mocks) {
         mocks.timers.set,
         mocks.timers.clear,
     );
-    return module.exports.WeatherEffect;
+    return module.exports.createWeatherEffect(mocks['./weather-runtime']);
 }
 
 function renderer({
@@ -299,10 +303,7 @@ test('unsupported platform or missing native effect export renders none', () => 
 });
 
 test('shared MapCanvas wires phone and car effects to its style attachment epoch', () => {
-    const source = readFileSync(
-        new URL('../map-canvas.js', import.meta.url),
-        'utf8',
-    );
+    const source = readMapCanvasSource();
     assert.match(
         source,
         /<WeatherEffect[\s\S]*?car=\{navigationPuckVariant === 'auto-play'\}/,

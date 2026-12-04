@@ -264,7 +264,7 @@ test('the sliders button works with or without an active route', async () => {
         new URL('../../auto-play.js', import.meta.url),
         'utf8',
     );
-    assert.match(source, /sliders: 0xf1de/);
+    assert.match(source, /sliders: 0xe29a/);
     assert.match(
         source,
         /ROOT_HEADER_MAP_OPTIONS_IMAGE = makeButtonGlyphImage\('sliders'/,

@@ -47,6 +47,7 @@ function createBackgroundAlertRefreshHarness({
         sourceType: 'module',
     }).code;
     const mockedModules = {
+        '../../packages/map-alerts/police-background.js': require('../../../packages/map-alerts/police-background.js'),
         './background-alert-budget': {
             BACKGROUND_ALERT_STORAGE_RETRY_DELAY_MS: storageRetryDelayMs,
             BACKGROUND_ALERT_STORAGE_TIMEOUT_MS: storageTimeoutMs,

@@ -1,3 +1,4 @@
+import { normalizeCoordinatePair } from '../../../packages/automotive/location.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -94,12 +95,7 @@ function createHarness({
     const start = source.indexOf('function makeRouteStepsSection(');
     const end = source.indexOf('function openSearchTemplate(', start);
     assert.ok(start >= 0 && end > start);
-    for (const name of ['getFiniteNumber', 'normalizeCoordinatePair']) {
-        vm.runInContext(
-            source.match(new RegExp(`^function ${name}\\([^]*?^}`, 'm'))[0],
-            context,
-        );
-    }
+    context.normalizeCoordinatePair = normalizeCoordinatePair;
     vm.runInContext(source.slice(start, end), context);
     return { context, opened, errors, steps, focused, events };
 }

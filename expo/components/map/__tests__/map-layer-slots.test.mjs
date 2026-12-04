@@ -1,3 +1,4 @@
+import { readMapCanvasSource } from './map-canvas-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
@@ -7,10 +8,7 @@ import {
     waitForCameraOverlayPuck2D,
 } from '../map-layer-slots.js';
 
-const mapCanvasSource = readFileSync(
-    new URL('../map-canvas.js', import.meta.url),
-    'utf8',
-);
+const mapCanvasSource = readMapCanvasSource();
 const mapLocationPuckIOSSource = readFileSync(
     new URL(
         '../../../modules/map-location-puck/ios/MapLocationPuckModule.swift',

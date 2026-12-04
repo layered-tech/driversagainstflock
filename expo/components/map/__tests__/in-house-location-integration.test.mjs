@@ -1,3 +1,7 @@
+import {
+    readAutomotiveMapSurfaceSource,
+    readMapCanvasSource,
+} from './map-canvas-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
@@ -8,9 +12,7 @@ function readSource(relativePath) {
 }
 
 const appConfigSource = readSource('../../../app.config.js');
-const autoPlayMapSurfaceSource = readSource(
-    '../../auto-play-map-surface-content.js',
-);
+const autoPlayMapSurfaceSource = readAutomotiveMapSurfaceSource();
 const androidAutoMapSurfaceSource = readSource(
     '../../android-auto-map-surface.js',
 );
@@ -22,7 +24,9 @@ const backgroundAlertRefreshSource = readSource(
 const drivingLocationProviderSource = readSource(
     '../driving-location-provider.js',
 );
-const durableAlertStoreSource = readSource('../durable-alert-store.js');
+const durableAlertStoreSource = readSource(
+    '../../../packages/map-alerts/durable-alert-store.js',
+);
 const easJson = JSON.parse(readSource('../../../eas.json'));
 const electronicHorizonAlprStoreSource = readSource(
     '../electronic-horizon-alpr-store.js',
@@ -33,7 +37,7 @@ const locationPuck3DSource = readSource('../location-puck-3d.js');
 const locationPuckProviderLifecycleSource = readSource(
     '../location-puck-provider-lifecycle.js',
 );
-const mapCanvasSource = readSource('../map-canvas.js');
+const mapCanvasSource = readMapCanvasSource();
 const mapScreenSource = readSource('../../map-screen.js');
 const mapLocationControllerSource = readSource(
     '../use-map-location-controller.js',
@@ -41,7 +45,9 @@ const mapLocationControllerSource = readSource(
 const nativePuckProofSource = readSource('../native-puck-proof.js');
 const nativePuckStateSource = readSource('../native-puck-state.js');
 const roadMatchingE2EProbeSource = readSource('../road-matching-e2e-probe.js');
-const useDeviceLocationSource = readSource('../use-device-location.js');
+const useDeviceLocationSource = readSource(
+    '../../../packages/map-ui/camera/device-location.js',
+);
 const mapLocationPuckModuleConfig = JSON.parse(
     readSource('../../../modules/map-location-puck/expo-module.config.json'),
 );
@@ -59,8 +65,13 @@ const roadMatchingSessionSource = readSource('../road-matching-session.js');
 const upcomingAlertsSource = readSource(
     '../use-upcoming-electronic-horizon-alerts.js',
 );
-const wazePoliceAlertsSource = readSource('../use-waze-police-alerts.js');
-const wazePoliceAlertStoreSource = readSource('../waze-police-alert-store.js');
+const wazePoliceAlertsSource = readSource(
+    '../../../packages/map-alerts/use-police-reports.js',
+);
+const wazePoliceAlertStoreSource = [
+    readSource('../waze-police-alert-store.js'),
+    readSource('../../../packages/map-alerts/police-store.js'),
+].join('\n');
 
 describe('in-house road-matched location integration', () => {
     test('gates Android puck and follow on shared provider readiness', () => {
@@ -78,7 +89,7 @@ describe('in-house road-matched location integration', () => {
         );
         assert.match(
             mapCanvasSource,
-            /locationPuckProviderIsReady &&[\s\S]*?!locationPuck2DFallbackIsSuppressed[\s\S]*?<Mapbox\.LocationPuck/,
+            /!locationPuckProviderIsReady \|\| locationPuck2DFallbackIsSuppressed[\s\S]*?<Mapbox\.LocationPuck/,
         );
         assert.match(
             drivingLocationProviderSource,
@@ -777,11 +788,11 @@ describe('in-house road-matched location integration', () => {
         );
         assert.match(
             wazePoliceAlertsSource,
-            /previousMockWazePoliceAlertsEnabledRef\.current ===\s*mockWazePoliceAlertsEnabled[\s\S]*?previousMockWazePoliceAlertsEnabledRef\.current =\s*mockWazePoliceAlertsEnabled[\s\S]*?invalidateWazePoliceAlerts\(\)/,
+            /previousMockWazePoliceAlertsEnabledRef\.current ===\s*mockWazePoliceAlertsEnabled[\s\S]*?previousMockWazePoliceAlertsEnabledRef\.current =\s*mockWazePoliceAlertsEnabled[\s\S]*?store\.invalidate\(\)/,
         );
         assert.match(
             wazePoliceAlertsSource,
-            /return refreshWazePoliceAlertsIfStale\(center\)/,
+            /return store\.refreshIfStale\(center\)/,
         );
         assert.match(
             backgroundAlertRefreshSource,
@@ -801,7 +812,7 @@ describe('in-house road-matched location integration', () => {
         );
         assert.match(
             backgroundAlertRefreshSource,
-            /getSharedMapPreferencesState\(\)[\s\S]*?mapPreferencesAreLoaded[\s\S]*?storedPoliceAlertsAreEnabledPromise[\s\S]*?AsyncStorage\.getItem/,
+            /getSharedMapPreferencesState\(\)[\s\S]*?mapPreferencesAreLoaded[\s\S]*?readStoredPreference[\s\S]*?AsyncStorage\.getItem/,
         );
         assert.match(
             backgroundAlertRefreshSource,
@@ -824,7 +835,7 @@ describe('in-house road-matched location integration', () => {
             upcomingAlertsSource,
             /hydrateElectronicHorizonAlprNodes\(\)/,
         );
-        assert.match(wazePoliceAlertsSource, /hydrateWazePoliceAlerts\(\)/);
+        assert.match(wazePoliceAlertsSource, /store\.hydrate\(\)/);
         assert.match(durableAlertStoreSource, /new AbortController\(\)/);
         assert.match(durableAlertStoreSource, /clearTimeout\(timeoutId\)/);
         assert.match(

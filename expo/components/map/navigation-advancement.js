@@ -1,11 +1,1 @@
-export function shouldKeepCurrentManeuverActive({
-    currentManeuver,
-    progressDistance,
-    upcomingManeuver,
-}) {
-    if (!upcomingManeuver || currentManeuver?.type === 10) {
-        return true;
-    }
-
-    return progressDistance <= currentManeuver.startDistance;
-}
+export * from '../../packages/navigation-core/navigation-advancement.js';

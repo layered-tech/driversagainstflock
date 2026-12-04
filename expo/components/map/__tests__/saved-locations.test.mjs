@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import * as primaryLocations from '../primary-locations.js';
+import * as store from '../../../packages/places/saved-locations-store.js';
+import * as savedLocation from '../../../packages/places/saved-location.js';
 
 const require = createRequire(import.meta.url);
 const { transformSync } = require('@babel/core');
@@ -26,7 +27,8 @@ function createHarness({
     const module = { exports: {} };
     const modules = {
         './config': { APP_ENVIRONMENT: environment },
-        './primary-locations': primaryLocations,
+        '../../packages/places/saved-locations-store.js': store,
+        '../../packages/places/saved-location.js': savedLocation,
         '../../lib/private-cache-storage': {
             async getPrivateCacheItem(key) {
                 reads.push(key);

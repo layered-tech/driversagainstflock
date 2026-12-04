@@ -1,9 +1,10 @@
+import { getFiniteNumber } from '../../../packages/automotive/location.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const directionsSource = readFileSync(
-    new URL('../directions.js', import.meta.url),
+    new URL('../../../packages/navigation-core/guidance.js', import.meta.url),
     'utf8',
 );
 const autoPlaySource = readFileSync(
@@ -71,13 +72,11 @@ function guidanceHarness() {
     const source = autoPlaySource.match(
         /^function updateNavigationGuidance\([^]*?^}/m,
     )?.[0];
-    const finiteNumber = autoPlaySource.match(
-        /^function getFiniteNumber\([^]*?^}/m,
-    )?.[0];
+    scope.getFiniteNumber = getFiniteNumber;
     assert.ok(source);
     const update = new Function(
         'scope',
-        `with (scope) { ${finiteNumber}\n${source}\nreturn updateNavigationGuidance; }`,
+        `with (scope) { ${source}\nreturn updateNavigationGuidance; }`,
     )(scope);
     return { history, update };
 }

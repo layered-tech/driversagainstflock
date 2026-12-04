@@ -1,3 +1,4 @@
+import { readMapCanvasSource } from './map-canvas-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -6,10 +7,7 @@ const autoPlayMapSurfaceSource = readFileSync(
     new URL('../../auto-play-map-surface-content.js', import.meta.url),
     'utf8',
 );
-const mapCanvasSource = readFileSync(
-    new URL('../map-canvas.js', import.meta.url),
-    'utf8',
-);
+const mapCanvasSource = readMapCanvasSource();
 
 test('Android Auto retries the initial marker load when the map becomes ready', () => {
     assert.match(

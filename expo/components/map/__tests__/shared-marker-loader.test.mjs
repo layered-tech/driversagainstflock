@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import { normalizeLongitude } from '../../../packages/navigation-core/coordinates.js';
 import { createMarkerCache, MARKER_CACHE_FRESH_MS } from '../marker-cache.js';
 import * as boundsHelpers from '../marker-load-bounds.js';
 import { upsertMarkerPointList } from '../marker-point-merge.js';
@@ -15,7 +16,6 @@ const geoFunctions = parse(geoSource, { sourceType: 'module' })
     .program.body.map((node) => node.declaration ?? node)
     .filter((node) =>
         [
-            'normalizeLongitude',
             'getLongitudeSpanDegrees',
             'getMarkerBoundsKey',
             'getMarkerRequestBoundsSpan',
@@ -25,10 +25,11 @@ const geoFunctions = parse(geoSource, { sourceType: 'module' })
     .map((node) => geoSource.slice(node.start, node.end))
     .join('\n');
 const geo = new Function(
+    'normalizeLongitude',
     'MAX_MARKER_REQUEST_LATITUDE_SPAN_DEGREES',
     'MAX_MARKER_REQUEST_LONGITUDE_SPAN_DEGREES',
     `${geoFunctions}\nreturn { getMarkerBoundsKey, getMarkerRequestBoundsSpan, markerRequestBoundsAreLoadable };`,
-)(12, 12);
+)(normalizeLongitude, 12, 12);
 
 function createHarness({ stored = null, readCache } = {}) {
     const timers = new Map();

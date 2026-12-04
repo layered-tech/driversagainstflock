@@ -11,7 +11,7 @@ const authSource = readFileSync(
     'utf8',
 );
 const primitivesSource = readFileSync(
-    new URL('../../design-system/primitives.js', import.meta.url),
+    new URL('../../../packages/mobile-ui/primitives.js', import.meta.url),
     'utf8',
 );
 

@@ -20,7 +20,10 @@ const appSource = readFileSync(
     'utf8',
 );
 const androidPlatformSource = readFileSync(
-    new URL('../../auto-play-platform.android.js', import.meta.url),
+    new URL(
+        '../../../packages/automotive/android-auto-platform.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const androidSessionSource = readPackageSource(
@@ -75,10 +78,13 @@ test('unclassified native requests use the app safe search or preview path', () 
 });
 
 test('Android Auto in-app search still uses the SearchTemplate submission callback', () => {
-    assert.ok(
-        /SearchTemplate\.Builder\(object : SearchCallback[\s\S]*?override fun onSearchSubmitted\(searchText: String\)[\s\S]*?config\.onSearchTextSubmitted\(searchText\)/.test(
-            searchTemplateSource,
-        ),
+    assert.match(
+        searchTemplateSource,
+        /CarSearchTemplate.Builder\(currentCallback\)/,
+    );
+    assert.match(
+        searchTemplateSource,
+        /override fun onSearchSubmitted\(searchText: String\)\s*\{\s*activeConfig\(\)\?\.onSearchTextSubmitted\?\.invoke\(searchText\)/,
     );
     assert.ok(
         /onSearchTextSubmitted: \(searchText\) => \{\s*return runSubmittedSearch\(searchText\)/.test(

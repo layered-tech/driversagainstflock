@@ -60,7 +60,10 @@ function modules({
             DestinationCategoryPills: 'Categories',
         },
         './directions': { DIRECTIONS_MODE_DIRECTIONS: 'directions' },
-        './directions-field': { DirectionsField: 'Field' },
+        '../../packages/mobile-ui/search/route-entry-fields': {
+            RouteEntryFields: 'Fields',
+        },
+        './search-ui': { searchUi: {} },
         './directions-current-location-option': {},
         './google-results-footer': {},
         './place-search-result-row': {},

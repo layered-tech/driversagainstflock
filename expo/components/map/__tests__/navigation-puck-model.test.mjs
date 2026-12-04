@@ -86,7 +86,10 @@ function verticalBounds(model, materialName) {
 
 function loadNavigationPuckLayout() {
     const source = readFileSync(
-        path.join(testDirectory, '..', 'navigation-puck-layout.js'),
+        path.resolve(
+            testDirectory,
+            '../../../packages/map-ui/camera/navigation-puck-layout.js',
+        ),
         'utf8',
     );
     const { code } = transformSync(source, {

@@ -74,7 +74,9 @@ test('recenter restores follow mode even when tracking had been stopped', () => 
     const tracking = [];
     const ref = { current: false };
     const recenter = callback(
-        readSource('../../map-follow-location-mode.js'),
+        readSource(
+            '../../../packages/map-ui/camera/use-follow-location-mode.js',
+        ),
         'recenter',
         {
             useCallback: (fn) => fn,
@@ -117,7 +119,9 @@ test('a delayed recenter location lookup cannot override a newer camera gesture'
 });
 
 test('a delayed current-position request cannot overwrite or recenter to an older fix', async () => {
-    const source = readSource('../use-device-location.js');
+    const source = readSource(
+        '../../../packages/map-ui/camera/device-location.js',
+    );
     const fix = deferred();
     const newer = { latitude: 41, longitude: -87, recordedAt: 2000 };
     const published = [];
@@ -154,7 +158,9 @@ test('a delayed current-position request cannot overwrite or recenter to an olde
 });
 
 test('current-position publication preserves the GPS timestamp', async () => {
-    const source = readSource('../use-device-location.js');
+    const source = readSource(
+        '../../../packages/map-ui/camera/device-location.js',
+    );
     const published = [];
     const findCurrentLocation = callback(source, 'findCurrentLocation', {
         useCallback: (fn) => fn,
@@ -554,10 +560,13 @@ for (const { device, pane, padding } of [
 }
 
 test('follow visibility stays paused across camera updates and zoom overrides until recenter', () => {
-    const source = readSource('../../map-follow-location-mode.js');
+    const source = readSource(
+        '../../../packages/map-ui/camera/use-follow-location-mode.js',
+    );
     const context = {
         useMemo: (fn) => fn(),
         followIsEnabled: true,
+        followHeading: undefined,
         isDrivingMode: true,
         locationTrackingMode: 'follow',
         LOCATION_TRACKING_FOLLOW: 'follow',

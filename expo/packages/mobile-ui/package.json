@@ -1,0 +1,17 @@
+{
+    "name": "@shared/mobile-ui",
+    "version": "0.0.0",
+    "private": true,
+    "exports": {
+        "./primitives": "./primitives.js",
+        "./route-preview": "./route-preview.js",
+        "./route-preview-card": "./route-preview-card.js",
+        "./theme": "./theme.cjs",
+        "./search/*": "./search/*.js"
+    },
+    "peerDependencies": {
+        "nativewind": "^4.2.7",
+        "react": "^19.3.0",
+        "react-native": "^0.88.0"
+    }
+}

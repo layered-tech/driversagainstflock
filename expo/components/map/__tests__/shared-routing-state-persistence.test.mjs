@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, test } from 'node:test';
+import { createDriveSession } from '../../../packages/navigation-core/drive-session.js';
 import { getAdvancedRouteSettingsKey } from '../advanced-route-settings.js';
 import {
     createBackgroundRoutingStateResolver,
@@ -52,6 +53,7 @@ function createSharedRoutingStateHarness({
     readPersistedState,
 }) {
     const writes = [];
+    let immediate;
     const module = { exports: {} };
     const transformedSource = transformSync(sharedRoutingStateSource, {
         babelrc: false,
@@ -60,11 +62,14 @@ function createSharedRoutingStateHarness({
         sourceType: 'module',
     }).code;
     const mockedModules = {
+        '../../packages/navigation-core/drive-session.js': {
+            createDriveSession,
+        },
         './advanced-route-settings': { getAdvancedRouteSettingsKey },
         '../../lib/private-cache-storage': {
             getPrivateCacheItem: readPersistedState,
             setPrivateCacheItem: async (key, value) => {
-                writes.push({ key, value });
+                writes.push({ key, value, immediate });
             },
         },
         './background-alert-budget': {
@@ -76,7 +81,10 @@ function createSharedRoutingStateHarness({
         },
         './map-preferences-persistence': {
             createMapPreferencesPersistenceScheduler: ({ write }) => ({
-                schedule: (value) => write(value),
+                schedule: (value, options) => {
+                    immediate = options.immediate;
+                    return write(value);
+                },
             }),
         },
         './shared-routing-state-persistence': {
@@ -417,13 +425,28 @@ describe('background routing state resolution', () => {
 
 describe('shared routing state persistence integration', () => {
     test('queues immediate ordered writes and marks memory live before equality return', () => {
-        assert.match(
-            sharedRoutingStateSource,
-            /createMapPreferencesPersistenceScheduler\([\s\S]*?setPrivateCacheItem\([\s\S]*?SHARED_ROUTING_STATE_STORAGE_KEY/,
-        );
-        assert.match(
-            sharedRoutingStateSource,
-            /liveRoutingStateHasBeenSet = true;[\s\S]*?sharedRoutingStatePersistenceScheduler\.schedule\([\s\S]*?immediate: true[\s\S]*?routingStatesAreEqual/,
+        const harness = createSharedRoutingStateHarness({
+            readPersistedState: async () => null,
+        });
+        const session = harness.sharedRoutingState;
+        session.setSharedRoutingState({
+            directionsRoute: null,
+            drivingModeIsActive: false,
+        });
+        session.setSharedRoutingState(activeRoutingState);
+        session.setSharedRoutingState(activeRoutingState);
+        assert.equal(session.sharedRoutingStateCanPublish(), true);
+        assert.deepEqual(
+            harness.writes.map(({ key, value, immediate }) => [
+                key,
+                parsePersistedSharedRoutingState(value)?.drivingModeIsActive,
+                immediate,
+            ]),
+            [false, true, true].map((active) => [
+                session.SHARED_ROUTING_STATE_STORAGE_KEY,
+                active,
+                true,
+            ]),
         );
     });
 
@@ -522,14 +545,6 @@ describe('shared routing state persistence integration', () => {
     });
 
     test('gates phone publication and car synchronization on hydration', () => {
-        assert.match(
-            sharedRoutingStateSource,
-            /export function getSharedRoutingState\(\) \{\s*return sharedRoutingState;\s*\}/,
-        );
-        assert.match(
-            sharedRoutingStateSource,
-            /export async function getSharedRoutingStateForBackgroundAsync\(\)[\s\S]*?resolveBackgroundRoutingState\(\)/,
-        );
         assert.match(
             sharedRoutingStateSource,
             /readTimeoutMs: BACKGROUND_ALERT_STORAGE_TIMEOUT_MS/,

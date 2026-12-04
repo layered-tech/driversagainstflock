@@ -1,3 +1,4 @@
+import { readAutomotiveMapSurfaceSource } from './map-canvas-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -6,10 +7,7 @@ const autoPlaySource = readFileSync(
     new URL('../../auto-play.js', import.meta.url),
     'utf8',
 );
-const mapSurfaceSource = readFileSync(
-    new URL('../../auto-play-map-surface-content.js', import.meta.url),
-    'utf8',
-);
+const mapSurfaceSource = readAutomotiveMapSurfaceSource();
 const autoPlayStateSource = readFileSync(
     new URL('../../auto-play-state.js', import.meta.url),
     'utf8',
@@ -87,7 +85,7 @@ test('automotive route mode releases follow and fits the full active trip', () =
     assert.doesNotMatch(mapSurfaceSource, /setDrivingMapViewMode/);
     assert.match(
         mapSurfaceSource,
-        /const navigationOverviewBounds = useMemo\([\s\S]*?isRootMapSurface &&[\s\S]*?activeDirectionsRoute &&[\s\S]*?drivingMapViewMode === DRIVING_MAP_VIEW_ROUTE_OVERVIEW[\s\S]*?trackNavigationOverviewBounds\([\s\S]*?activeDirectionsRoute,[\s\S]*?mapPreferences\.userLocation/,
+        /const navigationOverviewBounds = useMemo\([\s\S]*?isRootMapSurface &&[\s\S]*?activeDirectionsRoute &&[\s\S]*?overviewIsActive[\s\S]*?trackNavigationOverviewBounds\([\s\S]*?activeDirectionsRoute,[\s\S]*?userLocation/,
     );
 
     assert.match(
@@ -100,7 +98,7 @@ test('automotive route mode releases follow and fits the full active trip', () =
     );
     assert.match(
         mapSurfaceSource,
-        /drivingMapViewMode !== DRIVING_MAP_VIEW_ROUTE_OVERVIEW[\s\S]*?const bounds = navigationOverviewBounds;[\s\S]*?fitDrivingCameraToBounds\(bounds/,
+        /!overviewIsActive[\s\S]*?const bounds = navigationOverviewBounds;[\s\S]*?fitDrivingCameraToBounds\(bounds/,
     );
     assert.match(
         mapSurfaceSource,

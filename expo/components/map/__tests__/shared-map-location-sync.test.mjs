@@ -21,7 +21,15 @@ function loadStore() {
             plugins: [transformModulesCommonJs],
         }).code;
         new Function('require', 'module', 'exports', source)(
-            (specifier) => load(new URL(`${specifier}.js`, url)),
+            (specifier) =>
+                load(
+                    new URL(
+                        specifier.endsWith('.js')
+                            ? specifier
+                            : `${specifier}.js`,
+                        url,
+                    ),
+                ),
             module,
             module.exports,
         );

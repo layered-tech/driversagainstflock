@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as roadPillLayout from '../current-road-pill-layout.js';
 import * as displaySpeed from '../display-speed-state.js';
 import { createHookHarness, loadTourModule } from './tour-test-helpers.mjs';
 import { loadSpeedDisplayModules } from './speed-display-test-helpers.mjs';
@@ -162,6 +163,7 @@ for (const platform of ['android', 'ios']) {
                         }),
                     },
                     './design-system/tokens': { dafSemanticColors: {} },
+                    './map/current-road-pill-layout': roadPillLayout,
                     './map/driving-location-road-stack': {
                         DrivingLocationRoadStack: 'RoadStack',
                     },
@@ -193,7 +195,14 @@ for (const platform of ['android', 'ios']) {
                         markerLoader: {},
                         mapPreferencesAreLoaded: true,
                         presentation: {},
-                        viewportMetrics: {},
+                        viewportMetrics: {
+                            height: 480,
+                            cameraPadding: {
+                                paddingBottom: 0,
+                                paddingLeft: 0,
+                                paddingRight: 0,
+                            },
+                        },
                         ...extra,
                     }),
                 );

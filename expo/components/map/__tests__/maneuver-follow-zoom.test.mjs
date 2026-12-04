@@ -305,7 +305,10 @@ test('shared follow keeps speed zoom near turns and respects manual zoom, pannin
 
 test('phone and automotive follow no longer depend on route or maneuver state', () => {
     const source = readFileSync(
-        new URL('../../map-follow-location-mode.js', import.meta.url),
+        new URL(
+            '../../../packages/map-ui/camera/use-follow-location-mode.js',
+            import.meta.url,
+        ),
         'utf8',
     );
     assert.doesNotMatch(source, /navigationRoute|maneuverZoom/);

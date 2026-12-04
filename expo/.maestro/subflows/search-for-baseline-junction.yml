@@ -1,0 +1,22 @@
+appId: com.anonymous.drivefree.dev
+---
+- tapOn:
+    id: 'map-search-input-map'
+- extendedWaitUntil:
+    visible:
+      id: 'map-full-screen-search-input-map'
+    timeout: 10000
+- tapOn:
+    id: 'map-full-screen-search-input-map'
+- inputText: 'Baseline Junction'
+- extendedWaitUntil:
+    visible:
+      id: 'map-search-result-0-map'
+    timeout: 30000
+- tapOn:
+    id: 'map-search-result-0-map'
+- extendedWaitUntil:
+    visible:
+      id: 'selected-place-get-directions-button'
+      enabled: true
+    timeout: 30000

@@ -16,16 +16,12 @@ import {
 } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Icon } from '../design-system/icon';
-import { DafButton, DafChip } from '../design-system/primitives';
+import { DafButton } from '../design-system/primitives';
 import { AdvancedRouteSettings } from './advanced-route-settings-controls';
 import { DestinationCategoryPills } from './destination-category-pills';
-import {
-    DIRECTIONS_FIELD_DESTINATION,
-    DIRECTIONS_FIELD_START,
-    DIRECTIONS_FIELD_STOP,
-    DIRECTIONS_MODE_DIRECTIONS,
-} from './directions';
-import { DirectionsField } from './directions-field';
+import { DIRECTIONS_MODE_DIRECTIONS } from './directions';
+import { RouteEntryFields } from '../../packages/mobile-ui/search/route-entry-fields';
+import { searchUi } from './search-ui';
 import { getDuoRailIcon } from './duo-rail-icons';
 import { MAP_OVERLAY_LAYOUT_ANIMATION } from './layout-animations';
 import { useMapSearchContext } from './map-screen-context';
@@ -37,14 +33,10 @@ export function MapSearchOverlay({
 }) {
     const { height: windowHeight, width } = useWindowDimensions();
     const duo = useDuoDevice();
+    const state = useMapSearchContext();
     const {
         advancedRouteSettings,
         setAdvancedRouteSettings,
-        directionsActiveField,
-        directionsCurrentLocationWaypoint,
-        directionsDestinationInputRef,
-        directionsDestinationValue,
-        directionsDestinationWaypoint,
         directionsPlaceError,
         directionsPlaceIsLoading,
         directionsRoute,
@@ -52,29 +44,11 @@ export function MapSearchOverlay({
         directionsRouteError,
         directionsRouteIsLoading,
         directionsSearchPageIsVisible,
-        directionsStartInputRef,
-        directionsStartValue,
-        directionsStartWaypoint,
-        directionsStopInputRef,
-        directionsStopIsVisible,
-        directionsStopValue,
-        directionsStopWaypoint,
         handleClearSelectedSearchResult,
         handleDestinationCategoryPress,
-        handleDirectionsAddStopPress,
-        handleDirectionsCurrentLocationPress,
-        handleDirectionsDestinationClear,
-        handleDirectionsDestinationChange,
-        handleDirectionsFieldFocus,
         handleDirectionsModeDismiss,
         handleDirectionsModePress,
-        handleDirectionsStartClear,
-        handleDirectionsStartChange,
-        handleDirectionsStopClear,
-        handleDirectionsStopChange,
-        handleDirectionsStopRemove,
         handleDirectionsSubmit,
-        handleDirectionsSwapPress,
         handleDrawerPress,
         handleSearchBlur,
         handleSearchChange,
@@ -100,7 +74,7 @@ export function MapSearchOverlay({
         trimmedSearchValue,
         voiceSearchIconColor,
         voiceSearchIsListening,
-    } = useMapSearchContext();
+    } = state;
     const tabletPane = Platform?.isPad && getTabletPaneLayout(width, insets);
     const pane = tabletPane || (duo && getDuoPaneLayout(width, insets));
     const mapEdgeControls = Boolean(
@@ -219,170 +193,7 @@ export function MapSearchOverlay({
                                     </Text>
                                 </View>
 
-                                <View className="flex-row items-start gap-2.5">
-                                    <View className="relative w-3 self-stretch">
-                                        <View className="absolute bottom-[22px] left-[5px] top-[22px] w-0.5 rounded-dafPill bg-daf-border-strong dark:bg-daf-border-dark" />
-                                        <View className="flex-1 items-center justify-center">
-                                            <View className="h-[11px] w-[11px] rounded-dafPill border-2 border-white bg-daf-brand dark:border-daf-surface-dark" />
-                                        </View>
-                                        {directionsStopIsVisible ? (
-                                            <View className="flex-1 items-center justify-center">
-                                                <View className="h-[11px] w-[11px] rounded-dafPill bg-daf-amber" />
-                                            </View>
-                                        ) : null}
-                                        <View className="flex-1 items-center justify-center">
-                                            <View className="h-[11px] w-[11px] rounded-[2px] bg-daf-violet" />
-                                        </View>
-                                    </View>
-
-                                    <View
-                                        className={`min-w-0 flex-1 gap-2 ${
-                                            directionsStopIsVisible
-                                                ? 'min-h-[148px]'
-                                                : 'min-h-24'
-                                        }`}
-                                    >
-                                        <DirectionsField
-                                            active={
-                                                directionsActiveField ===
-                                                DIRECTIONS_FIELD_START
-                                            }
-                                            accessibilityValueLabel={
-                                                directionsStartWaypoint?.label ||
-                                                directionsStartValue
-                                            }
-                                            clearAccessibilityLabel="Clear start location"
-                                            clearTestID={`map-directions-start-clear-button-${searchSource}`}
-                                            inputRef={directionsStartInputRef}
-                                            label="Start"
-                                            onChangeText={
-                                                handleDirectionsStartChange
-                                            }
-                                            onClear={handleDirectionsStartClear}
-                                            onFocus={() =>
-                                                handleDirectionsFieldFocus(
-                                                    DIRECTIONS_FIELD_START,
-                                                )
-                                            }
-                                            placeholder="Choose start"
-                                            searchPlaceholderColor={
-                                                searchPlaceholderColor
-                                            }
-                                            testID={`map-directions-start-input-${searchSource}`}
-                                            value={directionsStartValue}
-                                        />
-                                        {directionsStopIsVisible ? (
-                                            <DirectionsField
-                                                active={
-                                                    directionsActiveField ===
-                                                    DIRECTIONS_FIELD_STOP
-                                                }
-                                                accessibilityValueLabel={
-                                                    directionsStopWaypoint?.label ||
-                                                    directionsStopValue
-                                                }
-                                                clearAccessibilityLabel="Clear stop"
-                                                clearTestID={`map-directions-stop-clear-button-${searchSource}`}
-                                                inputRef={
-                                                    directionsStopInputRef
-                                                }
-                                                label="Stop"
-                                                onChangeText={
-                                                    handleDirectionsStopChange
-                                                }
-                                                onClear={
-                                                    handleDirectionsStopClear
-                                                }
-                                                onRemove={
-                                                    handleDirectionsStopRemove
-                                                }
-                                                onFocus={() =>
-                                                    handleDirectionsFieldFocus(
-                                                        DIRECTIONS_FIELD_STOP,
-                                                    )
-                                                }
-                                                placeholder="Add stop"
-                                                removeAccessibilityLabel="Remove stop"
-                                                removeTestID={`map-directions-stop-remove-button-${searchSource}`}
-                                                searchPlaceholderColor={
-                                                    searchPlaceholderColor
-                                                }
-                                                testID={`map-directions-stop-input-${searchSource}`}
-                                                value={directionsStopValue}
-                                            />
-                                        ) : null}
-                                        <DirectionsField
-                                            active={
-                                                directionsActiveField ===
-                                                DIRECTIONS_FIELD_DESTINATION
-                                            }
-                                            accessibilityValueLabel={
-                                                directionsDestinationWaypoint?.label ||
-                                                directionsDestinationValue
-                                            }
-                                            clearAccessibilityLabel="Clear destination location"
-                                            clearTestID={`map-directions-destination-clear-button-${searchSource}`}
-                                            inputRef={
-                                                directionsDestinationInputRef
-                                            }
-                                            label="Destination"
-                                            onChangeText={
-                                                handleDirectionsDestinationChange
-                                            }
-                                            onClear={
-                                                handleDirectionsDestinationClear
-                                            }
-                                            onFocus={() =>
-                                                handleDirectionsFieldFocus(
-                                                    DIRECTIONS_FIELD_DESTINATION,
-                                                )
-                                            }
-                                            placeholder="Choose destination"
-                                            searchPlaceholderColor={
-                                                searchPlaceholderColor
-                                            }
-                                            testID={`map-directions-destination-input-${searchSource}`}
-                                            value={directionsDestinationValue}
-                                        />
-                                    </View>
-
-                                    <View className="justify-center">
-                                        <Pressable
-                                            accessibilityLabel="Reverse start and destination"
-                                            accessibilityRole="button"
-                                            className="h-10 w-10 items-center justify-center rounded-dafPill active:bg-daf-surface-alt dark:active:bg-daf-surface-inverse"
-                                            onPress={handleDirectionsSwapPress}
-                                            testID={`map-directions-swap-button-${searchSource}`}
-                                        >
-                                            <Icon
-                                                color={searchPrimaryIconColor}
-                                                name="arrow-left-right"
-                                                size={20}
-                                            />
-                                        </Pressable>
-                                    </View>
-                                </View>
-
-                                <View className="mt-3 flex-row gap-2">
-                                    <DafChip
-                                        onPress={
-                                            handleDirectionsCurrentLocationPress
-                                        }
-                                        selected={Boolean(
-                                            directionsCurrentLocationWaypoint,
-                                        )}
-                                        tone="light"
-                                    >
-                                        Current location
-                                    </DafChip>
-                                    <DafChip
-                                        onPress={handleDirectionsAddStopPress}
-                                        selected={directionsStopIsVisible}
-                                        tone="light"
-                                    >
-                                        Add stop
-                                    </DafChip>
-                                </View>
+                                <RouteEntryFields state={state} ui={searchUi} />
 
                                 <View className="mt-3">
                                     <AdvancedRouteSettings

@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, test } from 'node:test';
+import { getAutoPlaySharedNavigationAction } from '../../auto-play-shared-navigation.js';
+import { buildRouteExportText } from '../route-export.js';
+import { parsePersistedSharedRoutingState } from '../shared-routing-state-persistence.js';
 
 const require = createRequire(import.meta.url);
 const { transformSync } = require('@babel/core');
@@ -43,13 +46,55 @@ function loadDirectionsModule() {
     };
 
     new Function('require', 'module', 'exports', transformedSource)(
-        (specifier) => mockedModules[specifier],
+        (specifier) =>
+            specifier.startsWith('../../packages/')
+                ? require('../' + specifier)
+                : mockedModules[specifier],
         module,
         module.exports,
     );
 
     return module.exports;
 }
+
+test('the car resumes the private route written by the pre-extraction v1 phone', () => {
+    const saved = readFileSync(
+        new URL('./fixtures/private-drive-v1.json', import.meta.url),
+        'utf8',
+    );
+    const routingState = parsePersistedSharedRoutingState(saved, { now: 2500 });
+    const {
+        getSelectedDirectionsRouteKey,
+        getSelectedDirectionsRouteOption,
+        selectDirectionsRoute,
+    } = loadDirectionsModule();
+    const handoff = getAutoPlaySharedNavigationAction({
+        activeNavigationRoute: null,
+        getRouteSyncKey: getSelectedDirectionsRouteKey,
+        rootMapTemplateIsReady: true,
+        routingState,
+    });
+    assert.equal(handoff.action, 'start');
+    assert.equal(handoff.route.destination.label, 'Baseline Junction');
+    assert.equal(getSelectedDirectionsRouteKey(handoff.route), 'ideal');
+    const selected = getSelectedDirectionsRouteOption(handoff.route);
+    assert.equal(selected.nodeCount, 0);
+    assert.deepEqual(selected.coordinates, handoff.route.coordinates);
+    assert.equal(selected.maneuvers.at(-1).instruction, 'Arrive');
+    const fastest = selectDirectionsRoute(handoff.route, 'direct');
+    assert.equal(fastest.nodeCount, 2);
+    assert.notDeepEqual(fastest.coordinates, selected.coordinates);
+    for (const choice of [handoff.route, fastest]) {
+        const exported = buildRouteExportText(choice, 'gpx');
+        const exportedCoordinates = [
+            ...exported.matchAll(/<trkpt lat="([^"]+)" lon="([^"]+)"\s*\/>/g),
+        ].map(([, lat, lon]) => [Number(lon), Number(lat)]);
+        assert.deepEqual(
+            exportedCoordinates,
+            getSelectedDirectionsRouteOption(choice).coordinates,
+        );
+    }
+});
 
 describe('directions camera contract', () => {
     test('normalizes monitoring inventory and truthful route-search flags', () => {
