@@ -1,3 +1,5 @@
+import { createCarPlayPlatform } from '../../../packages/automotive/carplay-platform.js';
+import { createAndroidAutoPlatform } from '../../../packages/automotive/android-auto-platform.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -21,6 +23,12 @@ function createHarness(platform, isDarkMapLayer) {
         'utf8',
     );
     const context = vm.createContext({
+        createAndroidAutoPlatform,
+        createCarPlayPlatform,
+        CarPlayDashboardSurface() {},
+        carPlayInstrumentClusterEnabled: false,
+        getCarPlayE2EVoice: (voice) => voice,
+        androidInstrumentClusterEnabled: false,
         AndroidAutoMapSurface() {},
         CarPlayMapSurface() {},
         DRIVING_MAP_VIEW_NORTH_UP: 'north-up',

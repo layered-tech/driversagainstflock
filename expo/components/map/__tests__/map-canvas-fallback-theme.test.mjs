@@ -1,11 +1,9 @@
+import { readMapCanvasSource } from './map-canvas-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
-const mapCanvasSource = readFileSync(
-    new URL('../map-canvas.js', import.meta.url),
-    'utf8',
-);
+const mapCanvasSource = readMapCanvasSource();
 const mapScreenContextSource = readFileSync(
     new URL('../map-screen-context.js', import.meta.url),
     'utf8',
@@ -31,7 +29,7 @@ describe('MapCanvas fallback theme', () => {
         );
 
         const fallbackSource = mapCanvasSource.match(
-            /if \(!mapPreferencesAreLoaded\)[\s\S]*?return \(\s*<NativeWindMapView/,
+            /if \(!mapPreferencesAreLoaded\)[\s\S]*?return \(\s*<NavigationMapCanvas/,
         )?.[0];
 
         assert.ok(fallbackSource, 'expected the map fallback render branches');

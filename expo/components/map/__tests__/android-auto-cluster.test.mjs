@@ -1,3 +1,6 @@
+import { createCarPlayPlatform } from '../../../packages/automotive/carplay-platform.js';
+import { createAndroidAutoPlatform } from '../../../packages/automotive/android-auto-platform.js';
+import { readMapCanvasSource } from './map-canvas-test-helpers.mjs';
 import { resolveNavigationTuning } from '../navigation-tuning.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -106,6 +109,9 @@ test('the Android adapter registers the cluster component through the public API
     const { autoPlayPlatform } = loadModule(
         '../../auto-play-platform.android.js',
         {
+            '../packages/automotive/android-auto-platform.js': {
+                createAndroidAutoPlatform,
+            },
             './android-auto-map-surface': { AndroidAutoMapSurface() {} },
             './auto-play-cluster-surface': {
                 AutoPlayClusterSurface: ClusterSurface,
@@ -149,9 +155,10 @@ function makeClusterSurface({ delayedSession = false } = {}) {
         : Promise.resolve(session);
     const getSharedRoutingState = () => sharedState;
     const addSharedRoutingStateListener = () => {};
-    const { AutoPlayClusterSurface } = loadModule(
-        '../../auto-play-cluster-surface.js',
+    const sharedCluster = loadModule(
+        '../../../packages/automotive/cluster-surface.js',
         {
+            './cluster-state.js': { getAutoPlayClusterState },
             react: {
                 useEffect: (effect) => effects.push(effect),
                 useSyncExternalStore(subscribe, snapshot) {
@@ -160,6 +167,20 @@ function makeClusterSurface({ delayedSession = false } = {}) {
                 },
             },
             'react/jsx-runtime': { jsx: (type, props) => ({ type, props }) },
+            '@iternio/react-native-auto-play': {
+                AutoPlayCluster: {
+                    addListenerColorScheme(listener) {
+                        colorSchemeListener = listener;
+                        return () => colorListenerRemovals++;
+                    },
+                },
+            },
+        },
+    );
+    const { AutoPlayClusterSurface } = loadModule(
+        '../../auto-play-cluster-surface.js',
+        {
+            '../packages/automotive/cluster-surface': sharedCluster,
             './auto-play-cluster-state': {
                 AUTO_PLAY_CLUSTER_PLATFORM_CONFIG,
                 getAutoPlayClusterState,
@@ -184,14 +205,6 @@ function makeClusterSurface({ delayedSession = false } = {}) {
                 addSharedRoutingStateListener,
                 getSharedRoutingState,
                 hydrateSharedRoutingStateAsync: async () => {},
-            },
-            '@iternio/react-native-auto-play': {
-                AutoPlayCluster: {
-                    addListenerColorScheme(listener) {
-                        colorSchemeListener = listener;
-                        return () => colorListenerRemovals++;
-                    },
-                },
             },
         },
     );
@@ -327,19 +340,19 @@ test('the cluster uses the shared speed zoom hook with 60 degree pitch', () => {
     assert.equal(options.followViewportAnchorY, 280);
     assert.deepEqual(options.cameraViewportInsets, {});
     assert.match(
-        sourceAt('../../map-follow-location-mode.js'),
+        sourceAt('../../../packages/map-ui/camera/use-follow-location-mode.js'),
         /speedZoomController\.update/,
     );
     assert.match(
-        sourceAt('../../map-follow-location-mode.js'),
+        sourceAt('../../../packages/map-ui/camera/use-follow-location-mode.js'),
         /const LOCATION_FOLLOW_CAMERA_PITCH = 55;/,
     );
     assert.match(
         surfaceSource,
-        /<MapCanvas\s+weatherEffectsEnabled=\{!isClusterMapSurface\}/,
+        /MapCanvas=\{MapCanvas\}[\s\S]*?weatherEffectsEnabled=\{!isClusterMapSurface\}/,
     );
     assert.match(
-        sourceAt('../map-canvas.js'),
+        readMapCanvasSource(),
         /weatherEffectsEnabled \? \(\s*<WeatherEffect/,
     );
 });
@@ -497,7 +510,9 @@ test('secondary surfaces update follow zoom for every shared location without pu
 });
 
 test('cluster automatic zoom shares the baseline through speed changes', () => {
-    const source = sourceAt('../../map-follow-location-mode.js');
+    const source = sourceAt(
+        '../../../packages/map-ui/camera/use-follow-location-mode.js',
+    );
     for (const followSpeedZoomEnabled of [false, true]) {
         for (const baseZoom of [13.75, 16.5, 18.5, 22]) {
             const results = [];
@@ -544,6 +559,7 @@ test('the CarPlay adapter registers the shared cluster renderer', () => {
     const registrations = [];
     const ClusterSurface = () => {};
     const { autoPlayPlatform } = loadModule('../../auto-play-platform.ios.js', {
+        '../packages/automotive/carplay-platform.js': { createCarPlayPlatform },
         './map/carplay-e2e-fixture': {
             getCarPlayE2EVoice: (voice) => voice,
         },

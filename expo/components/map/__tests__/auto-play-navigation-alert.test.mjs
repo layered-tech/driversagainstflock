@@ -99,11 +99,17 @@ const presencePromptSource = readFileSync(
     'utf8',
 );
 const carPlaySurfaceSource = readFileSync(
-    new URL('../../carplay-map-surface.js', import.meta.url),
+    new URL(
+        '../../../packages/automotive/carplay-map-config.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const androidAutoSurfaceSource = readFileSync(
-    new URL('../../android-auto-map-surface.js', import.meta.url),
+    new URL(
+        '../../../packages/automotive/android-auto-map-config.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 

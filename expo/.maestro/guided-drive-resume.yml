@@ -1,0 +1,38 @@
+appId: com.anonymous.drivefree.dev
+name: Resume and end the selected drive
+tags:
+  - map
+  - directions
+---
+- launchApp:
+    stopApp: false
+    permissions:
+      all: allow
+- runFlow: subflows/dismiss-first-launch-support.yml
+- setLocation:
+    latitude: 43.12152
+    longitude: -88.24447
+- openLink: 'driversagainstflock://e2e-mocks'
+- runFlow: subflows/return-to-explore.yml
+- runFlow: subflows/search-for-baseline-junction.yml
+- tapOn:
+    id: 'selected-place-get-directions-button'
+- extendedWaitUntil:
+    visible:
+      id: 'directions-route-option-ideal-selected-badge'
+    timeout: 60000
+- tapOn:
+    id: 'directions-route-start-driving-button'
+- extendedWaitUntil:
+    visible:
+      id: 'driving-cancel-route-button'
+    timeout: 30000
+- pressKey: Home
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: 'driving-cancel-route-button'
+    timeout: 30000
+- takeScreenshot: resumed-private-guidance
+- runFlow: subflows/return-to-explore.yml

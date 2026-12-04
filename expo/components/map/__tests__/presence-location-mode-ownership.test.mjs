@@ -47,9 +47,9 @@ function loadHook(filename, hookName, events) {
             LOCATION_TRACKING_NONE: 'none',
             LOCATION_ZOOM_LEVEL: 17,
         },
-        './map/follow-camera-padding': { getFollowCameraPadding: () => ({}) },
-        './map/follow-zoom-update': followZoom,
-        './map/navigation-tuning': tuning,
+        './follow-camera-padding': { getFollowCameraPadding: () => ({}) },
+        './follow-zoom-update': followZoom,
+        './navigation-tuning': tuning,
     };
     const exports = {};
     new Function('require', 'exports', code)((name) => {
@@ -65,7 +65,7 @@ for (const mode of ['follow', 'lock-on']) {
         let allowed = true;
         const hook = loadHook(
             mode === 'follow'
-                ? '../../map-follow-location-mode.js'
+                ? '../../../packages/map-ui/camera/use-follow-location-mode.js'
                 : '../../map-lock-on-location-mode.js',
             mode === 'follow'
                 ? 'useFollowLocationMode'
@@ -74,6 +74,7 @@ for (const mode of ['follow', 'lock-on']) {
         );
         const location = { latitude: 43, longitude: -88, speed: 22 };
         const options = {
+            insets: { bottom: 0 },
             cameraUpdatesAreAllowed: () => allowed,
             cameraRef: {
                 current: {

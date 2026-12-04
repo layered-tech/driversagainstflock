@@ -15,21 +15,21 @@ const config = require('../../../tailwind.config.js');
 // Sizes and weights from the mobile galleries, in native logical pixels.
 const cases = [
     [
-        '../../map/selected-place-sheet.js',
+        '../../../packages/mobile-ui/search/selected-place-sheet.js',
         'SelectedPlaceSheet',
         'selectedPlaceHeaderSubtitle',
         13,
         '400',
     ],
     [
-        '../../map/selected-place-sheet.js',
+        '../../../packages/mobile-ui/search/selected-place-sheet.js',
         'SelectedPlaceSheet',
         'selectedPlaceAddress',
         13,
         '400',
     ],
     [
-        '../../map/selected-place-sheet.js',
+        '../../../packages/mobile-ui/search/selected-place-sheet.js',
         'SelectedPlaceSheet',
         'Suggested for businesses',
         12.5,
@@ -37,21 +37,21 @@ const cases = [
     ],
     ['../primitives.js', 'DafSectionLabel', 'children', 11, '400'],
     [
-        '../../map/primary-location-cards.js',
+        '../../../packages/mobile-ui/search/primary-location-cards.js',
         'PrimaryLocationCards',
         'subtitle',
         12.5,
         '400',
     ],
     [
-        '../../map/saved-location-section.js',
+        '../../../packages/mobile-ui/search/saved-location-section.js',
         'SavedLocationSection',
         'label',
         11,
         '400',
     ],
     [
-        '../../map/saved-location-section.js',
+        '../../../packages/mobile-ui/search/saved-location-section.js',
         'SavedLocationSection',
         'description',
         13,
@@ -73,14 +73,14 @@ const cases = [
         '400',
     ],
     [
-        '../../map/place-search-result-row.js',
+        '../../../packages/mobile-ui/search/place-search-result-row.js',
         'PlaceSearchResultRow',
         'result.primaryText',
         15,
         '600',
     ],
     [
-        '../../map/place-search-result-row.js',
+        '../../../packages/mobile-ui/search/place-search-result-row.js',
         'PlaceSearchResultRow',
         'subtitle',
         13,

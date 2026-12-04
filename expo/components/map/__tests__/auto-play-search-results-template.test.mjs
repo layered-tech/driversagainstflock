@@ -1,3 +1,8 @@
+import { makeSearchRows } from '../../../packages/automotive/search-rows.js';
+import {
+    readAutomotiveMapSurfaceSource,
+    readMapCanvasSource,
+} from './map-canvas-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -10,29 +15,29 @@ const autoPlaySource = readFileSync(
     'utf8',
 );
 const androidPlatformSource = readFileSync(
-    new URL('../../auto-play-platform.android.js', import.meta.url),
+    new URL(
+        '../../../packages/automotive/android-auto-platform.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const iosPlatformSource = readFileSync(
-    new URL('../../auto-play-platform.ios.js', import.meta.url),
+    new URL(
+        '../../../packages/automotive/carplay-platform.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const autoPlayMapStateSource = readFileSync(
     new URL('../../auto-play-state.js', import.meta.url),
     'utf8',
 );
-const autoPlayMapSurfaceSource = readFileSync(
-    new URL('../../auto-play-map-surface-content.js', import.meta.url),
-    'utf8',
-);
+const autoPlayMapSurfaceSource = readAutomotiveMapSurfaceSource();
 const mapScreenContextSource = readFileSync(
     new URL('../../map/map-screen-context.js', import.meta.url),
     'utf8',
 );
-const mapCanvasSource = readFileSync(
-    new URL('../../map/map-canvas.js', import.meta.url),
-    'utf8',
-);
+const mapCanvasSource = readMapCanvasSource();
 
 function createSavedSearchTemplateHarness(
     loadSavedLocations,
@@ -609,10 +614,6 @@ test('the native list keeps every result while numbered map rows match exactly t
     vm.runInContext(
         [
             autoPlaySource.slice(
-                autoPlaySource.indexOf('function makeSearchRows('),
-                autoPlaySource.indexOf('function makeInitialSavedSearchRows('),
-            ),
-            autoPlaySource.slice(
                 autoPlaySource.indexOf(
                     'function setAutoPlaySubmittedSearchResults(',
                 ),
@@ -627,12 +628,9 @@ test('the native list keeps every result while numbered map rows match exactly t
         id,
         label: `Place ${id}`,
     }));
-    assert.equal(
-        context.makeSearchRows(results, 'places', () => {}).length,
-        20,
-    );
+    assert.equal(makeSearchRows(results, 'places', () => {}).length, 20);
     const selected = [];
-    const rows = context.makeSearchRows(
+    const rows = makeSearchRows(
         getAutoPlayVisibleSearchResults(results),
         'places',
         (result) => selected.push(result),
@@ -643,7 +641,7 @@ test('the native list keeps every result while numbered map rows match exactly t
     assert.deepEqual(state.submittedSearchResults, selected);
     assert.equal(rows.length, 6);
     rows.forEach((row, index) =>
-        assert.equal(row.title, `${index + 1}. Place ${index}`),
+        assert.equal(row.title.text, `${index + 1}. Place ${index}`),
     );
 });
 
@@ -667,7 +665,7 @@ test('selecting a destination cancels autocomplete before route loading can be o
     assert.equal(context.activeAutoPlayPlaceSearch, null);
     const selection = autoPlaySource.slice(
         autoPlaySource.indexOf('async function handleSearchResultSelected('),
-        autoPlaySource.indexOf('function getTripPointFromCoordinate('),
+        autoPlaySource.indexOf('function makeTripConfig('),
     );
     assert.ok(
         selection.indexOf('abortSearchRequest()') <

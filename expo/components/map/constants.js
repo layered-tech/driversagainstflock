@@ -29,8 +29,11 @@ export {
 
 export const DEFAULT_CENTER_COORDINATE = [-98.5795, 39.8283];
 export const DEFAULT_ZOOM_LEVEL = 3.5;
-export const MAX_ZOOM_LEVEL = 20;
-export const MIN_ZOOM_LEVEL = 1;
+export {
+    MAX_ZOOM_LEVEL,
+    MIN_ZOOM_LEVEL,
+    MAX_WEB_MERCATOR_LATITUDE,
+} from '../../packages/map-ui/camera/map-bounds.js';
 export const ZOOM_STEP = 1;
 export const MARKER_LOAD_DEBOUNCE_MS = 450;
 export const MARKER_BOUNDS_BUFFER_RATIO = 0.25;
@@ -44,12 +47,13 @@ export const MARKER_CLUSTER_RADIUS = 48;
 export const POLICE_ALERTS_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 export const POLICE_ALERTS_STALE_CHECK_INTERVAL_MS = 60 * 1000;
 export const POLICE_ALERTS_REFETCH_DISTANCE_METERS = 8000;
-export const POLICE_ALERT_GENERIC_IMAGE = 'police-alert-generic';
-export const POLICE_ALERT_HIDING_IMAGE = 'police-alert-hiding';
-export const POLICE_ALERT_HIDING_SUBTYPE = 'POLICE_HIDING';
+export {
+    POLICE_ALERT_GENERIC_IMAGE,
+    POLICE_ALERT_HIDING_IMAGE,
+    POLICE_ALERT_HIDING_SUBTYPE,
+} from '../../packages/map-alerts/police-symbols.js';
 export const MAX_MARKER_CONE_DIRECTIONS = 8;
 export const MIN_BOUNDS_SPAN_DEGREES = 0.0005;
-export const MAX_WEB_MERCATOR_LATITUDE = 85.05112878;
 export const MAP_PREFERENCES_STORAGE_KEY =
     'driversagainstflock.mapPreferences.v1';
 export const EMPTY_FEATURE_COLLECTION = {
@@ -232,7 +236,7 @@ export const DIRECTIONS_SEARCH_ROUTE_PANEL_HEIGHT =
 export const DIRECTIONS_ROUTE_CAMERA_TOP_GAP = 12;
 export const DIRECTIONS_ROUTE_CAMERA_BOTTOM_GAP = 46;
 export const DIRECTIONS_ROUTE_CAMERA_HORIZONTAL_PADDING = 28;
-export const PLACE_SEARCH_MIN_QUERY_LENGTH = 2;
+export { PLACE_SEARCH_MIN_QUERY_LENGTH } from '../../packages/places/search-formatters.js';
 export const SEARCH_RESULTS_SHEET_INITIAL_COVERAGE_RATIO = 0.2;
 export const SEARCH_RESULTS_SHEET_EXPANDED_COVERAGE_RATIO = 0.5;
 export const SEARCH_RESULTS_SHEET_SNAP_POINTS = [

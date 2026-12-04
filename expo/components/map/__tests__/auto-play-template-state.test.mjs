@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { makeAutoPlayRouteChoice } from '../../../packages/automotive/trip.js';
 import {
     autoPlaySearchRequestIsCurrent,
     getAutoPlayAppOverlayVisibility,
@@ -335,6 +336,59 @@ describe('Auto Play template state', () => {
             routeOptions.map((routeOption) => routeOption.routeKey),
             ['fastest', 'private'],
         );
+    });
+
+    test('presents app-supplied route labels and uses each choice’s own estimates', () => {
+        const destination = { label: 'Station' };
+        const options = ['express', 'via-park', 'local'].map((key, index) => ({
+            routeKey: key,
+            routeLabel: ['Express', 'Park', 'Local'][index],
+            coordinates: [
+                [-88, 43],
+                [-88.1, 43.1],
+            ],
+            duration: (index + 1) * 60,
+            distance: (index + 1) * 1000,
+        }));
+        const [trip] = makeAutoPlayTripSelectorTrips({
+            routeOptions: options,
+            selectedRouteKey: 'via-park',
+            tripId: 'current-trip',
+            makeRouteChoice: (option) =>
+                makeAutoPlayRouteChoice(
+                    option,
+                    { destination },
+                    {
+                        includeOrigin: true,
+                        selectionSummary:
+                            option.routeKey === 'via-park'
+                                ? 'Through the park'
+                                : undefined,
+                    },
+                ),
+        });
+
+        assert.deepEqual(
+            trip.routeChoices.map(({ id }) => id),
+            ['via-park', 'express', 'local'],
+        );
+        const [selected] = trip.routeChoices;
+        assert.deepEqual(selected.summaryVariants, ['Park route']);
+        assert.deepEqual(selected.selectionSummaryVariants, [
+            'Through the park',
+        ]);
+        assert.deepEqual(
+            selected.steps.map(({ name }) => name),
+            ['Start', 'Station'],
+        );
+        assert.deepEqual(
+            trip.routeChoices.map(
+                ({ steps }) =>
+                    steps.at(-1).travelEstimates.timeRemaining.seconds,
+            ),
+            [120, 60, 180],
+        );
+        assert.equal(makeAutoPlayRouteChoice({ coordinates: [] }, {}), null);
     });
 
     test('builds cumulative trip estimates with route totals at the destination', () => {

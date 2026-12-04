@@ -1,3 +1,4 @@
+import { readAutomotiveMapSurfaceSource } from './map-canvas-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -8,13 +9,13 @@ const autoPlaySource = readFileSync(
     'utf8',
 );
 const androidPlatformSource = readFileSync(
-    new URL('../../auto-play-platform.android.js', import.meta.url),
+    new URL(
+        '../../../packages/automotive/android-auto-platform.js',
+        import.meta.url,
+    ),
     'utf8',
 );
-const mapSurfaceSource = readFileSync(
-    new URL('../../auto-play-map-surface-content.js', import.meta.url),
-    'utf8',
-);
+const mapSurfaceSource = readAutomotiveMapSurfaceSource();
 
 test('CarPlay exit glyph leaves button chrome to the host', () => {
     assert.match(

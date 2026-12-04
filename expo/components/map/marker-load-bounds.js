@@ -1,3 +1,7 @@
+import { getLongitudeIntervals } from '../../packages/map-ui/camera/map-bounds.js';
+
+export { getLongitudeIntervals } from '../../packages/map-ui/camera/map-bounds.js';
+
 const EARTH_RADIUS_METERS = 6371008.8;
 const MARKER_BOUNDS_BUFFER_RATIO = 0.25;
 const MARKER_BOUNDS_CONTAINMENT_EPSILON = 0.000001;
@@ -216,17 +220,6 @@ export function expandBoundsForMarkerRequest(bounds) {
         ),
         ne_lat: roundCoordinate(expandedNorthLatitude),
     };
-}
-
-export function getLongitudeIntervals(westLongitude, eastLongitude) {
-    if (westLongitude <= eastLongitude) {
-        return [[westLongitude, eastLongitude]];
-    }
-
-    return [
-        [westLongitude, 180],
-        [-180, eastLongitude],
-    ];
 }
 
 export function longitudeIntervalsContain(outerIntervals, innerIntervals) {

@@ -88,6 +88,18 @@ export function loadTourModule(fileUrl, mocks, scheduler = {}) {
                 !(specifier in mocks)
             )
                 return responsiveMapLayout;
+            if (
+                specifier.startsWith('../../packages/map-ui/') &&
+                !(specifier in mocks)
+            ) {
+                const path = specifier.endsWith('.js')
+                    ? specifier
+                    : specifier + '.js';
+                return loadTourModule(new URL(path, fileUrl), mocks, scheduler);
+            }
+            if (specifier.endsWith('.js') && specifier.slice(0, -3) in mocks) {
+                return mocks[specifier.slice(0, -3)];
+            }
             assert.ok(specifier in mocks, `Missing mock: ${specifier}`);
             return mocks[specifier];
         },

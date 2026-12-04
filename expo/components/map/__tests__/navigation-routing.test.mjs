@@ -771,20 +771,15 @@ function loadGuidanceCards(
 ) {
     const module = { exports: {} };
     const jsx = require('@babel/plugin-transform-react-jsx');
-    const source = transformSync(
-        readFileSync(
-            new URL('../driving-guidance-cards.js', import.meta.url),
-            'utf8',
-        ),
-        {
+    const compile = (path) =>
+        transformSync(readFileSync(new URL(path, import.meta.url), 'utf8'), {
             babelrc: false,
             configFile: false,
             plugins: [
                 [jsx, { runtime: 'automatic' }],
                 transformModulesCommonJs,
             ],
-        },
-    ).code;
+        }).code;
     const element = (type, props) => ({ type, props });
     const mocked = {
         react: { useMemo: (factory) => factory() },
@@ -835,6 +830,22 @@ function loadGuidanceCards(
         './maneuver-icon': { ManeuverIcon: 'ManeuverIcon' },
         './directions': { ...directions, ...directionOverrides },
     };
+    const cards = { exports: {} };
+    new Function(
+        'require',
+        'module',
+        'exports',
+        compile('../../../packages/map-ui/driving/guidance-cards.js'),
+    )(
+        (name) =>
+            name.endsWith('/formatters.js')
+                ? mocked['./directions']
+                : mocked[name],
+        cards,
+        cards.exports,
+    );
+    mocked['../../packages/map-ui/driving/guidance-cards'] = cards.exports;
+    const source = compile('../driving-guidance-cards.js');
     new Function('require', 'module', 'exports', source)(
         (name) => mocked[name],
         module,
@@ -980,12 +991,12 @@ test('focused step arrow tabs match the design geometry, chevrons and theme shad
         }
         assert.match(previous.props.className, /-mr-\[14px\]/);
         assert.match(previous.props.className, /pr-\[14px\]/);
-        assert.match(previous.props.className, /rounded-l-dafSm/);
+        assert.match(previous.props.className, /rounded-l-uiSm/);
         assert.match(previous.props.className, /border-r-0/);
         assert.match(previous.props.className, /opacity-40/);
         assert.match(next.props.className, /-ml-\[14px\]/);
         assert.match(next.props.className, /pl-\[14px\]/);
-        assert.match(next.props.className, /rounded-r-dafSm/);
+        assert.match(next.props.className, /rounded-r-uiSm/);
         assert.match(next.props.className, /border-l-0/);
         assert.match(next.props.className, /active:scale-\[0.97\]/);
         assert.match(banner.props.children.props.className, /z-\[2\]/);

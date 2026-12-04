@@ -13,7 +13,10 @@ const roadMatchingSessionSource = readFileSync(
     'utf8',
 );
 const deviceLocationSource = readFileSync(
-    new URL('../use-device-location.js', import.meta.url),
+    new URL(
+        '../../../packages/map-ui/camera/device-location.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const require = createRequire(import.meta.url);
@@ -337,6 +340,28 @@ function createRoadMatchingSessionHarness({
         },
         module,
         module.exports,
+    );
+
+    assert.equal(backgroundLocationTask, null);
+    assert.deepEqual(
+        [
+            appStateListeners.size,
+            autoPlaySessionStateListeners.size,
+            sharedRoutingStateListeners.size,
+        ],
+        [0, 0, 0],
+    );
+    module.exports.startRoadMatchingRuntime();
+    const initialTask = backgroundLocationTask;
+    module.exports.startRoadMatchingRuntime();
+    assert.equal(backgroundLocationTask, initialTask);
+    assert.deepEqual(
+        [
+            appStateListeners.size,
+            autoPlaySessionStateListeners.size,
+            sharedRoutingStateListeners.size,
+        ],
+        [1, 1, 1],
     );
 
     return {

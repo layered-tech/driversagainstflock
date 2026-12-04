@@ -1,3 +1,4 @@
+import { getLocationFromPosition as getAutoPlayLocationFromPosition } from '../../../packages/automotive/location.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -50,18 +51,6 @@ function loadMapModule(url) {
 }
 
 const directions = loadMapModule(new URL('../directions.js', import.meta.url));
-
-const autoPlaySource = readFileSync(
-    new URL('../../auto-play.js', import.meta.url),
-    'utf8',
-);
-const autoPlayLocationFunctions = autoPlaySource.match(
-    /^function (?:getFiniteNumber|getLocationFromPosition)\([^]*?^}/gm,
-);
-assert.equal(autoPlayLocationFunctions?.length, 2);
-const getAutoPlayLocationFromPosition = new Function(
-    `${autoPlayLocationFunctions.join('\n')}\nreturn getLocationFromPosition;`,
-)();
 
 function locationAt(coordinate, recordedAt, isRoundabout) {
     return {

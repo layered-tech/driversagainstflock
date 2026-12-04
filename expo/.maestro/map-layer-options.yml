@@ -48,10 +48,24 @@ tags:
       id: 'map-options-tour-tooltip'
     timeout: 10000
 # Reopen at the top: Android reports clipped, tour-scrolled controls as visible.
-- tapOn:
-    point: '50%,20%'
-    retryTapIfNoChange: false
-    waitToSettleTimeoutMs: 0
+- runFlow:
+    when:
+      notVisible:
+        id: 'map-settings-close-button'
+    commands:
+      - tapOn:
+          point: '50%,20%'
+          retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 0
+- runFlow:
+    when:
+      visible:
+        id: 'map-settings-close-button'
+    commands:
+      - tapOn:
+          id: 'map-settings-close-button'
+          retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 0
 - extendedWaitUntil:
     notVisible:
       id: 'map-settings-sheet'
@@ -221,13 +235,13 @@ tags:
       id: 'map-settings-sheet'
     timeout: 10000
 - swipe:
-    start: '50%,90%'
-    end: '50%,35%'
+    start: '25%,90%'
+    end: '25%,35%'
     duration: 500
     waitToSettleTimeoutMs: 0
 - swipe:
-    start: '50%,90%'
-    end: '50%,35%'
+    start: '25%,90%'
+    end: '25%,35%'
     duration: 400
     waitToSettleTimeoutMs: 0
 - extendedWaitUntil:
@@ -258,8 +272,8 @@ tags:
     id: 'map-light-preset-option-auto'
     selected: true
 - swipe:
-    start: '50%,88%'
-    end: '50%,30%'
+    start: '25%,88%'
+    end: '25%,30%'
     duration: 500
     waitToSettleTimeoutMs: 0
 - extendedWaitUntil:

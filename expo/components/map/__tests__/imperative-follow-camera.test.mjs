@@ -3,7 +3,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const followLocationModeSource = readFileSync(
-    new URL('../../map-follow-location-mode.js', import.meta.url),
+    new URL(
+        '../../../packages/map-ui/camera/use-follow-location-mode.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const mapCanvasSource = readFileSync(

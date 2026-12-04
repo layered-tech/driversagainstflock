@@ -13,7 +13,7 @@ function loadWazeModules(response) {
     const stubs = {
         'expo/fetch': { fetch: async () => response },
         '@react-native-async-storage/async-storage': {},
-        './durable-alert-store': {
+        './durable-alert-store.js': {
             createDurableAlertStore: (options) => {
                 policy = options;
                 return {};

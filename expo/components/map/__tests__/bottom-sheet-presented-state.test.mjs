@@ -6,7 +6,10 @@ test('presentation state follows visible detents, including minimization and reo
     const harness = createHookHarness();
     const events = [];
     const { useBottomSheetPresentedState } = loadTourModule(
-        new URL('../use-bottom-sheet-presented-state.js', import.meta.url),
+        new URL(
+            '../../../packages/mobile-ui/search/use-bottom-sheet-presented-state.js',
+            import.meta.url,
+        ),
         { react: harness.react },
     );
     const render = () =>

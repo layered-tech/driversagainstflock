@@ -38,12 +38,19 @@ describe('map search overlay', () => {
     });
 
     test('sizes the directions row from its full field column', () => {
+        const fields = readFileSync(
+            new URL(
+                '../../../packages/mobile-ui/search/route-entry-fields.js',
+                import.meta.url,
+            ),
+            'utf8',
+        );
         assert.match(
-            mapSearchOverlaySource,
+            fields,
             /className="flex-row items-start gap-2\.5"[\s\S]*?className="relative w-3 self-stretch"[\s\S]*?directionsStopIsVisible[\s\S]*?'min-h-\[148px\]'[\s\S]*?'min-h-24'[\s\S]*?map-directions-destination-input-/,
         );
         assert.doesNotMatch(
-            mapSearchOverlaySource,
+            fields,
             /className="flex-row items-stretch gap-2\.5"/,
         );
     });
@@ -87,7 +94,10 @@ test('search menu registers in the Duo navigation group and preserves its drawer
             './advanced-route-settings-controls': {},
             './destination-category-pills': {},
             './directions': { DIRECTIONS_MODE_DIRECTIONS: 'directions' },
-            './directions-field': {},
+            '../../packages/mobile-ui/search/route-entry-fields': {
+                RouteEntryFields: 'Fields',
+            },
+            './search-ui': { searchUi: {} },
             './duo-rail-icons': {
                 getDuoRailIcon: (symbol) => ({
                     type: 'templateSource',

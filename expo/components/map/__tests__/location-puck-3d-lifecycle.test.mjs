@@ -1,12 +1,9 @@
+import { readMapCanvasSource } from './map-canvas-test-helpers.mjs';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { createLocationPuck3DLifecycle } from '../location-puck-3d-lifecycle.js';
 
-const mapCanvasSource = readFileSync(
-    new URL('../map-canvas.js', import.meta.url),
-    'utf8',
-);
+const mapCanvasSource = readMapCanvasSource();
 
 function makeLifecycle({ apply, clear, statuses = [] } = {}) {
     return createLocationPuck3DLifecycle({

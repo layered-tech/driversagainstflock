@@ -199,13 +199,10 @@ test('CarPlay refreshes the idle POV compass as north moves and caches unchanged
 
 test('both CarPlay map configurations suppress the Mapbox compass in every navigation state', () => {
     for (const file of [
-        'carplay-map-surface.js',
-        'auto-play-cluster-state.js',
+        '../../../packages/automotive/carplay-map-config.js',
+        '../../../packages/automotive/cluster-state.js',
     ]) {
-        const config = readFileSync(
-            new URL(`../../${file}`, import.meta.url),
-            'utf8',
-        );
+        const config = readFileSync(new URL(file, import.meta.url), 'utf8');
         assert.match(config, /hideMapboxCompass: true/);
     }
 });

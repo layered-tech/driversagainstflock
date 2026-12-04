@@ -6,14 +6,17 @@ import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 
 const require = createRequire(import.meta.url);
-const code = require('@babel/core').transformSync(
-    readFileSync(new URL('../road-corridor-pilot.js', import.meta.url), 'utf8'),
-    {
-        babelrc: false,
-        configFile: false,
-        plugins: [require('@babel/plugin-transform-modules-commonjs')],
-    },
-).code;
+const compile = (path) =>
+    require('@babel/core').transformSync(
+        readFileSync(new URL(path, import.meta.url), 'utf8'),
+        {
+            babelrc: false,
+            configFile: false,
+            plugins: [require('@babel/plugin-transform-modules-commonjs')],
+        },
+    ).code;
+const cacheCode = compile('../../../packages/map-ui/roads/corridor-cache.js');
+const adapterCode = compile('../road-corridor-pilot.js');
 
 function harness({
     signedGate,
@@ -191,7 +194,7 @@ function harness({
             'clearTimeout',
             'console',
             '__DEV__',
-            code,
+            cacheCode,
         )(
             (name) => deps[name],
             module,
@@ -229,6 +232,13 @@ function harness({
             (id) => timers.delete(id),
             { log: (...args) => events.push(args.join(' ')) },
             true,
+        );
+        deps['../../packages/map-ui/roads/corridor-cache'] = module.exports;
+        module.exports = {};
+        new Function('require', 'module', 'exports', adapterCode)(
+            (name) => deps[name],
+            module,
+            module.exports,
         );
         return {
             fireWaitDeadline: () => {

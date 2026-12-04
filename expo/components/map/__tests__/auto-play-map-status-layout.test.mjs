@@ -13,15 +13,24 @@ import {
 } from '../speed-limit-layout.js';
 
 const androidAutoMapSurfaceSource = readFileSync(
-    new URL('../../android-auto-map-surface.js', import.meta.url),
+    new URL(
+        '../../../packages/automotive/android-auto-map-config.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const androidAutoPlatformSource = readFileSync(
-    new URL('../../auto-play-platform.android.js', import.meta.url),
+    new URL(
+        '../../../packages/automotive/android-auto-platform.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const carPlayMapSurfaceSource = readFileSync(
-    new URL('../../carplay-map-surface.js', import.meta.url),
+    new URL(
+        '../../../packages/automotive/carplay-map-config.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const mapStatusOverlaySource = readFileSync(
@@ -29,7 +38,10 @@ const mapStatusOverlaySource = readFileSync(
     'utf8',
 );
 const speedLimitSource = readFileSync(
-    new URL('../speed-limit.js', import.meta.url),
+    new URL(
+        '../../../packages/map-ui/driving/speed-limit-sign.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const mapSurfaceContentSource = readFileSync(

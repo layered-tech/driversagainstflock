@@ -1,3 +1,7 @@
+import {
+    readAutomotiveMapSurfaceSource,
+    readMapCanvasSource,
+} from './map-canvas-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -9,21 +13,21 @@ const { transformSync } = require('@babel/core');
 const { featureFilter } = require('mapbox-gl/dist/style-spec/index.cjs');
 
 const androidAutoMapSurfaceSource = readFileSync(
-    new URL('../../android-auto-map-surface.js', import.meta.url),
+    new URL(
+        '../../../packages/automotive/android-auto-map-config.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const carPlayMapSurfaceSource = readFileSync(
-    new URL('../../carplay-map-surface.js', import.meta.url),
+    new URL(
+        '../../../packages/automotive/carplay-map-config.js',
+        import.meta.url,
+    ),
     'utf8',
 );
-const autoPlayMapSurfaceContentSource = readFileSync(
-    new URL('../../auto-play-map-surface-content.js', import.meta.url),
-    'utf8',
-);
-const mapCanvasSource = readFileSync(
-    new URL('../map-canvas.js', import.meta.url),
-    'utf8',
-);
+const autoPlayMapSurfaceContentSource = readAutomotiveMapSurfaceSource();
+const mapCanvasSource = readMapCanvasSource();
 const phoneMapSource = readFileSync(
     new URL('../../map-screen.js', import.meta.url),
     'utf8',

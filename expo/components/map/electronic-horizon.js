@@ -1,13 +1,20 @@
 import {
+    makeUpcomingAlert,
+    normalizeElectronicHorizonCoordinate,
+} from '../../packages/map-alerts/path-alert.js';
+import { getUpcomingPoliceReports } from '../../packages/map-alerts/police-path.js';
+import {
     getRouteProjectionPath,
     interpolateRouteCoordinate,
     projectCoordinateOntoRoute,
 } from './route-projection.js';
 
+export { normalizeElectronicHorizonCoordinate } from '../../packages/map-alerts/path-alert.js';
+
 export const ELECTRONIC_HORIZON_ALPR_ALERT_PATH_BUFFER_METERS = 85;
 export const ELECTRONIC_HORIZON_ALERT_MAXIMUM_DISTANCE_METERS = 3218.688;
 export const ELECTRONIC_HORIZON_ALERT_PATH_LENGTH_METERS = 16093.44;
-export const ELECTRONIC_HORIZON_POLICE_ALERT_PATH_BUFFER_METERS = 120;
+export { POLICE_ALERT_PATH_BUFFER_METERS as ELECTRONIC_HORIZON_POLICE_ALERT_PATH_BUFFER_METERS } from '../../packages/map-alerts/police-path.js';
 
 const ELECTRONIC_HORIZON_U_TURN_ANGLE_DEGREES = 150;
 const ELECTRONIC_HORIZON_U_TURN_MAXIMUM_DISTANCE_METERS = 300;
@@ -103,28 +110,6 @@ function getCoordinateBearingDegrees(fromCoordinate, toCoordinate) {
             Math.cos(longitudeDelta);
 
     return normalizeDirectionDegrees((Math.atan2(y, x) * 180) / Math.PI);
-}
-
-export function normalizeElectronicHorizonCoordinate(coordinate) {
-    const longitude = getStoredNumber(
-        Array.isArray(coordinate) ? coordinate[0] : coordinate?.longitude,
-    );
-    const latitude = getStoredNumber(
-        Array.isArray(coordinate) ? coordinate[1] : coordinate?.latitude,
-    );
-
-    if (
-        longitude === null ||
-        latitude === null ||
-        longitude < -180 ||
-        longitude > 180 ||
-        latitude < -90 ||
-        latitude > 90
-    ) {
-        return null;
-    }
-
-    return [longitude, latitude];
 }
 
 export function normalizeElectronicHorizonCoordinates(coordinates) {
@@ -445,59 +430,6 @@ function getAlprSubtitle(node) {
     return values[0] ?? 'OpenStreetMap ALPR reader';
 }
 
-function getPoliceSubtitle(alert) {
-    const location = [alert?.street, alert?.city]
-        .filter((value) => typeof value === 'string' && value.trim())
-        .join(', ');
-
-    if (alert?.subtype === 'POLICE_HIDING') {
-        return location ? `Hidden police · ${location}` : 'Hidden police';
-    }
-
-    return location ? `Reported on Waze · ${location}` : 'Reported on Waze';
-}
-
-function makeUpcomingAlert({
-    coordinate,
-    id,
-    maximumPathDistanceMeters,
-    pathProjection,
-    pathBufferMeters,
-    type,
-    title,
-    subtitle,
-    source,
-}) {
-    const position = projectCoordinateOntoRoute(
-        pathProjection,
-        normalizeElectronicHorizonCoordinate(coordinate),
-        {
-            allowNegativeDistanceBeforeStart: true,
-            maximumDistanceFromRouteMeters: pathBufferMeters,
-        },
-    );
-
-    if (
-        !position ||
-        position.distanceFromPathMeters > pathBufferMeters ||
-        position.distanceAheadMeters < 0 ||
-        position.distanceAheadMeters > maximumPathDistanceMeters
-    ) {
-        return null;
-    }
-
-    return {
-        coordinate,
-        distanceFromPathMeters: position.distanceFromPathMeters,
-        distanceMeters: position.distanceAheadMeters,
-        id,
-        source,
-        subtitle,
-        title,
-        type,
-    };
-}
-
 export function getUpcomingElectronicHorizonAlerts({
     alprNodes = [],
     electronicHorizon,
@@ -540,24 +472,10 @@ export function getUpcomingElectronicHorizonAlerts({
               )
               .filter(Boolean)
         : [];
-    const wazeAlerts = Array.isArray(policeAlerts)
-        ? policeAlerts
-              .map((alert, index) =>
-                  makeUpcomingAlert({
-                      coordinate: alert?.coordinate,
-                      id: String(alert?.id ?? `police-${index}`),
-                      maximumPathDistanceMeters,
-                      pathBufferMeters:
-                          ELECTRONIC_HORIZON_POLICE_ALERT_PATH_BUFFER_METERS,
-                      pathProjection,
-                      source: alert,
-                      subtitle: getPoliceSubtitle(alert),
-                      title: 'Police reported ahead',
-                      type: 'police',
-                  }),
-              )
-              .filter(Boolean)
-        : [];
+    const wazeAlerts = getUpcomingPoliceReports(policeAlerts, {
+        maximumPathDistanceMeters,
+        pathProjection,
+    });
 
     return [...alprAlerts, ...wazeAlerts].sort(
         (firstAlert, secondAlert) =>

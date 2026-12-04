@@ -108,11 +108,11 @@ describe('background task deadline', () => {
         );
         assert.match(
             backgroundAlertRefreshSource,
-            /settleStorageReadWithinTimeout\([\s\S]*?BACKGROUND_ALERT_STORAGE_TIMEOUT_MS/,
+            /readTimeoutMs: BACKGROUND_ALERT_STORAGE_TIMEOUT_MS/,
         );
         assert.match(
             backgroundAlertRefreshSource,
-            /policeAlertsAreEnabledPromise = policeAlertsNeedRefresh[\s\S]*?storedPoliceAlertsAreEnabled\(\)[\s\S]*?await getSharedRoutingStateForBackgroundAsync\(\)/,
+            /preparePoliceRefresh\(policeAlertsCenter\)[\s\S]*?await getSharedRoutingStateForBackgroundAsync\(\)/,
         );
 
         for (const alertStoreSource of [
@@ -132,17 +132,23 @@ describe('background task deadline', () => {
     });
 
     test('cancels native alert requests and stalled response decoding', () => {
-        for (const alertApiSource of [
-            electronicHorizonAlertsApiSource,
+        const client = readFileSync(
+            new URL(
+                '../../../packages/map-alerts/police-api.js',
+                import.meta.url,
+            ),
+            'utf8',
+        );
+        assert.match(
             wazeAlertsApiSource,
-        ]) {
-            assert.match(
-                alertApiSource,
-                /import \{ fetch as expoFetch \} from 'expo\/fetch'/,
-            );
-            assert.match(alertApiSource, /await expoFetch\(/);
-            assert.match(alertApiSource, /await runAbortableOperation\(/);
-            assert.match(alertApiSource, /signal\?\.aborted === true/);
+            /import \{ fetch as expoFetch \} from 'expo\/fetch'/,
+        );
+        assert.match(wazeAlertsApiSource, /fetchReports: expoFetch/);
+        assert.match(client, /await fetchReports\(/);
+        assert.match(electronicHorizonAlertsApiSource, /await expoFetch\(/);
+        for (const source of [client, electronicHorizonAlertsApiSource]) {
+            assert.match(source, /await runAbortableOperation\(/);
+            assert.match(source, /signal\?\.aborted === true/);
         }
     });
 });

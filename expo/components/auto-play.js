@@ -1,3 +1,15 @@
+import {
+    getAutoPlayDestinationDistanceMeters,
+    getAutoPlayLocation,
+    getFiniteNumber,
+    getLocationFromPosition,
+    normalizeCoordinatePair,
+} from '../packages/automotive/location';
+import {
+    getTripPointFromCoordinate,
+    makeAutoPlayRouteChoice,
+    makeTravelEstimates,
+} from '../packages/automotive/trip';
 import * as Location from 'expo-location';
 import { createPlaceSearchSessionToken } from '../lib/place-search-session';
 import { createAutoPlayPlaceSearch } from './auto-play-place-search';
@@ -28,7 +40,10 @@ import { getAutoPlaySharedNavigationAction } from './auto-play-shared-navigation
 import { publishAcceptedDeviceLocation } from './map/accepted-device-location';
 // Metro resolves the platform adapter per platform: Android Auto specifics in
 // auto-play-platform.android.js, CarPlay specifics in auto-play-platform.ios.js.
-import { getAutoPlayManeuverConfig } from './auto-play-maneuver-config';
+import {
+    getManeuverInstruction,
+    makeRoutingManeuver,
+} from '../packages/automotive/routing-maneuver';
 import { getAutoPlayManeuverImage } from './auto-play-maneuver-images';
 import { autoPlayPlatform } from './auto-play-platform';
 import {
@@ -43,12 +58,9 @@ import {
     getAutoPlayMapButtonAppearanceKey,
     getAutoPlayPotentiallyAvoidedNodeCount,
     getAutoPlayPrimaryLocationHeaderActionTypes,
-    getAutoPlayRouteChoiceText,
     getAutoPlaySearchLoadingCopy,
-    getAutoPlayTripEstimateValues,
     getAutoPlayVisibleSearchResults,
     makeAutoPlayTripSelectorTrips,
-    makeAutoPlayTripSteps,
 } from './auto-play-template-state';
 import { resolveAutoPlayVoiceRequestType } from './auto-play-voice-request-type';
 import {
@@ -75,7 +87,6 @@ import {
     formatDirectionsDurationDelta,
     formatDirectionsManeuverDistance,
     getActiveDirectionsManeuver,
-    getDirectionsDistanceEstimate,
     getDirectionsRouteOptions,
     getDirectionsRouteProgress,
     getDirectionsStepHeading,
@@ -91,7 +102,6 @@ import {
     DRIVING_MAP_VIEW_PERSPECTIVE,
     DRIVING_MAP_VIEW_ROUTE_OVERVIEW,
 } from './map/driving-map-view';
-import { getCoordinateDistanceMeters } from './map/geo';
 import {
     createEmptyPrimaryLocations,
     createPrimaryLocationDirectionsWaypoint,
@@ -118,7 +128,12 @@ import {
     getSharedMapPreferencesState,
     setSharedMapPreferencesState,
 } from './map/shared-map-preferences-sync';
-import { formatSearchResultDistance } from './map/search-formatters';
+import {
+    getSearchResultSubtitle,
+    makeAutoText,
+    makeDisabledSearchRow,
+    makeSearchRows,
+} from '../packages/automotive/search-rows';
 import { weatherStore } from './map/weather-runtime';
 import {
     addSharedRoutingStateListener,
@@ -414,107 +429,8 @@ function handlePrimaryLocationsChanged(primaryLocations) {
     applyAutoPlayPrimaryLocations(primaryLocations);
 }
 
-function makeAutoText(value) {
-    return { text: String(value ?? '') };
-}
-
 function logAutoPlayPlatformAction(action, payload = {}) {
     autoPlayPlatform?.logAction?.(action, payload);
-}
-
-function getTimezone() {
-    return (
-        Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago'
-    );
-}
-
-function getFiniteNumber(value) {
-    const number = Number(value);
-
-    return Number.isFinite(number) ? number : null;
-}
-
-function normalizeCoordinatePair(coordinate) {
-    if (!Array.isArray(coordinate) || coordinate.length < 2) {
-        return null;
-    }
-
-    const longitude = getFiniteNumber(coordinate[0]);
-    const latitude = getFiniteNumber(coordinate[1]);
-
-    if (
-        latitude === null ||
-        longitude === null ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude < -180 ||
-        longitude > 180
-    ) {
-        return null;
-    }
-
-    return [longitude, latitude];
-}
-
-function getAutoPlayDestinationDistanceMeters(
-    userLocation,
-    destinationCoordinate,
-) {
-    const userCoordinate = normalizeCoordinatePair([
-        userLocation?.longitude,
-        userLocation?.latitude,
-    ]);
-    const destination = normalizeCoordinatePair(destinationCoordinate);
-
-    if (!userCoordinate || !destination) {
-        return null;
-    }
-
-    return getCoordinateDistanceMeters(userCoordinate, destination);
-}
-
-function getAutoPlayLocation(coordinates) {
-    const latitude = getFiniteNumber(coordinates?.lat);
-    const longitude = getFiniteNumber(coordinates?.lon);
-
-    if (
-        latitude === null ||
-        longitude === null ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude < -180 ||
-        longitude > 180
-    ) {
-        return null;
-    }
-
-    return {
-        latitude,
-        longitude,
-    };
-}
-
-function getLocationFromPosition(position) {
-    const latitude = getFiniteNumber(position?.coords?.latitude);
-    const longitude = getFiniteNumber(position?.coords?.longitude);
-
-    if (
-        latitude === null ||
-        longitude === null ||
-        latitude < -90 ||
-        latitude > 90
-    ) {
-        return null;
-    }
-
-    return {
-        latitude,
-        longitude,
-        recordedAt: position.timestamp,
-        accuracy: getFiniteNumber(position?.coords?.accuracy),
-        heading: position.coords.heading ?? position.coords.course,
-        roadMatch: position.roadMatch,
-    };
 }
 
 function withTimeout(promise, timeoutMs, message) {
@@ -609,47 +525,6 @@ async function getStartWaypoint(preferredLocation) {
         ...waypoint,
         label: preferredLocation ? 'Car location' : waypoint.label,
     };
-}
-
-function getSearchResultSubtitle(result) {
-    const distanceLabel = formatSearchResultDistance(result?.distanceMeters);
-
-    return [result?.secondaryText, distanceLabel].filter(Boolean).join(' - ');
-}
-
-function makeDisabledSearchRow(title, detailedText) {
-    return {
-        detailedText:
-            detailedText === undefined ? undefined : makeAutoText(detailedText),
-        enabled: false,
-        onPress: () => {},
-        title: makeAutoText(title),
-        type: 'default',
-    };
-}
-
-function makeSearchRows(results, query, onPress, { numbered = false } = {}) {
-    if (!results.length) {
-        return [
-            makeDisabledSearchRow(
-                'No results',
-                query
-                    ? `No places found for "${query}".`
-                    : 'Enter a destination.',
-            ),
-        ];
-    }
-
-    return results.map((result, index) => ({
-        detailedText: makeAutoText(getSearchResultSubtitle(result)),
-        onPress: () => {
-            onPress(result);
-        },
-        title: makeAutoText(
-            `${numbered ? `${index + 1}. ` : ''}${result.primaryText || result.label || 'Place'}`,
-        ),
-        type: 'default',
-    }));
 }
 
 function makeInitialSavedSearchRows(savedLocations, onPress, onCategoryPress) {
@@ -2565,162 +2440,6 @@ async function handleSearchResultSelected(
     }
 }
 
-function getTripPointFromCoordinate(coordinate, name, estimates) {
-    const normalizedCoordinate = normalizeCoordinatePair(coordinate);
-
-    if (!normalizedCoordinate) {
-        return null;
-    }
-
-    return {
-        latitude: normalizedCoordinate[1],
-        longitude: normalizedCoordinate[0],
-        name,
-        travelEstimates: estimates,
-    };
-}
-
-function getWaypointLocationCoordinate(waypoint) {
-    if (
-        waypoint?.location?.latitude === null ||
-        waypoint?.location?.latitude === undefined ||
-        waypoint?.location?.longitude === null ||
-        waypoint?.location?.longitude === undefined
-    ) {
-        return null;
-    }
-
-    const latitude = getFiniteNumber(waypoint?.location?.latitude);
-    const longitude = getFiniteNumber(waypoint?.location?.longitude);
-
-    return normalizeCoordinatePair([longitude, latitude]);
-}
-
-function makeTravelEstimates(distanceMeters, durationSeconds, tripText) {
-    const distanceRemaining = getDirectionsDistanceEstimate(distanceMeters) ?? {
-        unit: 'feet',
-        value: 0,
-    };
-
-    return {
-        distanceRemaining,
-        timeRemaining: {
-            seconds: Math.max(0, Math.round(Number(durationSeconds) || 0)),
-            timezone: getTimezone(),
-        },
-        ...(tripText ? { tripText: { text: tripText } } : {}),
-    };
-}
-
-function getManeuverCoordinate(routeOption, maneuver, fallbackIndex) {
-    const waypointIndex = Array.isArray(maneuver?.way_points)
-        ? Math.max(0, Math.round(Number(maneuver.way_points[0]) || 0))
-        : fallbackIndex;
-
-    return (
-        normalizeCoordinatePair(routeOption.coordinates?.[waypointIndex]) ??
-        normalizeCoordinatePair(maneuver?.maneuver?.location) ??
-        normalizeCoordinatePair(routeOption.coordinates?.[fallbackIndex]) ??
-        normalizeCoordinatePair(routeOption.coordinates?.[0])
-    );
-}
-
-function makeTripSteps(routeOption, route, { includeOrigin = false } = {}) {
-    const maneuvers = routeOption?.maneuvers ?? [];
-    const steps = [];
-    const estimateValues = getAutoPlayTripEstimateValues(routeOption);
-
-    maneuvers.forEach((maneuver, index) => {
-        const coordinate = getManeuverCoordinate(routeOption, maneuver, index);
-        const instruction =
-            maneuver.instruction ||
-            maneuver.name ||
-            (index === 0 ? 'Start route' : 'Continue');
-        const step = getTripPointFromCoordinate(
-            coordinate,
-            instruction,
-            makeTravelEstimates(
-                estimateValues.maneuverEstimates[index]?.distanceMeters,
-                estimateValues.maneuverEstimates[index]?.durationSeconds,
-                instruction,
-            ),
-        );
-
-        if (step) {
-            steps.push(step);
-        }
-    });
-
-    const destinationCoordinate =
-        normalizeCoordinatePair(
-            routeOption.coordinates?.[routeOption.coordinates.length - 1],
-        ) ?? getWaypointLocationCoordinate(route?.destination);
-    const destinationName =
-        route?.destination?.label ||
-        route?.destination?.inputValue ||
-        'Destination';
-    const destinationStep = getTripPointFromCoordinate(
-        destinationCoordinate,
-        destinationName,
-        makeTravelEstimates(
-            estimateValues.destination.distanceMeters,
-            estimateValues.destination.durationSeconds,
-            destinationName,
-        ),
-    );
-
-    const startCoordinate =
-        getWaypointLocationCoordinate(route?.start) ??
-        normalizeCoordinatePair(routeOption?.coordinates?.[0]);
-    const startStep = getTripPointFromCoordinate(
-        startCoordinate,
-        route?.start?.label || 'Start',
-        makeTravelEstimates(
-            estimateValues.origin.distanceMeters,
-            estimateValues.origin.durationSeconds,
-            'Start',
-        ),
-    );
-
-    return makeAutoPlayTripSteps({
-        destinationStep,
-        includeOrigin,
-        maneuverSteps: steps,
-        originStep: startStep,
-    });
-}
-
-function makeAutoPlayRouteChoice(
-    routeOption,
-    route,
-    { includeOrigin = false, selectionSummary } = {},
-) {
-    const routeLabel = routeOption?.routeLabel || 'Route';
-    const routeSummary =
-        selectionSummary ||
-        [
-            formatDirectionsDuration(routeOption?.duration),
-            formatDirectionsDistance(routeOption?.distance),
-        ]
-            .filter(Boolean)
-            .join(' - ');
-    const steps = makeTripSteps(routeOption, route, { includeOrigin });
-    const routeChoiceText = getAutoPlayRouteChoiceText({
-        routeLabel,
-        selectionSummary: routeSummary,
-    });
-
-    if (steps.length < 2) {
-        return null;
-    }
-
-    return {
-        ...routeChoiceText,
-        id: routeOption?.routeKey || 'route',
-        steps,
-    };
-}
-
 function makeTripConfig(route) {
     const routeOption = getSelectedDirectionsRouteOption(route);
     const routeChoice = makeAutoPlayRouteChoice(routeOption, route);
@@ -2735,114 +2454,18 @@ function makeTripConfig(route) {
     };
 }
 
-function getManeuverInstruction(maneuver) {
-    return (
-        maneuver?.instruction ||
-        maneuver?.name ||
-        maneuver?.typeLabel ||
-        'Continue'
-    );
-}
-
-function getManeuverNumber(value) {
-    const number = Number(value);
-
-    return Number.isFinite(number) ? number : null;
-}
-
-function getManeuverDurationSeconds(maneuver, distanceRemaining, routeOption) {
-    const maneuverDuration = getManeuverNumber(maneuver?.duration);
-    const maneuverDistance = getManeuverNumber(maneuver?.distance);
-
-    if (maneuverDuration !== null && maneuverDuration >= 0) {
-        if (
-            maneuverDistance !== null &&
-            maneuverDistance > 0 &&
-            distanceRemaining < maneuverDistance
-        ) {
-            return Math.max(
-                0,
-                maneuverDuration * (distanceRemaining / maneuverDistance),
-            );
-        }
-
-        return maneuverDuration;
-    }
-
-    const routeDistance = getManeuverNumber(routeOption?.distance);
-    const routeDuration = getManeuverNumber(routeOption?.duration);
-
-    if (routeDistance && routeDuration) {
-        return Math.max(0, routeDuration * (distanceRemaining / routeDistance));
-    }
-
-    return 0;
-}
-
-function getManeuverDistanceRemaining(maneuver) {
-    const distanceToManeuver = getManeuverNumber(maneuver?.distanceToManeuver);
-
-    if (distanceToManeuver !== null) {
-        return distanceToManeuver;
-    }
-
-    const distance = getManeuverNumber(maneuver?.distance);
-
-    return distance !== null ? Math.max(0, distance) : 0;
-}
-
 function makeAutoPlayRoutingManeuver(route, maneuver) {
-    if (!maneuver) {
-        return null;
-    }
-
-    const routeOption = getSelectedDirectionsRouteOption(route);
-    const instruction = getManeuverInstruction(maneuver);
-    const distanceRemaining = getManeuverDistanceRemaining(maneuver);
-    const maneuverConfig = getAutoPlayManeuverConfig(maneuver);
-    const maneuverImage = getAutoPlayManeuverImage(maneuver);
-    const durationRemaining = getManeuverDurationSeconds(
+    if (!maneuver) return null;
+    return makeRoutingManeuver(
+        getSelectedDirectionsRouteOption(route),
         maneuver,
-        distanceRemaining,
-        routeOption,
-    );
-
-    return {
-        attributedInstructionVariants: [{ text: instruction }],
-        cardBackgroundColor: getManeuverCardBackgroundColor(),
-        highwayExitLabel:
-            maneuverConfig.exitNumber === undefined
-                ? undefined
-                : String(maneuverConfig.exitNumber),
-        // CarPlay only repaints a maneuver when its id changes (same-id updates
-        // refresh travel estimates only), so the baked card color keys the id to
-        // force a redraw when the map layer flips between light and dark.
-        id: [
-            routeOption?.routeKey || 'route',
-            maneuver.stepIndex ?? 'step',
-            getManeuverNumber(maneuver?.type) ?? 'unknown',
-            rootMapButtonAppearance.isDarkMapLayer ? 'dark' : 'light',
-        ].join(':'),
-        keepType: maneuverConfig.keepType,
-        maneuverType: maneuverConfig.maneuverType,
-        roadName: maneuver?.name ? [maneuver.name] : undefined,
-        symbolImage: {
-            color: getManeuverCardIconColor(),
-            image: maneuverImage,
-            type: 'asset',
+        {
+            getImage: getAutoPlayManeuverImage,
+            iconColor: getManeuverCardIconColor(),
+            backgroundColor: getManeuverCardBackgroundColor(),
+            isDark: rootMapButtonAppearance.isDarkMapLayer,
         },
-        trafficSide: 0,
-        travelEstimates: makeTravelEstimates(
-            distanceRemaining,
-            durationRemaining,
-            instruction,
-        ),
-        turnType: maneuverConfig.turnType,
-        type: 'routing',
-        ...(maneuverConfig.exitNumber === undefined
-            ? {}
-            : { exitNumber: maneuverConfig.exitNumber }),
-    };
+    );
 }
 
 function makeAutoPlayRoutingManeuvers(

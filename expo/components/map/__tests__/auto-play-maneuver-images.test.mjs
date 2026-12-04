@@ -1,3 +1,6 @@
+import { makeRoutingManeuver } from '../../../packages/automotive/routing-maneuver.js';
+import { createCarPlayPlatform } from '../../../packages/automotive/carplay-platform.js';
+import { createAndroidAutoPlatform } from '../../../packages/automotive/android-auto-platform.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -42,7 +45,13 @@ function makeManeuver(platform, maneuver) {
             'getAutoPlayRoundaboutExitImage',
             context,
         ),
-        getAutoPlayManeuverConfig,
+        makeRoutingManeuver,
+        createAndroidAutoPlatform,
+        createCarPlayPlatform,
+        CarPlayDashboardSurface() {},
+        carPlayInstrumentClusterEnabled: false,
+        getCarPlayE2EVoice: (voice) => voice,
+        androidInstrumentClusterEnabled: false,
         AndroidAutoMapSurface() {},
         CarPlayMapSurface() {},
         getSelectedDirectionsRouteOption: () => ({ routeKey: 'route' }),

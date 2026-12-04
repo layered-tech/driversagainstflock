@@ -1,3 +1,4 @@
+import { createBackgroundPoliceRefresh } from '../../packages/map-alerts/police-background.js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
     BACKGROUND_ALERT_STORAGE_RETRY_DELAY_MS,
@@ -25,34 +26,6 @@ import {
     refreshWazePoliceAlertsIfStale,
     sharedWazePoliceAlertsNeedRefresh,
 } from './waze-police-alert-store';
-
-let storedPoliceAlertsAreEnabledPromise = null;
-let storedPoliceAlertsPreferenceHasLoaded = false;
-let storedPoliceAlertsPreferenceIsEnabled = false;
-let storedPoliceAlertsPreferenceRetryAt = 0;
-
-async function settleStorageReadWithinTimeout(read, timeoutMs) {
-    const readResult = Promise.resolve()
-        .then(read)
-        .then(
-            (value) => ({ status: 'fulfilled', value }),
-            () => ({ status: 'rejected', value: null }),
-        );
-    let timeoutId = null;
-    const timeoutResult = new Promise((resolve) => {
-        timeoutId = setTimeout(
-            () => resolve({ status: 'timed-out', value: null }),
-            timeoutMs,
-        );
-    });
-    const result = await Promise.race([readResult, timeoutResult]);
-
-    if (timeoutId !== null) {
-        clearTimeout(timeoutId);
-    }
-
-    return result;
-}
 
 export async function settleBackgroundWorkWithinDeadlineAsync(
     work,
@@ -93,77 +66,29 @@ function getDeliveredLocation(context) {
     );
 }
 
-async function storedPoliceAlertsAreEnabled() {
-    const sharedMapPreferences = getSharedMapPreferencesState();
-
-    if (sharedMapPreferences.mapPreferencesAreLoaded) {
-        return sharedMapPreferences.policeAlertsVisible === true;
-    }
-
-    if (storedPoliceAlertsPreferenceHasLoaded) {
-        return storedPoliceAlertsPreferenceIsEnabled;
-    }
-
-    if (
-        !storedPoliceAlertsAreEnabledPromise &&
-        Date.now() >= storedPoliceAlertsPreferenceRetryAt
-    ) {
-        const currentReadPromise = Promise.resolve()
-            .then(() => AsyncStorage.getItem(MAP_PREFERENCES_STORAGE_KEY))
-            .then((storedValue) => {
-                storedPoliceAlertsPreferenceIsEnabled =
-                    getStoredPoliceAlertsVisible(
-                        parseStoredMapPreferences(storedValue),
-                    );
-                storedPoliceAlertsPreferenceHasLoaded = true;
-                storedPoliceAlertsPreferenceRetryAt = 0;
-
-                return storedPoliceAlertsPreferenceIsEnabled;
-            })
-            .catch(() => {
-                storedPoliceAlertsPreferenceRetryAt =
-                    Date.now() + BACKGROUND_ALERT_STORAGE_RETRY_DELAY_MS;
-
-                return false;
-            })
-            .finally(() => {
-                if (
-                    storedPoliceAlertsAreEnabledPromise === currentReadPromise
-                ) {
-                    storedPoliceAlertsAreEnabledPromise = null;
-                }
-            });
-
-        storedPoliceAlertsAreEnabledPromise = currentReadPromise;
-    }
-
-    if (!storedPoliceAlertsAreEnabledPromise) {
-        return false;
-    }
-
-    const preferenceRead = storedPoliceAlertsAreEnabledPromise;
-    const readResult = await settleStorageReadWithinTimeout(
-        () => preferenceRead,
-        BACKGROUND_ALERT_STORAGE_TIMEOUT_MS,
-    );
-    const storedPreferenceIsEnabled =
-        readResult.status === 'fulfilled' && readResult.value === true;
-    const latestSharedMapPreferences = getSharedMapPreferencesState();
-
-    return latestSharedMapPreferences.mapPreferencesAreLoaded
-        ? latestSharedMapPreferences.policeAlertsVisible === true
-        : storedPreferenceIsEnabled;
-}
+const preparePoliceRefresh = createBackgroundPoliceRefresh({
+    getLivePreference() {
+        const preferences = getSharedMapPreferencesState();
+        return preferences.mapPreferencesAreLoaded
+            ? preferences.policeAlertsVisible === true
+            : null;
+    },
+    readStoredPreference: async () =>
+        getStoredPoliceAlertsVisible(
+            parseStoredMapPreferences(
+                await AsyncStorage.getItem(MAP_PREFERENCES_STORAGE_KEY),
+            ),
+        ),
+    retryDelayMs: BACKGROUND_ALERT_STORAGE_RETRY_DELAY_MS,
+    readTimeoutMs: BACKGROUND_ALERT_STORAGE_TIMEOUT_MS,
+    needsRefresh: sharedWazePoliceAlertsNeedRefresh,
+    refreshIfStale: refreshWazePoliceAlertsIfStale,
+});
 
 export async function refreshBackgroundAlertsForLocationAsync(context) {
     const deliveredLocation = getDeliveredLocation(context);
     const policeAlertsCenter = getWazePoliceAlertsCenter(deliveredLocation);
-    const policeAlertsNeedRefresh =
-        policeAlertsCenter &&
-        sharedWazePoliceAlertsNeedRefresh(policeAlertsCenter);
-    const policeAlertsAreEnabledPromise = policeAlertsNeedRefresh
-        ? storedPoliceAlertsAreEnabled()
-        : Promise.resolve(false);
+    const refreshPolice = preparePoliceRefresh(policeAlertsCenter);
     const sharedRoutingState = await getSharedRoutingStateForBackgroundAsync();
     const routeOption = sharedRoutingState.drivingModeIsActive
         ? getSelectedDirectionsRouteOption(sharedRoutingState.directionsRoute)
@@ -204,14 +129,7 @@ export async function refreshBackgroundAlertsForLocationAsync(context) {
         work.push(alprRefresh);
     }
 
-    if (policeAlertsNeedRefresh && (await policeAlertsAreEnabledPromise)) {
-        const policeAlertsRefresh =
-            refreshWazePoliceAlertsIfStale(policeAlertsCenter);
-
-        if (policeAlertsRefresh) {
-            work.push(policeAlertsRefresh);
-        }
-    }
+    if (refreshPolice) work.push(refreshPolice());
 
     await Promise.allSettled(work);
 }

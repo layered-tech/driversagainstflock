@@ -1,7 +1,9 @@
+import { createAndroidAutoPlatform } from '../../../packages/automotive/android-auto-platform.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import vm from 'node:vm';
+import { createSavedLocationsStore } from '../../../packages/places/saved-locations-store.js';
 import {
     getAutoPlayHeaderButtonVisibility,
     getAutoPlayPrimaryLocationHeaderActionTypes,
@@ -12,7 +14,10 @@ const fullScreenSearchSource = readFileSync(
     'utf8',
 );
 const primaryLocationCardsSource = readFileSync(
-    new URL('../primary-location-cards.js', import.meta.url),
+    new URL(
+        '../../../packages/mobile-ui/search/primary-location-cards.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const savedLocationsSource = readFileSync(
@@ -27,12 +32,11 @@ const autoPlaySource = readFileSync(
     new URL('../../auto-play.js', import.meta.url),
     'utf8',
 );
-const androidPlatformSource = readFileSync(
-    new URL('../../auto-play-platform.android.js', import.meta.url),
-    'utf8',
-);
 const selectedPlaceSheetSource = readFileSync(
-    new URL('../selected-place-sheet.js', import.meta.url),
+    new URL(
+        '../../../packages/mobile-ui/search/selected-place-sheet.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const useMapSearchSource = readFileSync(
@@ -42,15 +46,7 @@ const useMapSearchSource = readFileSync(
 
 describe('Home and Work map search integration', () => {
     test('Android Auto keeps settings visible while switching saved shortcuts to route steps', () => {
-        const platform = vm.runInNewContext(
-            androidPlatformSource
-                .replace(/^import .*;\n/gm, '')
-                .replace(
-                    'export const autoPlayPlatform =',
-                    'const autoPlayPlatform =',
-                ) + '\nautoPlayPlatform;',
-            { AndroidAutoMapSurface: null },
-        );
+        const platform = createAndroidAutoPlatform({ MapSurface: null });
         const headerActionsSource = autoPlaySource.slice(
             autoPlaySource.indexOf('function getRootMapHeaderActions() {'),
             autoPlaySource.indexOf('function showAutoPlayError('),
@@ -265,14 +261,9 @@ describe('Home and Work map search integration', () => {
     });
 
     test('adds configured Home and Work locations to idle car headers', () => {
-        assert.match(
-            savedLocationsSource,
-            /export async function loadPrimaryLocations\(\)/,
-        );
-        assert.match(
-            savedLocationsSource,
-            /export function addPrimaryLocationsListener\(listener\)/,
-        );
+        const store = createSavedLocationsStore({});
+        assert.equal(typeof store.loadPrimaryLocations, 'function');
+        assert.equal(typeof store.addPrimaryLocationsListener, 'function');
         assert.match(
             autoPlaySource,
             /addPrimaryLocationsListener\(\s*handlePrimaryLocationsChanged,?\s*\)[\s\S]*?refreshAutoPlayPrimaryLocations\(\)/,

@@ -1,11 +1,28 @@
 import {
+    formatUpcomingAlertDistance,
+    getUpcomingAlertApproachProgress,
+} from '../../packages/map-alerts/alert-formatters.js';
+import {
+    getCompactPolicePresentation,
+    getPoliceDescription,
+    getPolicePresentation,
+} from '../../packages/map-alerts/police-presentation.js';
+import {
     getAutomotiveAlertKey,
     getAutomotiveAlertsAllowedByHistory,
 } from './automotive-alert-policy.js';
 
-const METERS_PER_MILE = 1609.344;
-const UPCOMING_ALERT_WARNING_DISTANCE_METERS = METERS_PER_MILE * 2;
-const FEET_PER_METER = 3.28084;
+export {
+    formatUpcomingAlertAge,
+    formatUpcomingAlertDistance,
+    getUpcomingAlertApproachProgress,
+} from '../../packages/map-alerts/alert-formatters.js';
+
+const policeBadge = {
+    accentColor: '#2E8BFF',
+    icon: 'shield',
+    iconBackgroundClassName: 'bg-daf-azure/15 dark:bg-daf-azure/20',
+};
 
 function getAlertId(alert, index) {
     const id = alert?.id;
@@ -17,14 +34,6 @@ function getAlertId(alert, index) {
 
 function getTrimmedString(value) {
     return typeof value === 'string' && value.trim() ? value.trim() : null;
-}
-
-function getPoliceDescription(alert) {
-    return String(
-        alert?.subtype ?? alert?.source?.subtype ?? '',
-    ).toUpperCase() === 'POLICE_HIDING'
-        ? 'Hidden police'
-        : 'Police reported';
 }
 
 function getAlertSource(alert) {
@@ -104,92 +113,24 @@ function getClosestUpcomingAlert(entries, type) {
     }, null);
 }
 
-function getWazeReportedAge(alert, now) {
-    return (
-        formatUpcomingAlertAge(getAlertSource(alert)?.publishedAt, now) ??
-        formatUpcomingAlertAge(alert?.publishedAt, now)
-    );
-}
-
 function getCompactUpcomingAlertPresentation(entry, now) {
     const { alert, id } = entry;
-    const isPoliceAlert = alert.type === 'police';
-    const reportedAge = isPoliceAlert ? getWazeReportedAge(alert, now) : null;
-
+    if (alert.type === 'police')
+        return getCompactPolicePresentation(entry, now, policeBadge);
     return {
-        accentColor: isPoliceAlert ? '#2E8BFF' : '#FF4D4F',
+        accentColor: '#FF4D4F',
         alert,
         approachProgress: getUpcomingAlertApproachProgress(
             alert.distanceMeters,
         ),
         distance: formatUpcomingAlertDistance(alert.distanceMeters) ?? 'Ahead',
         id,
-        icon: isPoliceAlert ? 'shield' : 'camera',
-        iconBackgroundClassName: isPoliceAlert
-            ? 'bg-daf-azure/15 dark:bg-daf-azure/20'
-            : 'bg-daf-alert/15 dark:bg-daf-alert/20',
-        subtitle: isPoliceAlert
-            ? ['Waze', reportedAge].filter(Boolean).join(' · ')
-            : [getAlprSourceLabel(alert), 'on your route'].join(' · '),
-        title: isPoliceAlert ? 'Police reported' : 'ALPR camera',
+        icon: 'camera',
+        iconBackgroundClassName: 'bg-daf-alert/15 dark:bg-daf-alert/20',
+        subtitle: [getAlprSourceLabel(alert), 'on your route'].join(' · '),
+        title: 'ALPR camera',
         type: alert.type,
     };
-}
-
-export function formatUpcomingAlertDistance(distanceMeters) {
-    const distance = Number(distanceMeters);
-
-    if (!Number.isFinite(distance) || distance < 0) {
-        return null;
-    }
-
-    const feet = Math.round(distance * FEET_PER_METER);
-
-    if (feet < 1000) {
-        return `${feet} ft`;
-    }
-
-    const miles = Math.round((distance / METERS_PER_MILE) * 10) / 10;
-
-    return `${miles} mi`;
-}
-
-export function formatUpcomingAlertAge(publishedAt, now = Date.now()) {
-    const publishedAtMs = Date.parse(publishedAt);
-
-    if (!Number.isFinite(publishedAtMs) || !Number.isFinite(now)) {
-        return null;
-    }
-
-    const elapsedMinutes = Math.max(
-        0,
-        Math.floor((now - publishedAtMs) / 60_000),
-    );
-
-    if (elapsedMinutes < 1) {
-        return 'just now';
-    }
-
-    if (elapsedMinutes < 60) {
-        return `${elapsedMinutes} min ago`;
-    }
-
-    const elapsedHours = Math.floor(elapsedMinutes / 60);
-
-    return `${elapsedHours} hr${elapsedHours === 1 ? '' : 's'} ago`;
-}
-
-export function getUpcomingAlertApproachProgress(distanceMeters) {
-    const distance = Number(distanceMeters);
-
-    if (!Number.isFinite(distance)) {
-        return 0;
-    }
-
-    return Math.min(
-        1,
-        Math.max(0, 1 - distance / UPCOMING_ALERT_WARNING_DISTANCE_METERS),
-    );
 }
 
 export function getVisibleUpcomingAlerts(alerts, dismissedAlertIds) {
@@ -265,26 +206,7 @@ export function getUpcomingAlertPresentation(alert, nextAlert) {
         return null;
     }
 
-    const isPoliceAlert = alert.type === 'police';
-    const distance = formatUpcomingAlertDistance(alert.distanceMeters);
     const nextDistance = formatUpcomingAlertDistance(nextAlert?.distanceMeters);
-    const customSubtitle = getTrimmedString(alert.subtitle);
-    const reportedAge = isPoliceAlert
-        ? formatUpcomingAlertAge(alert.publishedAt)
-        : null;
-    const street = getTrimmedString(alert.street);
-    const primarySubtitle = customSubtitle
-        ? customSubtitle
-        : isPoliceAlert
-          ? [
-                reportedAge ? `Reported on Waze ${reportedAge}` : null,
-                street ? `near ${street}` : null,
-            ]
-                .filter(Boolean)
-                .join(' ')
-          : street
-            ? `ALPR camera near ${street}`
-            : 'ALPR camera on your current path';
     const nextAlertDescription = nextAlert
         ? `${
               nextAlert.type === 'police'
@@ -293,17 +215,24 @@ export function getUpcomingAlertPresentation(alert, nextAlert) {
           }${nextDistance ? ` ${nextDistance} ahead` : ' ahead'}`
         : null;
 
+    if (alert.type === 'police')
+        return getPolicePresentation(alert, nextAlertDescription, policeBadge);
+
+    const street = getTrimmedString(alert.street);
+    const primarySubtitle =
+        getTrimmedString(alert.subtitle) ??
+        (street
+            ? `ALPR camera near ${street}`
+            : 'ALPR camera on your current path');
     return {
-        accentColor: isPoliceAlert ? '#2E8BFF' : '#FF4D4F',
-        distance: distance ?? 'Ahead',
-        icon: isPoliceAlert ? 'shield' : 'camera',
-        iconBackgroundClassName: isPoliceAlert
-            ? 'bg-daf-azure/15 dark:bg-daf-azure/20'
-            : 'bg-daf-alert/15 dark:bg-daf-alert/20',
+        accentColor: '#FF4D4F',
+        distance: formatUpcomingAlertDistance(alert.distanceMeters) ?? 'Ahead',
+        icon: 'camera',
+        iconBackgroundClassName: 'bg-daf-alert/15 dark:bg-daf-alert/20',
         subtitle: [primarySubtitle, nextAlertDescription]
             .filter(Boolean)
             .join('. '),
-        title: isPoliceAlert ? 'Police reported ahead' : 'ALPR camera ahead',
+        title: 'ALPR camera ahead',
     };
 }
 

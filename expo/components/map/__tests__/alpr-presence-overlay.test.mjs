@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import * as roadPillLayout from '../current-road-pill-layout.js';
 import * as presencePolicy from '../alpr-presence-policy.js';
 
 const require = createRequire(import.meta.url);
@@ -24,6 +25,7 @@ const { code } = require('@babel/core').transformSync(
 );
 let speedLimit = { speedLimitMph: 35 };
 const mocks = {
+    './map/current-road-pill-layout': roadPillLayout,
     'react-native': {
         Platform: { OS: 'android' },
         View: 'View',

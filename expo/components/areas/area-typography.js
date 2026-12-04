@@ -16,9 +16,15 @@ export function areaTextClassName(className = '') {
           : classes.includes('font-medium')
             ? 'Medium'
             : 'Regular';
-    const family = classes.includes('font-dafDisplay')
+    const isDisplay = classes.some((name) =>
+        ['font-dafDisplay', 'font-uiDisplay'].includes(name),
+    );
+    const isMono = classes.some((name) =>
+        ['font-dafMono', 'font-uiMono'].includes(name),
+    );
+    const family = isDisplay
         ? 'font-areaDisplay'
-        : classes.includes('font-dafMono')
+        : isMono
           ? weight === 'Bold'
               ? 'font-areaMonoBold'
               : weight === 'Semibold'
@@ -28,7 +34,7 @@ export function areaTextClassName(className = '') {
     return [
         ...classes.filter(
             (name) =>
-                !/^font-(dafDisplay|dafUi|dafMono|normal|medium|semibold|bold|extrabold|black)$/.test(
+                !/^font-(dafDisplay|uiDisplay|dafUi|dafMono|uiMono|normal|medium|semibold|bold|extrabold|black)$/.test(
                     name,
                 ),
         ),

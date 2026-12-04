@@ -133,13 +133,16 @@ test('offers the selected route as selectable GPX or KML export text', () => {
         'utf8',
     );
     const drivingGuidanceSource = readFileSync(
-        new URL('../driving-guidance-cards.js', import.meta.url),
+        new URL(
+            '../../../packages/map-ui/driving/guidance-cards.js',
+            import.meta.url,
+        ),
         'utf8',
     );
 
     assert.match(
         directionsRouteSheetSource,
-        /routeExportIsAvailable \? \([\s\S]*?testID="directions-route-export-button"[\s\S]*?Export route/,
+        /onExport=\{\s*routeExportIsAvailable\s*\?\s*handleRouteExportPress\s*:\s*undefined\s*\}/,
     );
     assert.match(
         drivingGuidanceSource,

@@ -3,6 +3,35 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createHookHarness, loadTourModule } from './tour-test-helpers.mjs';
 
+function loadSearchSheet(file, mocks) {
+    const sharedPath =
+        '../../packages/mobile-ui/search/' +
+        file.pathname.split('/').at(-1).replace('.js', '');
+    const shared = loadTourModule(new URL(sharedPath + '.js', file), {
+        ...mocks,
+        '../../places/primary-locations.js': mocks['./primary-locations'],
+    });
+    const ui = {
+        Sheet: mocks['./native-components'].NativeWindBottomSheetModal,
+        SheetList: mocks['./native-components'].NativeWindBottomSheetFlatList,
+        colors: {},
+    };
+    const connected = loadTourModule(file, {
+        ...mocks,
+        [sharedPath]: shared,
+        './search-ui': { searchUi: ui },
+    });
+    return Object.fromEntries(
+        Object.entries(connected).map(([name, render]) => [
+            name,
+            () => {
+                const element = render();
+                return element.type(element.props);
+            },
+        ]),
+    );
+}
+
 const mapSearchSource = readFileSync(
     new URL('../use-map-search.js', import.meta.url),
     'utf8',
@@ -34,7 +63,7 @@ test('dismissed search results remount their modal before returning from a place
     const harness = createHookHarness();
     const dismissals = [];
     const sheetRef = { current: null };
-    const { SearchResultsSheet } = loadTourModule(
+    const { SearchResultsSheet } = loadSearchSheet(
         new URL('../search-results-sheet.js', import.meta.url),
         {
             react: harness.react,
@@ -82,7 +111,7 @@ test('dismissed place details remount before returning from directions to the sa
     const dismissals = [];
     const sheetRef = { current: null };
     const selectedResult = { id: 'same-place' };
-    const { SelectedPlaceSheet } = loadTourModule(
+    const { SelectedPlaceSheet } = loadSearchSheet(
         new URL('../selected-place-sheet.js', import.meta.url),
         {
             react: harness.react,
@@ -136,7 +165,7 @@ test('tablet submitted search results offer a working close without changing pho
                 },
             },
         };
-        const { SearchResultsSheet } = loadTourModule(
+        const { SearchResultsSheet } = loadSearchSheet(
             new URL('../search-results-sheet.js', import.meta.url),
             {
                 react: harness.react,
@@ -180,7 +209,7 @@ test('tablet submitted search results offer a working close without changing pho
 test('unfolded Android place details provide an in-pane Close action', () => {
     const hooks = createHookHarness();
     let closes = 0;
-    const { SelectedPlaceSheet } = loadTourModule(
+    const { SelectedPlaceSheet } = loadSearchSheet(
         new URL('../selected-place-sheet.js', import.meta.url),
         {
             react: hooks.react,

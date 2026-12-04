@@ -1,3 +1,4 @@
+import { createCarPlayPlatform } from '../../../packages/automotive/carplay-platform.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -9,19 +10,28 @@ const autoPlaySource = readFileSync(
 );
 
 const iosPlatformSource = readFileSync(
-    new URL('../../auto-play-platform.ios.js', import.meta.url),
+    new URL(
+        '../../../packages/automotive/carplay-platform.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const dashboardSurfaceSource = readFileSync(
-    new URL('../../carplay-dashboard-surface.ios.js', import.meta.url),
+    new URL(
+        '../../../packages/automotive/carplay-dashboard-surface.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const autoPlayMapSurfaceSource = readFileSync(
-    new URL('../../auto-play-map-surface.js', import.meta.url),
+    new URL('../../../packages/automotive/map-surface.js', import.meta.url),
     'utf8',
 );
 const carPlayMapSurfaceSource = readFileSync(
-    new URL('../../carplay-map-surface.js', import.meta.url),
+    new URL(
+        '../../../packages/automotive/carplay-map-config.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const autoPlayMapSurfaceContentSource = readFileSync(
@@ -55,21 +65,10 @@ function makeDashboard(primaryLocations = {}) {
     let buttons;
     const listeners = {};
     const pressed = [];
-    const platform = vm.runInNewContext(
-        iosPlatformSource
-            .replace(/^import .*;\n/gm, '')
-            .replace(
-                'export const autoPlayPlatform =',
-                'const autoPlayPlatform =',
-            ) + '\nautoPlayPlatform;',
-        {
-            AutoPlayClusterSurface() {},
-            CarPlayDashboardSurface() {},
-            CarPlayMapSurface() {},
-            carPlayInstrumentClusterEnabled: false,
-            createCarPlayVoiceSearchController: () => ({}),
-        },
-    );
+    const platform = createCarPlayPlatform({
+        MapSurface() {},
+        DashboardSurface() {},
+    });
     platform.registerPlatformListeners({
         autoPlayModule: {
             CarPlayDashboard: {
@@ -98,6 +97,23 @@ function makeDashboard(primaryLocations = {}) {
         },
     };
 }
+
+test('each CarPlay adapter refreshes only its own dashboard', () => {
+    const first = makeDashboard({ home: {} });
+    const second = makeDashboard({ work: {} });
+    first.update({});
+
+    assert.deepEqual(
+        first.buttons().map((button) => button.titleVariants[0]),
+        ['Search'],
+    );
+    assert.deepEqual(
+        second.buttons().map((button) => button.titleVariants[0]),
+        ['Search', 'Work'],
+    );
+    second.listeners.didConnect();
+    assert.equal(first.buttons().length, 1);
+});
 
 test('Dashboard Search uses a search icon and opens the app search flow', () => {
     const h = makeDashboard();
@@ -250,7 +266,7 @@ test('saved location changes and root readiness refresh Dashboard actions', () =
 test('CarPlay Dashboard mounts its map only while its pane is visible', () => {
     assert.match(
         iosPlatformSource,
-        /CarPlayDashboard\.setComponent\(CarPlayDashboardSurface\)/,
+        /CarPlayDashboard\.setComponent\(DashboardSurface\)/,
     );
     assert.match(
         dashboardSurfaceSource,
@@ -258,7 +274,7 @@ test('CarPlay Dashboard mounts its map only while its pane is visible', () => {
     );
     assert.match(
         dashboardSurfaceSource,
-        /isVisible \? \([\s\S]*?<CarPlayMapSurface[\s\S]*?\{\.\.\.props\}[\s\S]*?colorScheme=\{colorScheme\}/,
+        /isVisible \? \([\s\S]*?<MapSurface[\s\S]*?\{\.\.\.props\}[\s\S]*?colorScheme=\{colorScheme\}/,
     );
 });
 

@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const selectedPlaceSheetSource = readFileSync(
-    new URL('../selected-place-sheet.js', import.meta.url),
+    new URL(
+        '../../../packages/mobile-ui/search/selected-place-sheet.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const selectedPlaceDetailsSource = readFileSync(
@@ -16,7 +19,8 @@ const placeDetailSources = [
     '../api-mocks.js',
     '../place-formatters.js',
     '../saved-locations.js',
-    '../selected-place-sheet.js',
+    '../../../packages/places/saved-location.js',
+    '../../../packages/mobile-ui/search/selected-place-sheet.js',
     '../use-map-search.js',
     '../use-selected-place-details.js',
 ].map((path) => readFileSync(new URL(path, import.meta.url), 'utf8'));

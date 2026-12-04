@@ -8,7 +8,13 @@ const require = createRequire(import.meta.url);
 const { transformSync } = require('@babel/core');
 const transformModulesCommonJs = require('@babel/plugin-transform-modules-commonjs');
 const transformedSource = transformSync(
-    readFileSync(new URL('../use-device-location.js', import.meta.url), 'utf8'),
+    readFileSync(
+        new URL(
+            '../../../packages/map-ui/camera/device-location.js',
+            import.meta.url,
+        ),
+        'utf8',
+    ),
     {
         babelrc: false,
         configFile: false,
@@ -89,7 +95,7 @@ function createWatchHarness({
                 return heading.trueHeading;
             },
         },
-        './location-watch-options': { getLocationWatchOptions },
+        './location-watch-options.js': { getLocationWatchOptions },
         './road-matching-session': {},
         './shared-map-preferences-sync': {},
     };
@@ -105,20 +111,27 @@ function createWatchHarness({
         { now },
     );
 
+    const hooks = module.exports.createDeviceLocationHooks({
+        ...mockedModules['./geo'],
+        ...mockedModules['./accepted-device-location'],
+        ...mockedModules['./road-matching-session'],
+        ...mockedModules['./shared-map-preferences-sync'],
+    });
+
     function createSurface() {
-        const hooks = [];
+        const hookSlots = [];
 
         return {
             async render(hookName, options) {
-                activeHooks = hooks;
+                activeHooks = hookSlots;
                 hookIndex = 0;
                 pendingEffects = [];
-                module.exports[hookName](options);
+                hooks[hookName](options);
                 pendingEffects.forEach((effect) => effect());
                 await Promise.resolve();
             },
             unmount() {
-                hooks.forEach((hook) => hook.cleanup?.());
+                hookSlots.forEach((hook) => hook.cleanup?.());
             },
         };
     }
