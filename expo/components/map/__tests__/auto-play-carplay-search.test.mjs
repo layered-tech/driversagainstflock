@@ -10,11 +10,17 @@ const autoPlaySource = readFileSync(
     'utf8',
 );
 const iosPlatformSource = readFileSync(
-    new URL('../../auto-play-platform.ios.js', import.meta.url),
+    new URL(
+        '../../../packages/automotive/carplay-platform.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const voiceSearchControllerSource = readFileSync(
-    new URL('../../auto-play-carplay-voice-search.js', import.meta.url),
+    new URL(
+        '../../../packages/automotive/carplay-voice-search.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 
@@ -98,7 +104,7 @@ test('CarPlay keeps voice input available from the destinations screen', () => {
         autoPlaySource,
         /const handleRootHeaderVoiceSearchPress = \(\) => \{[\s\S]*?startSearchVoiceInput[\s\S]*?onFallback:[\s\S]*?handleRootHeaderSearchPress\(\)/,
     );
-    assert.match(autoPlaySource, /microphone:\s*0xf130,/);
+    assert.match(autoPlaySource, /microphone:\s*0xe118,/);
     assert.match(
         autoPlaySource,
         /onPress: handleRootHeaderVoiceSearchPress,\s*title: 'Voice search'/,

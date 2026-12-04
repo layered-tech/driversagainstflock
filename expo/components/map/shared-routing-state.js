@@ -6,26 +6,11 @@ import { getAdvancedRouteSettingsKey } from './advanced-route-settings';
 import { BACKGROUND_ALERT_STORAGE_TIMEOUT_MS } from './background-alert-budget';
 import { getSelectedDirectionsRouteOption } from './directions';
 import { createMapPreferencesPersistenceScheduler } from './map-preferences-persistence';
-import {
-    createBackgroundRoutingStateResolver,
-    parsePersistedSharedRoutingState,
-    serializePersistedSharedRoutingState,
-} from './shared-routing-state-persistence';
+import { createDriveSession } from '../../packages/navigation-core/drive-session.js';
 
 export const SHARED_ROUTING_STATE_STORAGE_KEY =
     'driversagainstflock.sharedRoutingState.v1';
 
-const DEFAULT_SHARED_ROUTING_STATE = {
-    directionsRoute: null,
-    drivingModeIsActive: false,
-};
-
-let sharedRoutingState = DEFAULT_SHARED_ROUTING_STATE;
-let liveRoutingStateHasBeenSet = false;
-let sharedRoutingStateHydrationPromise = null;
-let sharedRoutingStateStorageReadHasCompleted = false;
-let sharedRoutingStateStorageReadPromise = null;
-const sharedRoutingStateListeners = new Set();
 const sharedRoutingStatePersistenceScheduler =
     createMapPreferencesPersistenceScheduler({
         write: (serializedState) =>
@@ -36,14 +21,6 @@ const sharedRoutingStatePersistenceScheduler =
     });
 const routeCoordinatesSyncKeyCache = new WeakMap();
 const routeCameraArraySyncKeyCache = new WeakMap();
-const resolveBackgroundRoutingState = createBackgroundRoutingStateResolver({
-    getLiveState: () => sharedRoutingState,
-    hasLiveState: () => liveRoutingStateHasBeenSet,
-    readPersistedState: () =>
-        getPrivateCacheItem(SHARED_ROUTING_STATE_STORAGE_KEY),
-    readTimeoutMs: BACKGROUND_ALERT_STORAGE_TIMEOUT_MS,
-});
-
 function getCoordinateSyncKey(coordinate) {
     if (!Array.isArray(coordinate) || coordinate.length < 2) {
         return '';
@@ -213,132 +190,23 @@ export function routingStatesAreEqual(firstState, secondState) {
     );
 }
 
-function normalizeRoutingState(state) {
-    const directionsRoute = state?.directionsRoute ?? null;
-
-    return {
-        directionsRoute,
-        drivingModeIsActive: state?.drivingModeIsActive === true,
-    };
-}
-
-export function getSharedRoutingState() {
-    return sharedRoutingState;
-}
-
-export function sharedRoutingStateCanPublish() {
-    return (
-        liveRoutingStateHasBeenSet || sharedRoutingStateStorageReadHasCompleted
-    );
-}
-
-function readPersistedSharedRoutingStateAsync() {
-    if (sharedRoutingStateStorageReadPromise) {
-        return sharedRoutingStateStorageReadPromise;
-    }
-
-    const storageRead = Promise.resolve()
-        .then(() => getPrivateCacheItem(SHARED_ROUTING_STATE_STORAGE_KEY))
-        .then((serializedState) => {
-            sharedRoutingStateStorageReadHasCompleted = true;
-
-            if (!liveRoutingStateHasBeenSet) {
-                const persistedState =
-                    parsePersistedSharedRoutingState(serializedState);
-
-                if (persistedState) {
-                    sharedRoutingState = normalizeRoutingState(persistedState);
-                }
-            }
-
-            sharedRoutingStateListeners.forEach((listener) =>
-                listener(sharedRoutingState),
-            );
-
-            return sharedRoutingState;
-        })
-        .catch(() => sharedRoutingState)
-        .finally(() => {
-            if (sharedRoutingStateStorageReadPromise === storageRead) {
-                sharedRoutingStateStorageReadPromise = null;
-            }
-        });
-
-    sharedRoutingStateStorageReadPromise = storageRead;
-
-    return storageRead;
-}
-
-export function hydrateSharedRoutingStateAsync() {
-    if (sharedRoutingStateCanPublish()) {
-        return Promise.resolve(sharedRoutingState);
-    }
-
-    if (sharedRoutingStateHydrationPromise) {
-        return sharedRoutingStateHydrationPromise;
-    }
-
-    let hydrationTimeoutId = null;
-    const hydrationTimeout = new Promise((resolve) => {
-        hydrationTimeoutId = setTimeout(
-            () => resolve(sharedRoutingState),
-            BACKGROUND_ALERT_STORAGE_TIMEOUT_MS,
-        );
-    });
-
-    sharedRoutingStateHydrationPromise = Promise.race([
-        readPersistedSharedRoutingStateAsync(),
-        hydrationTimeout,
-    ]).finally(() => {
-        if (hydrationTimeoutId !== null) {
-            clearTimeout(hydrationTimeoutId);
-        }
-
-        sharedRoutingStateHydrationPromise = null;
-    });
-
-    return sharedRoutingStateHydrationPromise;
-}
-
-export async function getSharedRoutingStateForBackgroundAsync() {
-    return (
-        (await resolveBackgroundRoutingState()) ?? DEFAULT_SHARED_ROUTING_STATE
-    );
-}
-
-export function setSharedRoutingState(nextState) {
-    const normalizedState = normalizeRoutingState({
-        ...sharedRoutingState,
-        ...nextState,
-    });
-    const serializedState = serializePersistedSharedRoutingState(
-        normalizedState,
-        Date.now(),
-    );
-
-    liveRoutingStateHasBeenSet = true;
-
-    if (serializedState) {
-        sharedRoutingStatePersistenceScheduler.schedule(serializedState, {
+const session = createDriveSession({
+    read: () => getPrivateCacheItem(SHARED_ROUTING_STATE_STORAGE_KEY),
+    persist: (value) =>
+        sharedRoutingStatePersistenceScheduler.schedule(value, {
             immediate: true,
-        });
-    }
+        }),
+    readTimeoutMs: BACKGROUND_ALERT_STORAGE_TIMEOUT_MS,
+    routingStatesAreEqual,
+});
 
-    if (routingStatesAreEqual(sharedRoutingState, normalizedState)) {
-        return;
-    }
-
-    sharedRoutingState = normalizedState;
-    sharedRoutingStateListeners.forEach((listener) =>
-        listener(sharedRoutingState),
-    );
-}
-
-export function addSharedRoutingStateListener(listener) {
-    sharedRoutingStateListeners.add(listener);
-    listener(sharedRoutingState);
-
-    return () => {
-        sharedRoutingStateListeners.delete(listener);
-    };
-}
+export const getSharedRoutingState = session.getSharedRoutingState;
+export const sharedRoutingStateCanPublish =
+    session.sharedRoutingStateCanPublish;
+export const hydrateSharedRoutingStateAsync =
+    session.hydrateSharedRoutingStateAsync;
+export const getSharedRoutingStateForBackgroundAsync =
+    session.getSharedRoutingStateForBackgroundAsync;
+export const setSharedRoutingState = session.setSharedRoutingState;
+export const addSharedRoutingStateListener =
+    session.addSharedRoutingStateListener;

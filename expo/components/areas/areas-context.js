@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { startAreaUpdates } from './area-updates-runtime';
 import {
     createContext,
     useCallback,
@@ -8,7 +8,7 @@ import {
     useRef,
     useState,
 } from 'react';
-import { AppState, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import {
     getPrivateCacheItem,
     removePrivateCacheItem,
@@ -16,11 +16,6 @@ import {
 } from '../../lib/private-cache-storage';
 import { createAreaBoundaryCache } from './area-boundary-cache';
 import { areaRequest, hasAreaDevice } from './areas-api';
-import { notificationRoute } from './area-geometry';
-import {
-    notificationsModule,
-    registerAreaNotifications,
-} from './area-notifications';
 import { refreshWatchAreas } from '../watch/watch-areas-runtime';
 
 const syncWatchAreas = (force = false) => {
@@ -167,68 +162,7 @@ export function AreasProvider({ children }) {
         },
         [refresh],
     );
-    useEffect(() => {
-        const sync = () => {
-            refresh({ initialize: false });
-            hasAreaDevice()
-                .then((exists) => (exists ? registerAreaNotifications() : null))
-                .catch(() => {});
-        };
-        sync();
-        const listener = AppState.addEventListener('change', (state) => {
-            if (state === 'active') sync();
-        });
-        const timer = setInterval(() => {
-            if (AppState.currentState === 'active')
-                refresh({ initialize: false });
-        }, 60000);
-        const notifications = notificationsModule();
-        let active = true;
-        let lastResponseId;
-        const onResponse = (response) => {
-            const id = response?.notification?.request?.identifier;
-            const route = notificationRoute(
-                response?.notification?.request?.content?.data,
-            );
-            if (active && route && id !== lastResponseId) {
-                lastResponseId = id;
-                router.push(route);
-                notifications.clearLastNotificationResponseAsync();
-            }
-        };
-        notifications?.setNotificationHandler({
-            handleNotification: async () => ({
-                shouldShowBanner: true,
-                shouldShowList: true,
-                shouldPlaySound: true,
-                shouldSetBadge: false,
-            }),
-        });
-        notifications
-            ?.getLastNotificationResponseAsync()
-            .then(onResponse)
-            .catch(() => {});
-        const responseListener =
-            notifications?.addNotificationResponseReceivedListener(onResponse);
-        const receivedListener = notifications?.addNotificationReceivedListener(
-            () => {
-                refresh({ initialize: false });
-                syncWatchAreas();
-            },
-        );
-        const tokenListener = notifications?.addPushTokenListener(
-            (devicePushToken) =>
-                registerAreaNotifications({ devicePushToken }).catch(() => {}),
-        );
-        return () => {
-            active = false;
-            listener.remove();
-            clearInterval(timer);
-            responseListener?.remove();
-            receivedListener?.remove();
-            tokenListener?.remove();
-        };
-    }, [refresh]);
+    useEffect(() => startAreaUpdates(refresh, syncWatchAreas), [refresh]);
     return (
         <AreasContext.Provider
             value={{

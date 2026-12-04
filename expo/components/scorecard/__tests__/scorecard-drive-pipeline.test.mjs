@@ -26,7 +26,14 @@ describe('scorecard drive pipeline wiring', () => {
         const roadMatchingSource = readSource(
             '../../map/road-matching-session.js',
         );
-        const fallbackSource = readSource('../../map/use-device-location.js');
+        const fallbackSource = readSource(
+            '../../../packages/map-ui/camera/device-location.js',
+        );
+        const adapter = readSource('../../map/use-device-location.js');
+        assert.match(
+            adapter,
+            /createDeviceLocationHooks\(\{\s*publishAcceptedDeviceLocation,/,
+        );
 
         assert.match(
             roadMatchingSource,

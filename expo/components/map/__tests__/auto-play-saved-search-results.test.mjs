@@ -1,42 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
-const require = createRequire(import.meta.url);
-const { transformSync } = require('@babel/core');
-const commonJs = require.resolve('@babel/plugin-transform-modules-commonjs');
-const source = readFileSync(
-    new URL('../../auto-play-saved-search-results.js', import.meta.url),
-    'utf8',
-);
-const { code } = transformSync(source, {
-    babelrc: false,
-    configFile: false,
-    plugins: [commonJs],
-});
-const module = { exports: {} };
-new Function('require', 'module', 'exports', code)(
-    (name) => {
-        assert.equal(name, './map/saved-locations');
-        return {
-            createSearchResultFromSavedLocation: (location) =>
-                location?.id && location?.name
-                    ? {
-                          id: location.id,
-                          primaryText: location.name,
-                          secondaryText: location.address || '',
-                      }
-                    : null,
-            savedLocationsMatch: (first, second) =>
-                Boolean(first?.id && first.id === second?.id),
-        };
-    },
-    module,
-    module.exports,
-);
-const { getAutoPlaySavedSearchResults } = module.exports;
+import {
+    getAutoPlaySavedSearchPage,
+    getAutoPlaySavedSearchResults,
+} from '../../auto-play-saved-search-results.js';
+
 const place = (id) => ({ id, name: `Place ${id}` });
 
 test('the saved-place menu shows Recents and Favorites before Home and Work', () => {
@@ -91,7 +62,6 @@ test('Recents and Favorites remain separate even when a place is in both', () =>
 });
 
 test('nested saved-place pages stay within six host rows and expose both directions', () => {
-    const { getAutoPlaySavedSearchPage } = module.exports;
     const entries = Array.from({ length: 10 }, (_, index) => index);
     const firstPage = getAutoPlaySavedSearchPage(entries, 0);
     const secondPage = getAutoPlaySavedSearchPage(entries, 1);
@@ -177,8 +147,7 @@ test('saved-place category rows open nested lists and keep entries selectable', 
     const makeCategoryRows = vm.runInNewContext(
         `(${appSource.slice(categoryStart, categoryEnd)})`,
         {
-            getAutoPlaySavedSearchPage:
-                module.exports.getAutoPlaySavedSearchPage,
+            getAutoPlaySavedSearchPage: getAutoPlaySavedSearchPage,
             getAutoPlaySavedSearchResults,
             getSearchResultSubtitle: (result) => result.secondaryText,
             makeAutoText: (text) => ({ text }),

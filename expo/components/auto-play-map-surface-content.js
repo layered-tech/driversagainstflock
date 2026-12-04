@@ -1,3 +1,5 @@
+import { useAutomotiveRouteCamera } from '../packages/automotive/use-route-camera';
+import { AutomotiveMapView } from '../packages/automotive/map-view';
 import * as Location from 'expo-location';
 import {
     useCallback,
@@ -7,7 +9,7 @@ import {
     useRef,
     useState,
 } from 'react';
-import { AppState, Dimensions, Platform, View } from 'react-native';
+import { AppState, Dimensions, Platform } from 'react-native';
 import { useAndroidAutoMarkers } from './use-android-auto-markers';
 import { getAutoPlayAlertSurfaceVisibility } from './auto-play-alert-surface-visibility';
 import {
@@ -42,8 +44,6 @@ import {
     getAutoPlayDrivingStatusVisibility,
     getAutoPlayMapContentVisibility,
     getAutoPlayNavigationPuckRefreshKey,
-    getAutoPlayRoutePreviewFitKey,
-    getAutoPlaySearchResultsFitKey,
     getAutoPlaySearchResultsMapIsActive,
     getAutoPlaySpeedLimitVisibility,
 } from './auto-play-template-state';
@@ -1914,9 +1914,6 @@ export function AutoPlayMapSurfaceContent({
         hostOwnsNavigationUI,
         rendersDrivingStatus,
     });
-    const fittedDirectionsRouteKeyRef = useRef('');
-    const fittedDrivingRouteOverviewKeyRef = useRef('');
-    const fittedSearchResultsKeyRef = useRef('');
     const mapBrowsingContextWasActiveRef = useRef(false);
     const previousDrivingMapViewModeRef = useRef(DRIVING_MAP_VIEW_PERSPECTIVE);
     const [layoutSize, setLayoutSize] = useState(null);
@@ -2496,9 +2493,6 @@ export function AutoPlayMapSurfaceContent({
             return;
         }
 
-        if (!activeDirectionsRoute) {
-            fittedDrivingRouteOverviewKeyRef.current = '';
-        }
         if (
             shouldRestoreDrivingPerspective({
                 hasActiveDirectionsRoute: Boolean(activeDirectionsRoute),
@@ -2512,239 +2506,26 @@ export function AutoPlayMapSurfaceContent({
         }
     }, [activeDirectionsRoute, drivingMapViewMode, isRootMapSurface]);
 
-    const trackNavigationOverviewBounds = useMemo(
-        () => createNavigationOverviewBoundsTracker(),
-        [],
-    );
-    const navigationOverviewBounds = useMemo(
-        () =>
-            isRootMapSurface &&
-            activeDirectionsRoute &&
-            drivingMapViewMode === DRIVING_MAP_VIEW_ROUTE_OVERVIEW
-                ? trackNavigationOverviewBounds(
-                      activeDirectionsRoute,
-                      mapPreferences.userLocation,
-                  )
-                : null,
-        [
-            isRootMapSurface,
-            activeDirectionsRoute,
-            drivingMapViewMode,
-            mapPreferences.userLocation,
-            trackNavigationOverviewBounds,
-        ],
-    );
-
-    useEffect(() => {
-        if (
-            !isRootMapSurface ||
-            !activeDirectionsRoute ||
-            drivingMapViewMode !== DRIVING_MAP_VIEW_ROUTE_OVERVIEW
-        ) {
-            if (drivingMapViewMode !== DRIVING_MAP_VIEW_ROUTE_OVERVIEW) {
-                fittedDrivingRouteOverviewKeyRef.current = '';
-            }
-
-            return undefined;
-        }
-
-        const bounds = navigationOverviewBounds;
-        const overviewKey = [
-            bounds?.sw,
-            bounds?.ne,
-            activeDirectionsRoute.selectedRouteKey,
-            activeDirectionsRoute.routeKey,
-            viewportMetrics.key,
-        ]
-            .flat()
-            .join(':');
-
-        if (
-            !bounds ||
-            fittedDrivingRouteOverviewKeyRef.current === overviewKey
-        ) {
-            return undefined;
-        }
-
-        let requestIsCurrent = true;
-
-        void controller
-            .fitDrivingCameraToBounds(bounds, {
-                adaptsPaddingToViewport: true,
-                allowBeforeMapReady: true,
-                duration: 500,
-                shouldApply: () => requestIsCurrent,
-            })
-            .then((wasFitted) => {
-                if (requestIsCurrent && wasFitted) {
-                    fittedDrivingRouteOverviewKeyRef.current = overviewKey;
-                    logAutoPlayMapSurfaceAction(
-                        'driving-route-overview-fitted',
-                    );
-                }
-            });
-
-        return () => {
-            requestIsCurrent = false;
-        };
-    }, [
+    useAutomotiveRouteCamera({
         activeDirectionsRoute,
-        navigationOverviewBounds,
-        controller.fitDrivingCameraToBounds,
-        controller.isMapReady,
-        drivingMapViewMode,
-        isRootMapSurface,
-        viewportMetrics.key,
-    ]);
-
-    useEffect(() => {
-        if (
-            !isRootMapSurface ||
-            !controller.isMapReady ||
-            submittedSearchResults.length === 0
-        ) {
-            fittedSearchResultsKeyRef.current = '';
-            return;
-        }
-
-        const bounds = getSubmittedSearchResultsBounds(submittedSearchResults);
-        const searchResultsFitKey = getAutoPlaySearchResultsFitKey({
-            bounds,
-            query: autoPlayState.submittedSearchQuery,
-            viewportKey: viewportMetrics.key,
-        });
-
-        if (
-            !bounds ||
-            !searchResultsFitKey ||
-            fittedSearchResultsKeyRef.current === searchResultsFitKey
-        ) {
-            return;
-        }
-
-        let isCancelled = false;
-        const fitSearchResultsToBounds = async () => {
-            if (fittedSearchResultsKeyRef.current === searchResultsFitKey) {
-                return true;
-            }
-
-            if (
-                await controller.fitCameraToBounds(bounds, {
-                    adaptsPaddingToViewport: true,
-                    shouldApply: () => !isCancelled,
-                })
-            ) {
-                if (!isCancelled) {
-                    fittedSearchResultsKeyRef.current = searchResultsFitKey;
-                    logAutoPlayMapSurfaceAction('search-results-fitted');
-                }
-
-                return true;
-            }
-
-            return false;
-        };
-
-        void fitSearchResultsToBounds();
-
-        return () => {
-            isCancelled = true;
-        };
-    }, [
-        autoPlayState.submittedSearchQuery,
-        controller.fitCameraToBounds,
-        controller.isMapReady,
-        isRootMapSurface,
-        submittedSearchResults,
-        viewportMetrics.key,
-    ]);
-
-    useEffect(() => {
-        if (!displayedDirectionsRoute || !controller.isMapReady) {
-            return;
-        }
-
-        const navigationFallbackFitIsNeeded = Boolean(
-            autoPlayState.isNavigating &&
-            isDrivingMode &&
-            !mapPreferences.userLocation,
-        );
-
-        if (!routePreviewIsActive && !navigationFallbackFitIsNeeded) {
-            return;
-        }
-
-        const bounds = routePreviewIsActive
-            ? (getDirectionsRouteOptionsBounds(displayedDirectionsRoute) ??
-              displayedDirectionsRoute.bounds)
-            : (getDirectionsRouteBounds(displayedDirectionsRoute) ??
-              displayedDirectionsRoute.bounds);
-        const boundsKey = [bounds?.sw, bounds?.ne]
-            .flat()
-            .filter((coordinate) => Number.isFinite(Number(coordinate)))
-            .join(',');
-        const routeFitKey = routePreviewIsActive
-            ? getAutoPlayRoutePreviewFitKey({
-                  bounds,
-                  route: displayedDirectionsRoute,
-                  viewportKey: viewportMetrics.key,
-              })
-            : [
-                  'navigation',
-                  displayedDirectionsRoute.requestedAt,
-                  displayedDirectionsRoute.selectedRouteKey,
-                  displayedDirectionsRoute.routeKey,
-                  displayedDirectionsRoute.destination?.id,
-                  displayedDirectionsRoute.destination?.label,
-                  displayedDirectionsRoute.destination?.inputValue,
-                  boundsKey,
-                  viewportMetrics.key,
-              ].join(':');
-
-        if (
-            routeFitKey &&
-            fittedDirectionsRouteKeyRef.current === routeFitKey
-        ) {
-            return;
-        }
-
-        let isCancelled = false;
-        const fitRouteToBounds = async () => {
-            if (fittedDirectionsRouteKeyRef.current === routeFitKey) {
-                return true;
-            }
-
-            if (
-                await controller.fitCameraToBounds(bounds, {
-                    adaptsPaddingToViewport: routePreviewIsActive,
-                    shouldApply: () => !isCancelled,
-                })
-            ) {
-                if (!isCancelled) {
-                    fittedDirectionsRouteKeyRef.current = routeFitKey;
-                }
-
-                return true;
-            }
-
-            return false;
-        };
-
-        void fitRouteToBounds();
-
-        return () => {
-            isCancelled = true;
-        };
-    }, [
-        autoPlayState.isNavigating,
-        controller.fitCameraToBounds,
-        controller.isMapReady,
+        controller,
+        createNavigationOverviewBoundsTracker,
         displayedDirectionsRoute,
+        getDirectionsRouteBounds,
+        getDirectionsRouteOptionsBounds,
+        getSubmittedSearchResultsBounds,
         isDrivingMode,
-        mapPreferences.userLocation,
+        isNavigating: autoPlayState.isNavigating,
+        isRootMapSurface,
+        logAction: logAutoPlayMapSurfaceAction,
+        overviewIsActive:
+            drivingMapViewMode === DRIVING_MAP_VIEW_ROUTE_OVERVIEW,
         routePreviewIsActive,
-        viewportMetrics.key,
-    ]);
+        submittedSearchQuery: autoPlayState.submittedSearchQuery,
+        submittedSearchResults,
+        userLocation: mapPreferences.userLocation,
+        viewportKey: viewportMetrics.key,
+    });
 
     // All surfaces consume the shared fix, regardless of which screen owns
     // the location watch or has already refreshed its permission state.
@@ -2754,21 +2535,20 @@ export function AutoPlayMapSurfaceContent({
 
     return (
         <MapScreenProviders {...autoPlayContextValues}>
-            <View
-                className="flex-1"
+            <AutomotiveMapView
+                MapCanvas={MapCanvas}
+                isDark={presentation.isDarkMapLayer}
                 onLayout={handleLayout}
-                style={{
-                    backgroundColor: presentation.isDarkMapLayer
-                        ? '#111827'
-                        : '#f5f5f5',
-                }}
+                weatherEffectsEnabled={!isClusterMapSurface}
+                mapLayers={
+                    <>
+                        <AutoPlayPresenceHighlight node={presenceNode} />
+                        <AutoPlayPresenceDebugGeometry
+                            shape={presenceDebugGeometry}
+                        />
+                    </>
+                }
             >
-                <MapCanvas weatherEffectsEnabled={!isClusterMapSurface}>
-                    <AutoPlayPresenceHighlight node={presenceNode} />
-                    <AutoPlayPresenceDebugGeometry
-                        shape={presenceDebugGeometry}
-                    />
-                </MapCanvas>
                 {/* Always mounted: a host-owned surface hides the chrome but
                     still follows the driver, and the follow camera reads its
                     anchor off this overlay's puck slot. */}
@@ -2838,7 +2618,7 @@ export function AutoPlayMapSurfaceContent({
                     userLocation={mapPreferences.userLocation}
                     viewportMetrics={viewportMetrics}
                 />
-            </View>
+            </AutomotiveMapView>
         </MapScreenProviders>
     );
 }

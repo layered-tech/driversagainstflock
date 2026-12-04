@@ -1,11 +1,8 @@
+import { readAutomotiveMapSurfaceSource } from './map-canvas-test-helpers.mjs';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const mapSurfaceSource = readFileSync(
-    new URL('../../auto-play-map-surface-content.js', import.meta.url),
-    'utf8',
-);
+const mapSurfaceSource = readAutomotiveMapSurfaceSource();
 
 function sourceBetween(source, startToken, endToken) {
     const start = source.indexOf(startToken);

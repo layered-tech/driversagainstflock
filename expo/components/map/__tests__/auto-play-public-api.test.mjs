@@ -1,3 +1,4 @@
+import { createCarPlayPlatform } from '../../../packages/automotive/carplay-platform.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -8,7 +9,6 @@ import { createAutoPlaySearchCallbackState } from '../../auto-play-template-stat
 
 const require = createRequire(import.meta.url);
 const { transformSync } = require('@babel/core');
-const { parse } = require('@babel/parser');
 const commonJs = require.resolve('@babel/plugin-transform-modules-commonjs');
 const packageRoot = process.env.AUTO_PLAY_PACKAGE_ROOT
     ? resolve(process.env.AUTO_PLAY_PACKAGE_ROOT)
@@ -53,34 +53,23 @@ test('the public map API uses the upstream stop method without a reason', () => 
 });
 
 test('Dashboard setup works with the upstream void-returning setButtons method', () => {
-    const source = readFileSync(
-        new URL('../../auto-play-platform.ios.js', import.meta.url),
-        'utf8',
-    );
-    const declaration = parse(source, {
-        sourceType: 'module',
-    }).program.body.find(
-        (node) =>
-            node.type === 'FunctionDeclaration' &&
-            node.id.name === 'applyDashboardButtons',
-    );
-    assert.ok(declaration);
-    const setup = vm.runInNewContext(
-        `(${source.slice(declaration.start, declaration.end)})`,
-    );
     let buttons;
     const actions = [];
-    const result = setup({
-        CarPlayDashboard: {
-            setButtons(value) {
-                buttons = value;
+    const adapter = createCarPlayPlatform({ MapSurface() {}, DashboardSurface() {} });
+    adapter.registerPlatformListeners({
+        autoPlayModule: {
+            CarPlayDashboard: {
+                setComponent() {}, addListener() {},
+                setButtons(value) { buttons = value; },
             },
+            ErrorUtil: {},
+            HybridAutoPlay: { addListenerRenderState() {} },
         },
+        getPrimaryLocations: () => ({}),
         makeGlyphImage: (name) => name,
         onDashboardAction: (action) => actions.push(action),
-        primaryLocations: {},
+        onSessionRenderState() {}, onVoiceNavigation() {},
     });
-    assert.equal(result, undefined);
     assert.equal(buttons.length, 1);
     assert.equal(buttons[0].launchHeadUnitScene, true);
     assert.equal(buttons[0].titleVariants[0], 'Search');

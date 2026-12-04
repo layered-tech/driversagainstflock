@@ -102,74 +102,80 @@ const locationListeners = new Set();
 const lookAheadListeners = new Set();
 const sessionStateListeners = new Set();
 
-if (!TaskManager.isTaskDefined(ROAD_MATCHING_BACKGROUND_LOCATION_TASK)) {
-    TaskManager.defineTask(
-        ROAD_MATCHING_BACKGROUND_LOCATION_TASK,
-        async ({ data, error }) => {
-            if (error) {
-                setSessionState('location-error');
-                return;
+let runtimeStarted = false;
+
+export function startRoadMatchingRuntime() {
+    if (runtimeStarted) return;
+    runtimeStarted = true;
+    if (!TaskManager.isTaskDefined(ROAD_MATCHING_BACKGROUND_LOCATION_TASK)) {
+        TaskManager.defineTask(
+            ROAD_MATCHING_BACKGROUND_LOCATION_TASK,
+            async ({ data, error }) => {
+                if (error) {
+                    setSessionState('location-error');
+                    return;
+                }
+
+                await settleBackgroundWorkWithinDeadlineAsync(
+                    processBackgroundLocationTaskAsync(data),
+                    BACKGROUND_LOCATION_TASK_DEADLINE_MS,
+                );
+            },
+        );
+    }
+
+    AppState.addEventListener('change', (nextState) => {
+        const operationalAppState = getOperationalAppState(nextState);
+
+        if (activeRetainerCount > 0) {
+            clearIdleLocationSourceCleanup();
+
+            if (operationalAppState !== 'active') {
+                void stopForegroundLocationSubscription();
             }
 
-            await settleBackgroundWorkWithinDeadlineAsync(
-                processBackgroundLocationTaskAsync(data),
-                BACKGROUND_LOCATION_TASK_DEADLINE_MS,
-            );
-        },
-    );
-}
-
-AppState.addEventListener('change', (nextState) => {
-    const operationalAppState = getOperationalAppState(nextState);
-
-    if (activeRetainerCount > 0) {
-        clearIdleLocationSourceCleanup();
-
-        if (operationalAppState !== 'active') {
-            void stopForegroundLocationSubscription();
+            void queueLocationSourceReconciliation();
+            return;
         }
 
-        void queueLocationSourceReconciliation();
-        return;
-    }
+        if (operationalAppState === 'active') {
+            scheduleIdleLocationSourceCleanup();
+        } else {
+            clearIdleLocationSourceCleanup();
+        }
+    });
 
-    if (operationalAppState === 'active') {
-        scheduleIdleLocationSourceCleanup();
-    } else {
-        clearIdleLocationSourceCleanup();
-    }
-});
+    addAutoPlaySessionStateListener(() => {
+        const operationalAppState = getOperationalAppState();
 
-addAutoPlaySessionStateListener(() => {
-    const operationalAppState = getOperationalAppState();
+        if (activeRetainerCount > 0) {
+            clearIdleLocationSourceCleanup();
 
-    if (activeRetainerCount > 0) {
-        clearIdleLocationSourceCleanup();
+            if (operationalAppState !== 'active') {
+                void stopForegroundLocationSubscription();
+            }
 
-        if (operationalAppState !== 'active') {
-            void stopForegroundLocationSubscription();
+            void queueLocationSourceReconciliation();
+            return;
         }
 
-        void queueLocationSourceReconciliation();
-        return;
-    }
+        if (operationalAppState === 'active') {
+            scheduleIdleLocationSourceCleanup();
+        } else {
+            clearIdleLocationSourceCleanup();
+        }
+    });
 
-    if (operationalAppState === 'active') {
+    if (getOperationalAppState() === 'active') {
         scheduleIdleLocationSourceCleanup();
-    } else {
-        clearIdleLocationSourceCleanup();
     }
-});
 
-if (getOperationalAppState() === 'active') {
-    scheduleIdleLocationSourceCleanup();
+    addSharedRoutingStateListener((routingState) => {
+        if (activeDirectionsRouteIsBeingFollowed(routingState)) {
+            disableRoadLookAheadForActiveRoute();
+        }
+    });
 }
-
-addSharedRoutingStateListener((routingState) => {
-    if (activeDirectionsRouteIsBeingFollowed(routingState)) {
-        disableRoadLookAheadForActiveRoute();
-    }
-});
 
 function emit(listeners, value) {
     listeners.forEach((listener) => listener(value));

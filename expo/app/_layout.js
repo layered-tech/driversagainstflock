@@ -48,7 +48,7 @@ export { CrashReportingErrorBoundary as ErrorBoundary } from '../components/root
 
 installNetworkDebugFetchMonitor();
 
-function ScorecardContributeProvider({ children }) {
+function DafFeatureProviders({ children }) {
     return (
         <ScorecardProvider>
             <ContributeProvider>
@@ -103,7 +103,7 @@ function RootLayoutContents() {
                         <SystemBars />
                         <SharedMapStateProvider>
                             <AndroidGeoIntentHandler />
-                            <ScorecardContributeProvider>
+                            <DafFeatureProviders>
                                 <FirstLaunchSupportGate>
                                     <PersistentMapHost>
                                         <Drawer
@@ -343,7 +343,7 @@ function RootLayoutContents() {
                                     />
                                     <ScorecardArrivalRecap />
                                 </FirstLaunchSupportGate>
-                            </ScorecardContributeProvider>
+                            </DafFeatureProviders>
                         </SharedMapStateProvider>
                     </AuthProvider>
                 </BottomSheetModalProvider>

@@ -1,6 +1,8 @@
+import { readMapCanvasSource } from './map-canvas-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { parse } from '@babel/parser';
 import { createPresenceCameraDiagnostics } from '../alpr-presence-debug.js';
 import {
     createLocationPuckCameraFollowLifecycle,
@@ -449,10 +451,12 @@ for (const [name, end, args] of [
             source.indexOf(`    const ${name} = useCallback`),
             source.indexOf(`    const ${end} = useCallback`),
         );
-        // Evaluate the real callback without evaluating its dependency array.
-        const callbackSource = section.slice(
-            section.indexOf('useCallback(') + 12,
-        );
+        const statement = parse(section, {
+            sourceType: 'module',
+            plugins: ['jsx'],
+        }).program.body[0];
+        const handler = statement.declarations[0].init.arguments[0];
+        const callbackSource = section.slice(handler.start, handler.end);
         const dependencies = {
             presenceCameraOwnerRef: { current: true },
             cameraUpdatesAreAllowed: () => false,
@@ -463,7 +467,7 @@ for (const [name, end, args] of [
         };
         const callback = new Function(
             ...Object.keys(dependencies),
-            `return (${callbackSource.slice(0, callbackSource.lastIndexOf('},') + 1)});`,
+            `return (${callbackSource});`,
         )(...Object.values(dependencies));
         await callback(...args);
     });
@@ -515,10 +519,7 @@ for (const [name, end, args] of [
 }
 
 test('native touch gestures and the compass cannot bypass the confirmation lock', () => {
-    const canvas = readFileSync(
-        new URL('../map-canvas.js', import.meta.url),
-        'utf8',
-    );
+    const canvas = readMapCanvasSource();
     for (const prop of [
         'scrollEnabled',
         'zoomEnabled',

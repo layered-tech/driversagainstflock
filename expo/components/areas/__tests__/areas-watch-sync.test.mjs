@@ -29,6 +29,7 @@ function harness(platform) {
                     remove: async () => {},
                 }),
             },
+            './area-updates-runtime': { startAreaUpdates: () => () => {} },
             './areas-api': {
                 hasAreaDevice: async () => true,
                 areaRequest: async (path, options) => {

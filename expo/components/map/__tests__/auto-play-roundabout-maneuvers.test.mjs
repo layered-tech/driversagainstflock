@@ -11,11 +11,14 @@ const autoPlaySource = readFileSync(
     'utf8',
 );
 const drivingGuidanceCardsSource = readFileSync(
-    new URL('../driving-guidance-cards.js', import.meta.url),
+    new URL(
+        '../../../packages/map-ui/driving/guidance-cards.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 const directionsSource = readFileSync(
-    new URL('../directions.js', import.meta.url),
+    new URL('../../../packages/navigation-core/guidance.js', import.meta.url),
     'utf8',
 );
 const roundaboutExitImagesSource = readFileSync(
@@ -63,7 +66,7 @@ describe('Auto Play roundabout maneuvers', () => {
 });
 
 test('automotive guidance uses numbered roundabout assets', () => {
-    assert.match(autoPlaySource, /getAutoPlayManeuverImage\(maneuver\)/);
+    assert.match(autoPlaySource, /getImage: getAutoPlayManeuverImage/);
     assert.match(
         roundaboutExitImagesSource,
         /1: require\('[^']*roundabout-exit-1\.png'\)/,
@@ -89,7 +92,7 @@ test('automotive guidance uses numbered roundabout assets', () => {
 test('mobile uses the shared maneuver component and route progress retains roundabout behavior', () => {
     assert.match(
         drivingGuidanceCardsSource,
-        /<ManeuverIcon\s+color=\{dafSemanticColors.brandContrast\}\s+maneuver=\{maneuver\}/,
+        /<ManeuverIcon\s+color=\{iconOnAccent\}\s+maneuver=\{maneuver\}/,
     );
     assert.match(
         directionsSource,

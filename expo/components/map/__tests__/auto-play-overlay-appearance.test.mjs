@@ -1,3 +1,4 @@
+import { readMapCanvasSource } from './map-canvas-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -14,10 +15,7 @@ const drivingLocationRoadStackSource = readFileSync(
     new URL('../driving-location-road-stack.js', import.meta.url),
     'utf8',
 );
-const mapCanvasSource = readFileSync(
-    new URL('../map-canvas.js', import.meta.url),
-    'utf8',
-);
+const mapCanvasSource = readMapCanvasSource();
 const mapScreenContextSource = readFileSync(
     new URL('../map-screen-context.js', import.meta.url),
     'utf8',
@@ -49,7 +47,7 @@ test('the Android Auto main and cluster maps composite their status overlays', (
         /mapTextureViewIsRequired,[\s\S]*?navigationPuckVariant: 'auto-play'/,
     );
     const surfaceViewExpression = mapCanvasSource.match(
-        /<NativeWindMapView[\s\S]*?surfaceView=\{([^}]+)\}/,
+        /<MapView[\s\S]*?surfaceView=\{([^}]+)\}/,
     )?.[1];
 
     assert.ok(

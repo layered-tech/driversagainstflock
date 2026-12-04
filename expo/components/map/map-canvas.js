@@ -1,3 +1,6 @@
+import { PoliceReportLayer } from '../../packages/map-alerts/police-report-layer';
+import { NavigationMapCanvas } from '../../packages/map-ui/map-canvas';
+import { LocationPuck } from '../../packages/map-ui/location-puck';
 import { renderAlprMarkerLayers } from './alpr-marker-layers';
 import {
     CameraViewConeModels,
@@ -52,9 +55,6 @@ import {
     NAVIGATION_PUCK_BEARING_IMAGE,
     NAVIGATION_PUCK_SHADOW_IMAGE,
     NAVIGATION_PUCK_TOP_TRANSPARENT_IMAGE,
-    POLICE_ALERT_GENERIC_IMAGE,
-    POLICE_ALERT_HIDING_IMAGE,
-    POLICE_ALERT_HIDING_SUBTYPE,
 } from './constants';
 import {
     DIRECTIONS_DEBUG_AVOID_POLYGONS,
@@ -255,54 +255,6 @@ const MARKER_DOT_BASE_LAYER_STYLE = {
 // Waze police reports render as blue badge icons so they read apart from the
 // red surveillance markers at every zoom level. Hidden police (speed traps)
 // swap to the badge-behind-a-bush variant.
-const POLICE_ALERT_HALO_LAYER_STYLE = {
-    circleColor: '#2E8BFF',
-    circleOpacity: 0.18,
-    circlePitchAlignment: 'viewport',
-    circleRadius: [
-        'interpolate',
-        ['linear'],
-        ['zoom'],
-        1,
-        14,
-        8,
-        16,
-        13,
-        18,
-        17,
-        21,
-    ],
-};
-const POLICE_ALERT_ICON_IMAGE_EXPRESSION = [
-    'match',
-    ['get', 'subtype'],
-    POLICE_ALERT_HIDING_SUBTYPE,
-    POLICE_ALERT_HIDING_IMAGE,
-    POLICE_ALERT_GENERIC_IMAGE,
-];
-const POLICE_ALERT_ICON_SIZE_EXPRESSION = [
-    'interpolate',
-    ['linear'],
-    ['zoom'],
-    1,
-    0.42,
-    8,
-    0.5,
-    13,
-    0.6,
-    17,
-    0.7,
-    MAX_ZOOM_LEVEL,
-    0.78,
-];
-const POLICE_ALERT_SYMBOL_LAYER_STYLE = {
-    iconAllowOverlap: true,
-    iconIgnorePlacement: true,
-    iconImage: POLICE_ALERT_ICON_IMAGE_EXPRESSION,
-    iconPitchAlignment: 'viewport',
-    iconRotationAlignment: 'viewport',
-    iconSize: POLICE_ALERT_ICON_SIZE_EXPRESSION,
-};
 const DIRECTIONS_DEBUG_AVOID_POLYGONS_FILTER = [
     '==',
     ['get', 'debugRole'],
@@ -333,8 +285,6 @@ const ELECTRONIC_HORIZON_DEBUG_PROBABILITY_FILTER = [
     ['get', 'debugGeometry'],
     'probability',
 ];
-const SELECTED_DIRECTIONS_ROUTE_FILTER = ['==', ['get', 'selected'], true];
-const ALTERNATE_DIRECTIONS_ROUTE_FILTER = ['!=', ['get', 'selected'], true];
 const CAMERA_CONE_HIDDEN_FILTER = ['==', ['get', '__cameraConeVisible'], true];
 const MAP_ROUTE_PALETTES = {
     light: {
@@ -1146,645 +1096,516 @@ export const MapCanvas = memo(function MapCanvas({
     }
 
     return (
-        <NativeWindMapView
-            persistentBase
-            persistent={navigationPuckVariant !== 'auto-play'}
+        <NavigationMapCanvas
+            MapView={NativeWindMapView}
+            navigationPuckVariant={navigationPuckVariant}
             onLayout={onLayout}
-            attributionEnabled={mapboxBrandingIsVisible}
-            attributionPosition={mapboxAttributionPosition}
-            className="flex-1"
-            ref={mapViewRef}
-            scaleBarEnabled={false}
-            logoEnabled={mapboxBrandingIsVisible}
-            logoPosition={mapboxLogoPosition}
-            scrollEnabled={!cameraIsLocked}
-            zoomEnabled={!cameraIsLocked}
-            rotateEnabled={!cameraIsLocked}
-            pitchEnabled={!cameraIsLocked}
-            compassEnabled={
-                isDrivingMode && !hideCompassDuringNavigation && !cameraIsLocked
+            mapboxBrandingIsVisible={mapboxBrandingIsVisible}
+            mapboxAttributionPosition={mapboxAttributionPosition}
+            mapViewRef={mapViewRef}
+            mapboxLogoPosition={mapboxLogoPosition}
+            cameraIsLocked={cameraIsLocked}
+            isDrivingMode={isDrivingMode}
+            hideCompassDuringNavigation={hideCompassDuringNavigation}
+            mapCompassPosition={mapCompassPosition}
+            handleMapCameraChanged={handleMapCameraChanged}
+            handleMapFinishedLoading={handleMapFinishedLoading}
+            refreshLocationPuckAfterMapAttachment={
+                refreshLocationPuckAfterMapAttachment
             }
-            compassPosition={mapCompassPosition}
-            onCameraChanged={handleMapCameraChanged}
-            onDidFinishLoadingMap={handleMapFinishedLoading}
-            onDidFinishLoadingStyle={refreshLocationPuckAfterMapAttachment}
-            onDidFinishRenderingFrameFully={
+            handleMapFinishedRenderingFrameFully={
                 handleMapFinishedRenderingFrameFully
             }
-            onPress={handleMapPress}
+            handleMapPress={handleMapPress}
             preferredFramesPerSecond={preferredFramesPerSecond}
-            projection={mapLayerSlots.mapProjection}
-            styleURL={mapStyleURL}
-            surfaceView={!mapTextureViewIsRequired}
-        >
-            {weatherEffectsEnabled ? (
-                <WeatherEffect
-                    car={navigationPuckVariant === 'auto-play'}
-                    styleKey={`${mapStyleURL}-${locationPuckMapLoadEpoch}`}
-                />
-            ) : null}
-            <Mapbox.StyleImport
-                key={`${MAPBOX_STANDARD_STYLE_IMPORT_ID}-${mapStyleURL}-${mapLightPreset}`}
-                config={styleImportConfig}
-                existing
-                id={MAPBOX_STANDARD_STYLE_IMPORT_ID}
-            />
-            {isDrivingMode &&
-            isFollowing &&
-            !cameraIsLocked &&
-            navigationViewMode === DRIVING_MAP_VIEW_PERSPECTIVE ? (
-                <DrivingStreetLabels
-                    isDarkMap={isDuskNightMapLightPreset}
-                    userLocation={userLocation}
-                />
-            ) : null}
-            {locationAccessGranted &&
-            (isDrivingMode || usesSharedLocationProvider) ? (
-                <MapLocationProvider
-                    userLocation={userLocation}
-                    attachmentKey={locationPuckMapLoadEpoch}
-                    isDrivingMode={isDrivingMode}
-                    mapViewRef={mapViewRef}
-                    onNativeProviderStatusChange={
-                        handleLocationPuckProviderStatus
-                    }
-                    usesSharedLocationProvider={usesSharedLocationProvider}
-                />
-            ) : null}
-            <Mapbox.Camera
-                {...mapboxCameraFollowFallbackProps}
-                key={mapboxCameraControllerKey}
-                ref={cameraRef}
-                defaultSettings={
-                    cameraHasReportedPositionRef.current
-                        ? undefined
-                        : initialCameraSettings
-                }
-                maxZoomLevel={MAX_ZOOM_LEVEL}
-                minZoomLevel={MIN_ZOOM_LEVEL}
-            />
-            {mapTrafficEnabled ? (
-                <Mapbox.VectorSource
-                    id={MAPBOX_TRAFFIC_SOURCE_ID}
-                    url={MAPBOX_TRAFFIC_SOURCE_URL}
-                >
-                    <Mapbox.LineLayer
-                        id="map-traffic-congestion"
-                        filter={TRAFFIC_OPEN_ROADS_FILTER}
-                        minZoomLevel={6}
-                        slot="middle"
-                        sourceLayerID={MAPBOX_TRAFFIC_SOURCE_LAYER_ID}
-                        style={{
-                            lineCap: 'round',
-                            lineColor: TRAFFIC_CONGESTION_COLOR_EXPRESSION,
-                            lineJoin: 'round',
-                            lineOffset:
-                                TRAFFIC_DIRECTION_LINE_OFFSET_EXPRESSION,
-                            lineOpacity: 0.88,
-                            lineWidth: TRAFFIC_LINE_WIDTH_EXPRESSION,
-                        }}
-                    />
-                    <Mapbox.LineLayer
-                        id="map-traffic-closures"
-                        filter={TRAFFIC_CLOSED_ROADS_FILTER}
-                        minZoomLevel={6}
-                        slot="middle"
-                        sourceLayerID={MAPBOX_TRAFFIC_SOURCE_LAYER_ID}
-                        style={{
-                            lineCap: 'round',
-                            lineColor: '#0B0E12',
-                            lineDasharray: [0.4, 1.2],
-                            lineJoin: 'round',
-                            lineOffset:
-                                TRAFFIC_DIRECTION_LINE_OFFSET_EXPRESSION,
-                            lineOpacity: 0.92,
-                            lineWidth: TRAFFIC_LINE_WIDTH_EXPRESSION,
-                        }}
-                    />
-                </Mapbox.VectorSource>
-            ) : null}
-            {directionsDebugGeometryIsVisible ? (
-                <Mapbox.ShapeSource
-                    id="directions-debug-source"
-                    shape={directionsDebugFeatureCollection}
-                >
-                    <Mapbox.FillLayer
-                        id="directions-debug-search-zone-fill"
-                        filter={DIRECTIONS_DEBUG_SEARCH_ZONE_FILTER}
-                        slot="top"
-                        style={{
-                            fillColor: '#FFB02E',
-                            fillOpacity: 0.12,
-                        }}
-                    />
-                    <Mapbox.LineLayer
-                        id="directions-debug-search-zone-outline"
-                        filter={DIRECTIONS_DEBUG_SEARCH_ZONE_FILTER}
-                        slot="top"
-                        style={{
-                            lineColor: '#E5901A',
-                            lineDasharray: [1.2, 1],
-                            lineOpacity: 0.86,
-                            lineWidth: [
-                                'interpolate',
-                                ['linear'],
-                                ['zoom'],
-                                4,
-                                1,
-                                12,
-                                2,
-                                18,
-                                4,
-                            ],
-                        }}
-                    />
-                    <Mapbox.FillLayer
-                        id="directions-debug-avoid-polygons-fill"
-                        filter={DIRECTIONS_DEBUG_AVOID_POLYGONS_FILTER}
-                        slot="top"
-                        style={{
-                            fillColor: '#FF4D4F',
-                            fillOpacity: 0.2,
-                        }}
-                    />
-                    <Mapbox.LineLayer
-                        id="directions-debug-avoid-polygons-outline"
-                        filter={DIRECTIONS_DEBUG_AVOID_POLYGONS_FILTER}
-                        slot="top"
-                        style={{
-                            lineColor: '#E5383B',
-                            lineOpacity: 0.94,
-                            lineWidth: [
-                                'interpolate',
-                                ['linear'],
-                                ['zoom'],
-                                4,
-                                1,
-                                12,
-                                2,
-                                18,
-                                4.5,
-                            ],
-                        }}
-                    />
-                    <Mapbox.FillLayer
-                        id="directions-debug-endpoint-buffers-fill"
-                        filter={DIRECTIONS_DEBUG_ENDPOINT_BUFFERS_FILTER}
-                        slot="top"
-                        style={{
-                            fillColor: '#7A5CFF',
-                            fillOpacity: 0.22,
-                        }}
-                    />
-                    <Mapbox.LineLayer
-                        id="directions-debug-endpoint-buffers-outline"
-                        filter={DIRECTIONS_DEBUG_ENDPOINT_BUFFERS_FILTER}
-                        slot="top"
-                        style={{
-                            lineColor: '#6244E5',
-                            lineDasharray: [0.6, 0.6],
-                            lineOpacity: 0.96,
-                            lineWidth: [
-                                'interpolate',
-                                ['linear'],
-                                ['zoom'],
-                                4,
-                                1,
-                                12,
-                                2,
-                                18,
-                                4,
-                            ],
-                        }}
-                    />
-                    <Mapbox.LineLayer
-                        id="directions-debug-destination-line"
-                        filter={DIRECTIONS_DEBUG_DESTINATION_LINE_FILTER}
-                        slot="top"
-                        style={{
-                            lineColor: '#7A5CFF',
-                            lineDasharray: [0.8, 1.2],
-                            lineOpacity: 0.9,
-                            lineWidth: [
-                                'interpolate',
-                                ['linear'],
-                                ['zoom'],
-                                4,
-                                1.5,
-                                12,
-                                3,
-                                18,
-                                6,
-                            ],
-                        }}
-                    />
-                </Mapbox.ShapeSource>
-            ) : null}
-            {electronicHorizonDebugGeometryIsVisible ? (
-                <Mapbox.ShapeSource
-                    id="electronic-horizon-debug-source"
-                    shape={electronicHorizonDebugFeatureCollection}
-                >
-                    <Mapbox.LineLayer
-                        id="electronic-horizon-debug-paths"
-                        filter={ELECTRONIC_HORIZON_DEBUG_PATH_FILTER}
-                        slot="top"
-                        style={{
-                            lineCap: 'round',
-                            lineColor: ['get', 'color'],
-                            lineEmissiveStrength: isDuskNightMapLightPreset
-                                ? 1
-                                : 0,
-                            lineJoin: 'round',
-                            lineOpacity: 0.96,
-                            lineWidth: [
-                                'interpolate',
-                                ['linear'],
-                                ['zoom'],
-                                4,
-                                2,
-                                12,
-                                4,
-                                18,
-                                7,
-                            ],
-                        }}
-                    />
-                    <Mapbox.CircleLayer
-                        id="electronic-horizon-debug-probability-points"
-                        filter={ELECTRONIC_HORIZON_DEBUG_PROBABILITY_FILTER}
-                        slot="top"
-                        style={{
-                            circleColor: ['get', 'color'],
-                            circleOpacity: 1,
-                            circlePitchAlignment: 'viewport',
-                            circleRadius: [
-                                'interpolate',
-                                ['linear'],
-                                ['zoom'],
-                                4,
-                                8,
-                                12,
-                                11,
-                                18,
-                                15,
-                            ],
-                            circleStrokeColor: '#FFFFFF',
-                            circleStrokeOpacity: 0.96,
-                            circleStrokeWidth: 2,
-                        }}
-                    />
-                    <Mapbox.SymbolLayer
-                        id="electronic-horizon-debug-probability-labels"
-                        filter={ELECTRONIC_HORIZON_DEBUG_PROBABILITY_FILTER}
-                        slot="top"
-                        style={{
-                            textAllowOverlap: true,
-                            textAnchor: 'bottom',
-                            textColor: '#FFFFFF',
-                            textEmissiveStrength: isDuskNightMapLightPreset
-                                ? 1
-                                : 0,
-                            textField: ['get', 'probabilityLabel'],
-                            textFont: ['Arial Unicode MS Bold'],
-                            textHaloColor: '#0B0E12',
-                            textHaloWidth: 1.25,
-                            textIgnorePlacement: true,
-                            textOffset: [0, -1.4],
-                            textPitchAlignment: 'viewport',
-                            textSize: [
-                                'interpolate',
-                                ['linear'],
-                                ['zoom'],
-                                4,
-                                10,
-                                12,
-                                12,
-                                18,
-                                15,
-                            ],
-                        }}
-                    />
-                </Mapbox.ShapeSource>
-            ) : null}
-            {directionsRouteIsVisible ? (
-                <Mapbox.ShapeSource
-                    id="directions-route-source"
-                    key={`directions-route-source-${locationPuckMapLoadEpoch}`}
-                    shape={directionsRouteFeatureCollection}
-                >
-                    <Mapbox.LineLayer
-                        id="directions-route-alternate-casing"
-                        filter={ALTERNATE_DIRECTIONS_ROUTE_FILTER}
-                        slot={mapLayerSlots.routePath}
-                        style={{
-                            lineCap: 'round',
-                            lineColor: mapRoutePalette.alternateCasing,
-                            lineElevationReference:
-                                mapLayerSlots.routeLineElevationReference,
-                            lineEmissiveStrength: isDuskNightMapLightPreset
-                                ? 1
-                                : 0,
-                            lineJoin: 'round',
-                            lineOpacity: isDuskNightMapLightPreset
-                                ? 0.88
-                                : 0.72,
-                            lineOcclusionOpacity:
-                                mapLayerSlots.routeLineOcclusionOpacity,
-                            lineWidth: [
-                                'interpolate',
-                                ['linear'],
-                                ['zoom'],
-                                4,
-                                5,
-                                12,
-                                7,
-                                18,
-                                12,
-                            ],
-                            lineZOffset: mapLayerSlots.routeLineZOffset,
-                        }}
-                    />
-                    <Mapbox.LineLayer
-                        id="directions-route-alternate-line"
-                        filter={ALTERNATE_DIRECTIONS_ROUTE_FILTER}
-                        slot={mapLayerSlots.routePath}
-                        style={{
-                            lineCap: 'round',
-                            lineColor: mapRoutePalette.alternateLine,
-                            lineElevationReference:
-                                mapLayerSlots.routeLineElevationReference,
-                            lineEmissiveStrength: isDuskNightMapLightPreset
-                                ? 1
-                                : 0,
-                            lineJoin: 'round',
-                            lineOpacity: isDuskNightMapLightPreset ? 0.8 : 0.68,
-                            lineOcclusionOpacity:
-                                mapLayerSlots.routeLineOcclusionOpacity,
-                            lineWidth: [
-                                'interpolate',
-                                ['linear'],
-                                ['zoom'],
-                                4,
-                                2.5,
-                                12,
-                                4,
-                                18,
-                                7,
-                            ],
-                            lineZOffset: mapLayerSlots.routeLineZOffset,
-                        }}
-                    />
-                    <Mapbox.LineLayer
-                        id="directions-route-casing"
-                        filter={SELECTED_DIRECTIONS_ROUTE_FILTER}
-                        slot={mapLayerSlots.routePath}
-                        style={{
-                            lineCap: 'round',
-                            lineColor: mapRoutePalette.selectedCasing,
-                            lineElevationReference:
-                                mapLayerSlots.routeLineElevationReference,
-                            lineEmissiveStrength: isDuskNightMapLightPreset
-                                ? 1
-                                : 0,
-                            lineJoin: 'round',
-                            lineOpacity: isDuskNightMapLightPreset
-                                ? 0.96
-                                : 0.92,
-                            lineOcclusionOpacity:
-                                mapLayerSlots.routeLineOcclusionOpacity,
-                            lineWidth: [
-                                'interpolate',
-                                ['linear'],
-                                ['zoom'],
-                                4,
-                                6,
-                                12,
-                                9,
-                                18,
-                                15,
-                            ],
-                            lineZOffset: mapLayerSlots.routeLineZOffset,
-                        }}
-                    />
-                    <Mapbox.LineLayer
-                        id="directions-route-line"
-                        filter={SELECTED_DIRECTIONS_ROUTE_FILTER}
-                        slot={mapLayerSlots.routePath}
-                        style={{
-                            lineCap: 'round',
-                            lineColor: selectedDirectionsRouteColorExpression,
-                            lineElevationReference:
-                                mapLayerSlots.routeLineElevationReference,
-                            lineEmissiveStrength: isDuskNightMapLightPreset
-                                ? 1
-                                : 0,
-                            lineJoin: 'round',
-                            lineOpacity: isDuskNightMapLightPreset ? 1 : 0.94,
-                            lineOcclusionOpacity:
-                                mapLayerSlots.routeLineOcclusionOpacity,
-                            lineWidth: [
-                                'interpolate',
-                                ['linear'],
-                                ['zoom'],
-                                4,
-                                3.5,
-                                12,
-                                5.5,
-                                18,
-                                10,
-                            ],
-                            lineZOffset: mapLayerSlots.routeLineZOffset,
-                        }}
-                    />
-                </Mapbox.ShapeSource>
-            ) : null}
-            {localityBoundaryIsVisible ? (
-                <Mapbox.ShapeSource
-                    id="locality-boundary-source"
-                    shape={localityBoundary.boundary}
-                >
-                    <Mapbox.FillLayer
-                        id="locality-boundary-fill"
-                        slot="middle"
-                        style={{
-                            fillColor: '#1FBF6B',
-                            fillOpacity: 0.08,
-                        }}
-                    />
-                    <Mapbox.LineLayer
-                        id="locality-boundary-outline"
-                        slot="top"
-                        style={{
-                            lineColor: '#0F7D45',
-                            lineDasharray: [1.5, 0.75],
-                            lineOpacity: 0.82,
-                            lineWidth: [
-                                'interpolate',
-                                ['linear'],
-                                ['zoom'],
-                                4,
-                                1,
-                                12,
-                                2,
-                                18,
-                                4,
-                            ],
-                        }}
-                    />
-                </Mapbox.ShapeSource>
-            ) : null}
-            {surveillanceMarkersVisible && cameraConesVisible ? (
-                <CameraViewConeModels
-                    key={`marker-cone-models-${locationPuckMapLoadEpoch}`}
-                />
-            ) : null}
-            {surveillanceMarkersVisible ? (
-                <AlprMarkerImages
-                    key={`alpr-marker-images-${locationPuckMapLoadEpoch}`}
-                />
-            ) : null}
-            {policeAlertsAreVisible ? <PoliceAlertImages /> : null}
-            {surveillanceMarkersVisible && markerClustersEnabled ? (
-                <Mapbox.ShapeSource
-                    id={markerClusteredSourceID}
-                    key={`${markerClusteredSourceID}-${locationPuckMapLoadEpoch}-${cameraOverlayLayerEpoch}-${cameraOverlayPlacement.aboveLayerID ?? 'unanchored'}`}
-                    ref={markerShapeSourceRef}
-                    cluster
-                    clusterMaxZoomLevel={MARKER_CLUSTER_MAX_ZOOM_LEVEL}
-                    clusterRadius={MARKER_CLUSTER_RADIUS}
-                    hitbox={{ height: 48, width: 48 }}
-                    onPress={handleMarkerSourcePress}
-                    shape={markerFeatureCollection}
-                >
-                    {[
-                        ...(cameraConesVisible
-                            ? renderMarkerConeModelLayers({
-                                  aboveLayerID:
-                                      cameraOverlayPlacement.aboveLayerID,
-                                  idPrefix: 'map-markers-clustered',
-                                  isDarkMode: isDuskNightMapLightPreset,
-                                  slot: cameraOverlayPlacement.coneSlot,
-                                  sourceID: markerClusteredSourceID,
-                                  visible: true,
-                              })
-                            : []),
-                        ...renderMarkerClusterLayers({
-                            emissiveStrength: mapOverlayEmissiveStrength,
-                            idPrefix: 'map-markers-clustered',
-                            mapRoutePalette,
-                            slot: mapLayerSlots.cameraNode,
-                            sourceID: markerClusteredSourceID,
-                        }),
-                        ...renderMarkerPointLayers({
-                            aboveLayerID:
-                                cameraOverlayPlacement.aboveLayerID &&
-                                cameraConesVisible
-                                    ? 'map-markers-clustered-cone-coneDirection0'
-                                    : cameraOverlayPlacement.aboveLayerID,
-                            emissiveStrength: mapOverlayEmissiveStrength,
-                            idPrefix: 'map-markers-clustered',
-                            mapRoutePalette,
-                            slot: cameraOverlayPlacement.nodeSlot,
-                            sourceID: markerClusteredSourceID,
-                        }),
-                    ]}
-                </Mapbox.ShapeSource>
-            ) : null}
-            {surveillanceMarkersVisible && !markerClustersEnabled ? (
-                <Mapbox.ShapeSource
-                    id={markerUnclusteredSourceID}
-                    key={`${markerUnclusteredSourceID}-${locationPuckMapLoadEpoch}-${cameraOverlayLayerEpoch}-${cameraOverlayPlacement.aboveLayerID ?? 'unanchored'}`}
-                    hitbox={{ height: 48, width: 48 }}
-                    onPress={handleMarkerSourcePress}
-                    shape={markerFeatureCollection}
-                >
-                    {[
-                        ...(cameraConesVisible
-                            ? renderMarkerConeModelLayers({
-                                  aboveLayerID:
-                                      cameraOverlayPlacement.aboveLayerID,
-                                  idPrefix: 'map-markers-unclustered',
-                                  isDarkMode: isDuskNightMapLightPreset,
-                                  slot: cameraOverlayPlacement.coneSlot,
-                                  sourceID: markerUnclusteredSourceID,
-                                  visible: true,
-                              })
-                            : []),
-                        ...renderMarkerPointLayers({
-                            aboveLayerID:
-                                cameraOverlayPlacement.aboveLayerID &&
-                                cameraConesVisible
-                                    ? 'map-markers-unclustered-cone-coneDirection0'
-                                    : cameraOverlayPlacement.aboveLayerID,
-                            emissiveStrength: mapOverlayEmissiveStrength,
-                            idPrefix: 'map-markers-unclustered',
-                            mapRoutePalette,
-                            slot: cameraOverlayPlacement.nodeSlot,
-                            sourceID: markerUnclusteredSourceID,
-                        }),
-                    ]}
-                </Mapbox.ShapeSource>
-            ) : null}
-            {policeAlertsAreVisible ? (
-                <Mapbox.ShapeSource
-                    id="police-alerts-source"
-                    shape={policeAlertFeatureCollection}
-                >
-                    <Mapbox.CircleLayer
-                        id="police-alert-halos"
-                        style={POLICE_ALERT_HALO_LAYER_STYLE}
-                    />
-                    <Mapbox.SymbolLayer
-                        id="police-alert-symbols"
-                        style={POLICE_ALERT_SYMBOL_LAYER_STYLE}
-                    />
-                </Mapbox.ShapeSource>
-            ) : null}
-            {(directionsWaypointMarkers ?? []).map((marker) => (
-                <RouteWaypointMarker key={marker.id} marker={marker} />
-            ))}
-            {locationAccessGranted && userLocationPuckVisible ? (
+            mapLayerSlots={mapLayerSlots}
+            mapStyleURL={mapStyleURL}
+            mapTextureViewIsRequired={mapTextureViewIsRequired}
+            baseLayers={
                 <>
-                    {locationPuckProviderIsReady &&
-                    !locationPuck2DFallbackIsSuppressed ? (
-                        <>
-                            <NavigationPuckImages
-                                autoPlayNavigationPuckSize={
-                                    usesAutoPlayNavigationPuckImages
-                                        ? navigationPuckSize
-                                        : undefined
-                                }
-                                navigationPuckSize={
-                                    usesAutoPlayNavigationPuckImages
-                                        ? undefined
-                                        : navigationPuckSize
-                                }
+                    {weatherEffectsEnabled ? (
+                        <WeatherEffect
+                            car={navigationPuckVariant === 'auto-play'}
+                            styleKey={`${mapStyleURL}-${locationPuckMapLoadEpoch}`}
+                        />
+                    ) : null}
+                    <Mapbox.StyleImport
+                        key={`${MAPBOX_STANDARD_STYLE_IMPORT_ID}-${mapStyleURL}-${mapLightPreset}`}
+                        config={styleImportConfig}
+                        existing
+                        id={MAPBOX_STANDARD_STYLE_IMPORT_ID}
+                    />
+                    {isDrivingMode &&
+                    isFollowing &&
+                    !cameraIsLocked &&
+                    navigationViewMode === DRIVING_MAP_VIEW_PERSPECTIVE ? (
+                        <DrivingStreetLabels
+                            isDarkMap={isDuskNightMapLightPreset}
+                            userLocation={userLocation}
+                        />
+                    ) : null}
+                    {locationAccessGranted &&
+                    (isDrivingMode || usesSharedLocationProvider) ? (
+                        <MapLocationProvider
+                            userLocation={userLocation}
+                            attachmentKey={locationPuckMapLoadEpoch}
+                            isDrivingMode={isDrivingMode}
+                            mapViewRef={mapViewRef}
+                            onNativeProviderStatusChange={
+                                handleLocationPuckProviderStatus
+                            }
+                            usesSharedLocationProvider={
+                                usesSharedLocationProvider
+                            }
+                        />
+                    ) : null}
+                    <Mapbox.Camera
+                        {...mapboxCameraFollowFallbackProps}
+                        key={mapboxCameraControllerKey}
+                        ref={cameraRef}
+                        defaultSettings={
+                            cameraHasReportedPositionRef.current
+                                ? undefined
+                                : initialCameraSettings
+                        }
+                        maxZoomLevel={MAX_ZOOM_LEVEL}
+                        minZoomLevel={MIN_ZOOM_LEVEL}
+                    />
+                    {mapTrafficEnabled ? (
+                        <Mapbox.VectorSource
+                            id={MAPBOX_TRAFFIC_SOURCE_ID}
+                            url={MAPBOX_TRAFFIC_SOURCE_URL}
+                        >
+                            <Mapbox.LineLayer
+                                id="map-traffic-congestion"
+                                filter={TRAFFIC_OPEN_ROADS_FILTER}
+                                minZoomLevel={6}
+                                slot="middle"
+                                sourceLayerID={MAPBOX_TRAFFIC_SOURCE_LAYER_ID}
+                                style={{
+                                    lineCap: 'round',
+                                    lineColor:
+                                        TRAFFIC_CONGESTION_COLOR_EXPRESSION,
+                                    lineJoin: 'round',
+                                    lineOffset:
+                                        TRAFFIC_DIRECTION_LINE_OFFSET_EXPRESSION,
+                                    lineOpacity: 0.88,
+                                    lineWidth: TRAFFIC_LINE_WIDTH_EXPRESSION,
+                                }}
                             />
-                            <Mapbox.LocationPuck
-                                key={locationPuckKey}
-                                bearingImage={
-                                    navigationPuckIsVisible
-                                        ? navigationPuckBearingImage
-                                        : undefined
-                                }
-                                puckBearing={puckBearing}
-                                puckBearingEnabled
-                                shadowImage={
-                                    navigationPuckIsVisible
-                                        ? navigationPuckShadowImage
-                                        : undefined
-                                }
-                                topImage={
-                                    navigationPuckIsVisible
-                                        ? NAVIGATION_PUCK_TOP_TRANSPARENT_IMAGE
-                                        : undefined
-                                }
-                                visible={userLocationPuckVisible}
+                            <Mapbox.LineLayer
+                                id="map-traffic-closures"
+                                filter={TRAFFIC_CLOSED_ROADS_FILTER}
+                                minZoomLevel={6}
+                                slot="middle"
+                                sourceLayerID={MAPBOX_TRAFFIC_SOURCE_LAYER_ID}
+                                style={{
+                                    lineCap: 'round',
+                                    lineColor: '#0B0E12',
+                                    lineDasharray: [0.4, 1.2],
+                                    lineJoin: 'round',
+                                    lineOffset:
+                                        TRAFFIC_DIRECTION_LINE_OFFSET_EXPRESSION,
+                                    lineOpacity: 0.92,
+                                    lineWidth: TRAFFIC_LINE_WIDTH_EXPRESSION,
+                                }}
                             />
-                        </>
+                        </Mapbox.VectorSource>
                     ) : null}
                 </>
+            }
+            beforeRoute={
+                <>
+                    {directionsDebugGeometryIsVisible ? (
+                        <Mapbox.ShapeSource
+                            id="directions-debug-source"
+                            shape={directionsDebugFeatureCollection}
+                        >
+                            <Mapbox.FillLayer
+                                id="directions-debug-search-zone-fill"
+                                filter={DIRECTIONS_DEBUG_SEARCH_ZONE_FILTER}
+                                slot="top"
+                                style={{
+                                    fillColor: '#FFB02E',
+                                    fillOpacity: 0.12,
+                                }}
+                            />
+                            <Mapbox.LineLayer
+                                id="directions-debug-search-zone-outline"
+                                filter={DIRECTIONS_DEBUG_SEARCH_ZONE_FILTER}
+                                slot="top"
+                                style={{
+                                    lineColor: '#E5901A',
+                                    lineDasharray: [1.2, 1],
+                                    lineOpacity: 0.86,
+                                    lineWidth: [
+                                        'interpolate',
+                                        ['linear'],
+                                        ['zoom'],
+                                        4,
+                                        1,
+                                        12,
+                                        2,
+                                        18,
+                                        4,
+                                    ],
+                                }}
+                            />
+                            <Mapbox.FillLayer
+                                id="directions-debug-avoid-polygons-fill"
+                                filter={DIRECTIONS_DEBUG_AVOID_POLYGONS_FILTER}
+                                slot="top"
+                                style={{
+                                    fillColor: '#FF4D4F',
+                                    fillOpacity: 0.2,
+                                }}
+                            />
+                            <Mapbox.LineLayer
+                                id="directions-debug-avoid-polygons-outline"
+                                filter={DIRECTIONS_DEBUG_AVOID_POLYGONS_FILTER}
+                                slot="top"
+                                style={{
+                                    lineColor: '#E5383B',
+                                    lineOpacity: 0.94,
+                                    lineWidth: [
+                                        'interpolate',
+                                        ['linear'],
+                                        ['zoom'],
+                                        4,
+                                        1,
+                                        12,
+                                        2,
+                                        18,
+                                        4.5,
+                                    ],
+                                }}
+                            />
+                            <Mapbox.FillLayer
+                                id="directions-debug-endpoint-buffers-fill"
+                                filter={
+                                    DIRECTIONS_DEBUG_ENDPOINT_BUFFERS_FILTER
+                                }
+                                slot="top"
+                                style={{
+                                    fillColor: '#7A5CFF',
+                                    fillOpacity: 0.22,
+                                }}
+                            />
+                            <Mapbox.LineLayer
+                                id="directions-debug-endpoint-buffers-outline"
+                                filter={
+                                    DIRECTIONS_DEBUG_ENDPOINT_BUFFERS_FILTER
+                                }
+                                slot="top"
+                                style={{
+                                    lineColor: '#6244E5',
+                                    lineDasharray: [0.6, 0.6],
+                                    lineOpacity: 0.96,
+                                    lineWidth: [
+                                        'interpolate',
+                                        ['linear'],
+                                        ['zoom'],
+                                        4,
+                                        1,
+                                        12,
+                                        2,
+                                        18,
+                                        4,
+                                    ],
+                                }}
+                            />
+                            <Mapbox.LineLayer
+                                id="directions-debug-destination-line"
+                                filter={
+                                    DIRECTIONS_DEBUG_DESTINATION_LINE_FILTER
+                                }
+                                slot="top"
+                                style={{
+                                    lineColor: '#7A5CFF',
+                                    lineDasharray: [0.8, 1.2],
+                                    lineOpacity: 0.9,
+                                    lineWidth: [
+                                        'interpolate',
+                                        ['linear'],
+                                        ['zoom'],
+                                        4,
+                                        1.5,
+                                        12,
+                                        3,
+                                        18,
+                                        6,
+                                    ],
+                                }}
+                            />
+                        </Mapbox.ShapeSource>
+                    ) : null}
+                    {electronicHorizonDebugGeometryIsVisible ? (
+                        <Mapbox.ShapeSource
+                            id="electronic-horizon-debug-source"
+                            shape={electronicHorizonDebugFeatureCollection}
+                        >
+                            <Mapbox.LineLayer
+                                id="electronic-horizon-debug-paths"
+                                filter={ELECTRONIC_HORIZON_DEBUG_PATH_FILTER}
+                                slot="top"
+                                style={{
+                                    lineCap: 'round',
+                                    lineColor: ['get', 'color'],
+                                    lineEmissiveStrength:
+                                        isDuskNightMapLightPreset ? 1 : 0,
+                                    lineJoin: 'round',
+                                    lineOpacity: 0.96,
+                                    lineWidth: [
+                                        'interpolate',
+                                        ['linear'],
+                                        ['zoom'],
+                                        4,
+                                        2,
+                                        12,
+                                        4,
+                                        18,
+                                        7,
+                                    ],
+                                }}
+                            />
+                            <Mapbox.CircleLayer
+                                id="electronic-horizon-debug-probability-points"
+                                filter={
+                                    ELECTRONIC_HORIZON_DEBUG_PROBABILITY_FILTER
+                                }
+                                slot="top"
+                                style={{
+                                    circleColor: ['get', 'color'],
+                                    circleOpacity: 1,
+                                    circlePitchAlignment: 'viewport',
+                                    circleRadius: [
+                                        'interpolate',
+                                        ['linear'],
+                                        ['zoom'],
+                                        4,
+                                        8,
+                                        12,
+                                        11,
+                                        18,
+                                        15,
+                                    ],
+                                    circleStrokeColor: '#FFFFFF',
+                                    circleStrokeOpacity: 0.96,
+                                    circleStrokeWidth: 2,
+                                }}
+                            />
+                            <Mapbox.SymbolLayer
+                                id="electronic-horizon-debug-probability-labels"
+                                filter={
+                                    ELECTRONIC_HORIZON_DEBUG_PROBABILITY_FILTER
+                                }
+                                slot="top"
+                                style={{
+                                    textAllowOverlap: true,
+                                    textAnchor: 'bottom',
+                                    textColor: '#FFFFFF',
+                                    textEmissiveStrength:
+                                        isDuskNightMapLightPreset ? 1 : 0,
+                                    textField: ['get', 'probabilityLabel'],
+                                    textFont: ['Arial Unicode MS Bold'],
+                                    textHaloColor: '#0B0E12',
+                                    textHaloWidth: 1.25,
+                                    textIgnorePlacement: true,
+                                    textOffset: [0, -1.4],
+                                    textPitchAlignment: 'viewport',
+                                    textSize: [
+                                        'interpolate',
+                                        ['linear'],
+                                        ['zoom'],
+                                        4,
+                                        10,
+                                        12,
+                                        12,
+                                        18,
+                                        15,
+                                    ],
+                                }}
+                            />
+                        </Mapbox.ShapeSource>
+                    ) : null}
+                </>
+            }
+            routeLayers={
+                directionsRouteIsVisible
+                    ? {
+                          directionsRouteFeatureCollection,
+                          locationPuckMapLoadEpoch,
+                          isDuskNightMapLightPreset,
+                          mapLayerSlots,
+                          mapRoutePalette,
+                          selectedDirectionsRouteColorExpression,
+                      }
+                    : null
+            }
+            overlays={
+                <>
+                    {localityBoundaryIsVisible ? (
+                        <Mapbox.ShapeSource
+                            id="locality-boundary-source"
+                            shape={localityBoundary.boundary}
+                        >
+                            <Mapbox.FillLayer
+                                id="locality-boundary-fill"
+                                slot="middle"
+                                style={{
+                                    fillColor: '#1FBF6B',
+                                    fillOpacity: 0.08,
+                                }}
+                            />
+                            <Mapbox.LineLayer
+                                id="locality-boundary-outline"
+                                slot="top"
+                                style={{
+                                    lineColor: '#0F7D45',
+                                    lineDasharray: [1.5, 0.75],
+                                    lineOpacity: 0.82,
+                                    lineWidth: [
+                                        'interpolate',
+                                        ['linear'],
+                                        ['zoom'],
+                                        4,
+                                        1,
+                                        12,
+                                        2,
+                                        18,
+                                        4,
+                                    ],
+                                }}
+                            />
+                        </Mapbox.ShapeSource>
+                    ) : null}
+                    {surveillanceMarkersVisible && cameraConesVisible ? (
+                        <CameraViewConeModels
+                            key={`marker-cone-models-${locationPuckMapLoadEpoch}`}
+                        />
+                    ) : null}
+                    {surveillanceMarkersVisible ? (
+                        <AlprMarkerImages
+                            key={`alpr-marker-images-${locationPuckMapLoadEpoch}`}
+                        />
+                    ) : null}
+                    {policeAlertsAreVisible ? <PoliceAlertImages /> : null}
+                    {surveillanceMarkersVisible && markerClustersEnabled ? (
+                        <Mapbox.ShapeSource
+                            id={markerClusteredSourceID}
+                            key={`${markerClusteredSourceID}-${locationPuckMapLoadEpoch}-${cameraOverlayLayerEpoch}-${cameraOverlayPlacement.aboveLayerID ?? 'unanchored'}`}
+                            ref={markerShapeSourceRef}
+                            cluster
+                            clusterMaxZoomLevel={MARKER_CLUSTER_MAX_ZOOM_LEVEL}
+                            clusterRadius={MARKER_CLUSTER_RADIUS}
+                            hitbox={{ height: 48, width: 48 }}
+                            onPress={handleMarkerSourcePress}
+                            shape={markerFeatureCollection}
+                        >
+                            {[
+                                ...(cameraConesVisible
+                                    ? renderMarkerConeModelLayers({
+                                          aboveLayerID:
+                                              cameraOverlayPlacement.aboveLayerID,
+                                          idPrefix: 'map-markers-clustered',
+                                          isDarkMode: isDuskNightMapLightPreset,
+                                          slot: cameraOverlayPlacement.coneSlot,
+                                          sourceID: markerClusteredSourceID,
+                                          visible: true,
+                                      })
+                                    : []),
+                                ...renderMarkerClusterLayers({
+                                    emissiveStrength:
+                                        mapOverlayEmissiveStrength,
+                                    idPrefix: 'map-markers-clustered',
+                                    mapRoutePalette,
+                                    slot: mapLayerSlots.cameraNode,
+                                    sourceID: markerClusteredSourceID,
+                                }),
+                                ...renderMarkerPointLayers({
+                                    aboveLayerID:
+                                        cameraOverlayPlacement.aboveLayerID &&
+                                        cameraConesVisible
+                                            ? 'map-markers-clustered-cone-coneDirection0'
+                                            : cameraOverlayPlacement.aboveLayerID,
+                                    emissiveStrength:
+                                        mapOverlayEmissiveStrength,
+                                    idPrefix: 'map-markers-clustered',
+                                    mapRoutePalette,
+                                    slot: cameraOverlayPlacement.nodeSlot,
+                                    sourceID: markerClusteredSourceID,
+                                }),
+                            ]}
+                        </Mapbox.ShapeSource>
+                    ) : null}
+                    {surveillanceMarkersVisible && !markerClustersEnabled ? (
+                        <Mapbox.ShapeSource
+                            id={markerUnclusteredSourceID}
+                            key={`${markerUnclusteredSourceID}-${locationPuckMapLoadEpoch}-${cameraOverlayLayerEpoch}-${cameraOverlayPlacement.aboveLayerID ?? 'unanchored'}`}
+                            hitbox={{ height: 48, width: 48 }}
+                            onPress={handleMarkerSourcePress}
+                            shape={markerFeatureCollection}
+                        >
+                            {[
+                                ...(cameraConesVisible
+                                    ? renderMarkerConeModelLayers({
+                                          aboveLayerID:
+                                              cameraOverlayPlacement.aboveLayerID,
+                                          idPrefix: 'map-markers-unclustered',
+                                          isDarkMode: isDuskNightMapLightPreset,
+                                          slot: cameraOverlayPlacement.coneSlot,
+                                          sourceID: markerUnclusteredSourceID,
+                                          visible: true,
+                                      })
+                                    : []),
+                                ...renderMarkerPointLayers({
+                                    aboveLayerID:
+                                        cameraOverlayPlacement.aboveLayerID &&
+                                        cameraConesVisible
+                                            ? 'map-markers-unclustered-cone-coneDirection0'
+                                            : cameraOverlayPlacement.aboveLayerID,
+                                    emissiveStrength:
+                                        mapOverlayEmissiveStrength,
+                                    idPrefix: 'map-markers-unclustered',
+                                    mapRoutePalette,
+                                    slot: cameraOverlayPlacement.nodeSlot,
+                                    sourceID: markerUnclusteredSourceID,
+                                }),
+                            ]}
+                        </Mapbox.ShapeSource>
+                    ) : null}
+                    {policeAlertsAreVisible ? (
+                        <PoliceReportLayer
+                            policeAlertFeatureCollection={
+                                policeAlertFeatureCollection
+                            }
+                        />
+                    ) : null}
+                    {(directionsWaypointMarkers ?? []).map((marker) => (
+                        <RouteWaypointMarker key={marker.id} marker={marker} />
+                    ))}
+                </>
+            }
+        >
+            {locationAccessGranted && userLocationPuckVisible ? (
+                <LocationPuck
+                    NavigationPuckImages={NavigationPuckImages}
+                    locationPuckProviderIsReady={locationPuckProviderIsReady}
+                    locationPuck2DFallbackIsSuppressed={
+                        locationPuck2DFallbackIsSuppressed
+                    }
+                    usesAutoPlayNavigationPuckImages={
+                        usesAutoPlayNavigationPuckImages
+                    }
+                    navigationPuckSize={navigationPuckSize}
+                    locationPuckKey={locationPuckKey}
+                    navigationPuckIsVisible={navigationPuckIsVisible}
+                    navigationPuckBearingImage={navigationPuckBearingImage}
+                    puckBearing={puckBearing}
+                    navigationPuckShadowImage={navigationPuckShadowImage}
+                    userLocationPuckVisible={userLocationPuckVisible}
+                    transparentImage={NAVIGATION_PUCK_TOP_TRANSPARENT_IMAGE}
+                />
             ) : null}
             {(submittedSearchResults ?? []).map((result, index) => (
                 <SubmittedSearchResultMarker
@@ -1828,6 +1649,6 @@ export const MapCanvas = memo(function MapCanvas({
                 ) : null}
             </MapCanvasContextBridge>
             {children}
-        </NativeWindMapView>
+        </NavigationMapCanvas>
     );
 });

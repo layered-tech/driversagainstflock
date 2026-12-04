@@ -418,7 +418,7 @@ R58M offline
     test('collects the full suite without launcher UI readiness checks', () => {
         const flows = collectMaestroFlows(['.maestro'], EXPO_DIRECTORY);
 
-        assert.equal(flows.length, 33);
+        assert.equal(flows.length, 37);
         assert.ok(
             !flows.some((flow) => flow.endsWith('road-corridor-sussex.yml')),
             'The live API corridor flow requires its dedicated Metro environment',
@@ -751,7 +751,7 @@ R58M offline
 
         const tapCount = source.match(/- tapOn:/g)?.length;
 
-        assert.equal(tapCount, 21);
+        assert.equal(tapCount, 22);
         assert.equal(
             source.match(/retryTapIfNoChange: false/g)?.length,
             tapCount,

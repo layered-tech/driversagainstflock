@@ -107,6 +107,8 @@ function loadComponent(source, dependencies) {
         ],
     }).code;
     const mocks = {
+        '../design-system/primitives': { DafButton: 'Button' },
+        './maneuver-icon': { ManeuverIcon: 'ManeuverIcon' },
         '../root/duo-device-context': { useDuoDevice: () => false },
         './duo-bottom-sheet-layout': { getDuoPaneLayout: () => null },
         './duo-typography': { DuoText: 'Text', DuoTextInput: 'TextInput' },
@@ -136,7 +138,25 @@ function loadComponent(source, dependencies) {
         ...dependencies,
     };
     new Function('require', 'module', 'exports', code)(
-        (name) => mocks[name],
+        (name) => {
+            if (name === '../../packages/map-ui/driving/guidance-cards') {
+                return loadComponent(
+                    readFileSync(
+                        new URL(
+                            '../../../packages/map-ui/driving/guidance-cards.js',
+                            import.meta.url,
+                        ),
+                        'utf8',
+                    ),
+                    {
+                        ...mocks,
+                        '../../navigation-core/formatters.js':
+                            mocks['./directions'],
+                    },
+                );
+            }
+            return mocks[name];
+        },
         module,
         module.exports,
     );
@@ -310,16 +330,17 @@ test('open Duo maneuver banner shares the steps pane top inset without native to
 });
 
 function loadButton() {
-    return loadComponent(
+    const { createPrimitives } = loadComponent(
         readFileSync(
-            new URL('../../design-system/primitives.js', import.meta.url),
+            new URL(
+                '../../../packages/mobile-ui/primitives.js',
+                import.meta.url,
+            ),
             'utf8',
         ),
-        {
-            './icon': {},
-            './tokens': { dafSemanticColors: {} },
-        },
-    ).DafButton;
+        {},
+    );
+    return createPrimitives({ Icon: 'Icon', Text: 'Text', colors: {} }).Button;
 }
 
 test('sheet-compatible buttons retain default controls, disabled states, and styling', () => {

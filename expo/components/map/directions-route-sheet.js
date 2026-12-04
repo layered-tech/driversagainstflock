@@ -19,7 +19,8 @@ import {
     NativeWindBottomSheetModal,
     NativeWindBottomSheetScrollView,
 } from './native-components';
-import { RouteOptionCard } from './route-option-card';
+import { RoutePreview } from '../../packages/mobile-ui/route-preview';
+import { getRoutePreviewOption } from './route-option-card';
 import { useBottomSheetPresentedState } from './use-bottom-sheet-presented-state';
 
 export function DirectionsRouteSheet() {
@@ -108,9 +109,6 @@ export function DirectionsRouteSheet() {
     const privateRoute = routeOptions.find(
         (routeOption) => routeOption.routeKey === DIRECTIONS_ROUTE_PRIVATE,
     );
-    const contentGap = 12;
-    const topContentPadding = 4;
-    const bottomContentPadding = Math.max(insets.bottom + 12, 20);
     const routeCount = routeOptions.length;
     const skippedCameraCount = getAvoidableRouteCameraCount(
         directionsRoute,
@@ -152,31 +150,15 @@ export function DirectionsRouteSheet() {
             onDismiss={handleBottomSheetDismiss}
         >
             {directionsRoute ? (
-                <NativeWindBottomSheetScrollView
-                    className="bg-white dark:bg-daf-surface-dark"
-                    testID={
-                        bottomSheetIsPresented
-                            ? 'directions-route-sheet-presented'
-                            : undefined
-                    }
-                    showsVerticalScrollIndicator={false}
-                    contentContainerStyle={{
-                        gap: contentGap,
-                        paddingBottom: bottomContentPadding,
-                        paddingHorizontal: 16,
-                        paddingTop: topContentPadding,
-                    }}
-                >
-                    <View className="flex-row items-start gap-3">
-                        <View className="min-w-0 flex-1 gap-1">
-                            <Text className="font-dafDisplay text-[21px] font-bold text-daf-text-primary dark:text-white">
-                                Choose your route
-                            </Text>
-                            <Text className="text-[13px] font-medium text-daf-text-secondary dark:text-neutral-300">
-                                {routeSubtitle}
-                            </Text>
-                        </View>
-                        {paneHeaderControls ? (
+                <RoutePreview
+                    Text={Text}
+                    Button={DafButton}
+                    ScrollView={NativeWindBottomSheetScrollView}
+                    presented={bottomSheetIsPresented}
+                    bottomInset={insets.bottom}
+                    subtitle={routeSubtitle}
+                    closeControl={
+                        paneHeaderControls ? (
                             <Pressable
                                 accessibilityLabel="Back from route choices"
                                 accessibilityRole="button"
@@ -190,36 +172,26 @@ export function DirectionsRouteSheet() {
                             >
                                 <Icon name="x" size={20} color="#697583" />
                             </Pressable>
-                        ) : null}
-                    </View>
-
-                    {routeOptions.length > 0 ? (
-                        <View className="gap-2">
-                            <View className="gap-2">
-                                {routeOptions.map((routeOption) => (
-                                    <RouteOptionCard
-                                        key={routeOption.routeKey}
-                                        directRoute={directRoute}
-                                        fastestRouteNodeCount={
-                                            directionsRoute?.fastestRouteNodeCount ??
-                                            0
-                                        }
-                                        onPress={() =>
-                                            handleDirectionsRouteSelect(
-                                                routeOption.routeKey,
-                                            )
-                                        }
-                                        routeOption={routeOption}
-                                        selected={
-                                            routeOption.routeKey ===
-                                            selectedRouteKey
-                                        }
-                                    />
-                                ))}
-                            </View>
-                        </View>
-                    ) : null}
-
+                        ) : null
+                    }
+                    options={routeOptions.map((routeOption) =>
+                        getRoutePreviewOption({
+                            routeOption,
+                            directRoute,
+                            fastestRouteNodeCount:
+                                directionsRoute.fastestRouteNodeCount ?? 0,
+                        }),
+                    )}
+                    selectedId={selectedRouteKey}
+                    onSelect={handleDirectionsRouteSelect}
+                    onExport={
+                        routeExportIsAvailable
+                            ? handleRouteExportPress
+                            : undefined
+                    }
+                    onStart={handleStartDriving}
+                    loading={directionsRouteIsLoading}
+                >
                     <AdvancedRouteSettings
                         settings={appliedAdvancedSettings}
                         onApply={handleDirectionsAdvancedSettingsApply}
@@ -237,30 +209,7 @@ export function DirectionsRouteSheet() {
                             to skip {skippedCameraCount} monitored points
                         </Text>
                     </View>
-
-                    {routeExportIsAvailable ? (
-                        <DafButton
-                            accessibilityLabel="Export route as GPX or KML text"
-                            icon="download"
-                            onPress={handleRouteExportPress}
-                            testID="directions-route-export-button"
-                            variant="secondary"
-                        >
-                            Export route
-                        </DafButton>
-                    ) : null}
-
-                    <DafButton
-                        accessibilityLabel="Start driving"
-                        disabled={directionsRouteIsLoading}
-                        icon="navigation"
-                        onPress={handleStartDriving}
-                        size="lg"
-                        testID="directions-route-start-driving-button"
-                    >
-                        Start drive
-                    </DafButton>
-                </NativeWindBottomSheetScrollView>
+                </RoutePreview>
             ) : null}
         </NativeWindBottomSheetModal>
     );

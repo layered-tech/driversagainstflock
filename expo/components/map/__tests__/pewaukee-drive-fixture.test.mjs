@@ -88,6 +88,62 @@ test('mock search, place details and guidance use the saved drive and its subpat
     );
 });
 
+test('Baseline Junction exposes two selectable paths through mocked search and directions', async () => {
+    const [result] = await mocks.searchMockPlaces({
+        input: 'Baseline Junction',
+    });
+    const place = await mocks.getMockPlaceDetails({ placeId: result.placeId });
+    const start = location(route.coordinates[0]);
+    const {
+        route: {
+            routes: { direct, ideal },
+        },
+    } = await mocks.getMockDirections({ start, end: place.location });
+
+    assert.equal(direct.node_count, 2);
+    assert.equal(ideal.node_count, 0);
+    assert.deepEqual(ideal.coordinates[0], direct.coordinates[0]);
+    assert.deepEqual(ideal.coordinates.at(-1), direct.coordinates.at(-1));
+    assert.notDeepEqual(ideal.coordinates, direct.coordinates);
+    assert.ok(ideal.distance > direct.distance);
+    assert.ok(ideal.duration > direct.duration);
+    for (const option of [direct, ideal]) {
+        for (const maneuver of option.maneuvers) {
+            assert.deepEqual(
+                maneuver.maneuver.location,
+                option.coordinates[maneuver.way_points[0]],
+            );
+        }
+        assert.equal(option.maneuvers.at(-1).type, 10);
+    }
+});
+
+test('the stop baseline only offers paths through the requested waypoint', async () => {
+    const start = location(route.coordinates[0]);
+    const end = location(
+        fixture.pewaukeeStops.find((stop) => stop.name === 'Baseline Junction')
+            .coordinate,
+    );
+    const via = route.coordinates[48];
+    const {
+        route: { routes },
+    } = await mocks.getMockDirections({
+        start,
+        end,
+        waypoints: [location(via)],
+    });
+    assert.deepEqual(Object.keys(routes), ['direct']);
+    assert.deepEqual(routes.direct.snapped_waypoints[1], via);
+    await assert.rejects(
+        mocks.getMockDirections({
+            start,
+            end,
+            waypoints: [location([-87, 42])],
+        }),
+        /No saved Pewaukee/,
+    );
+});
+
 test('the badge GPS sample matches the first saved road segment at 45 mph', async () => {
     const ways = await mocks.getMockRoadCorridor({});
     assert.deepEqual(ways[0].coordinates, route.coordinates);

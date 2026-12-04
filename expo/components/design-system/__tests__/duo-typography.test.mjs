@@ -34,6 +34,8 @@ test('Duo typography uses the design display, body, and data families at their a
     const { DuoText } = typography('trailing');
     for (const [input, expected] of [
         ['font-dafDisplay text-[21px] font-bold', 'font-areaDisplay'],
+        ['font-uiDisplay text-[21px] font-bold', 'font-areaDisplay'],
+        ['font-uiMono font-semibold', 'font-areaMonoSemibold'],
         ['text-[13px] font-semibold', 'font-areaSemibold'],
         ['text-[13px] font-medium', 'font-areaMedium'],
         ['text-[13px]', 'font-areaRegular'],

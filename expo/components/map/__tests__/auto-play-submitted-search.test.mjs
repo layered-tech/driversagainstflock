@@ -1,3 +1,4 @@
+import { createCarPlayPlatform } from '../../../packages/automotive/carplay-platform.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -6,23 +7,15 @@ import {
     autoPlaySearchRequestIsCurrent,
     getAutoPlayVisibleSearchResults,
 } from '../../auto-play-template-state.js';
-import * as searchLifecycle from '../../auto-play-search-template-lifecycle.js';
 
 const source = readFileSync(
     new URL('../../auto-play.js', import.meta.url),
     'utf8',
 );
-const iosPlatformSource = readFileSync(
-    new URL('../../auto-play-platform.ios.js', import.meta.url),
-    'utf8',
-);
-const iosPlatform = vm.runInNewContext(
-    `({${iosPlatformSource.slice(
-        iosPlatformSource.indexOf('    prepareSearchMap('),
-        iosPlatformSource.indexOf('    createErrorTemplate('),
-    )}})`,
-    { prepareCarPlaySearchMap: searchLifecycle.prepareCarPlaySearchMap },
-);
+const iosPlatform = createCarPlayPlatform({
+    MapSurface() {},
+    DashboardSurface() {},
+});
 const extract = (start, end) =>
     source.slice(
         source.indexOf(start),

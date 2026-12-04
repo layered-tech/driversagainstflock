@@ -78,7 +78,7 @@ describe('Auto Play route-loading state', () => {
             'async function handleSearchResultSelected(',
         );
         const handlerEnd = autoPlaySource.indexOf(
-            'function getTripPointFromCoordinate(',
+            'function makeTripConfig(',
             handlerStart,
         );
         const handlerSource = autoPlaySource.slice(handlerStart, handlerEnd);

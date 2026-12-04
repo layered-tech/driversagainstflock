@@ -18,7 +18,10 @@ const useVoiceInputSource = readFileSync(
     'utf8',
 );
 const androidPlatformSource = readFileSync(
-    new URL('../../auto-play-platform.android.js', import.meta.url),
+    new URL(
+        '../../../packages/automotive/android-auto-platform.js',
+        import.meta.url,
+    ),
     'utf8',
 );
 

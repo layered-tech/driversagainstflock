@@ -1,3 +1,7 @@
+import {
+    clampLatitude,
+    roundCoordinate,
+} from '../../packages/map-ui/camera/map-bounds.js';
 import { getMarkerAlprSymbolImage } from '../../lib/osm/camera-marker-style.js';
 import {
     ALPR_SYMBOL_IMAGE_PROPERTY_NAME,
@@ -11,7 +15,6 @@ import {
     MAX_MARKER_CONE_DIRECTIONS,
     MAX_MARKER_REQUEST_LATITUDE_SPAN_DEGREES,
     MAX_MARKER_REQUEST_LONGITUDE_SPAN_DEGREES,
-    MAX_WEB_MERCATOR_LATITUDE,
     MAX_ZOOM_LEVEL,
     MIN_ZOOM_LEVEL,
     MINIMUM_DRIVING_COURSE_SPEED_MPS,
@@ -20,6 +23,15 @@ import {
     getMarkerDirectionValues,
     normalizeDirectionDegrees,
 } from './direction-values';
+import {
+    getStoredNumber,
+    normalizeLongitude,
+} from '../../packages/navigation-core/coordinates.js';
+
+export {
+    clampLatitude,
+    roundCoordinate,
+} from '../../packages/map-ui/camera/map-bounds.js';
 
 export {
     getMarkerAlprSymbolImage,
@@ -41,7 +53,13 @@ export {
     shouldSkipMarkerLoadRequest,
 } from './marker-load-bounds';
 
-const EARTH_RADIUS_METERS = 6371008.8;
+export {
+    getStoredNumber,
+    normalizeLongitude,
+    getCoordinateDistanceMeters,
+    getCoordinateBearingDegrees,
+} from '../../packages/navigation-core/coordinates.js';
+
 const markerFeatureCollectionCache = new WeakMap();
 
 export function hasPreciseLocation(permission) {
@@ -70,121 +88,6 @@ export function waitForNextPaint() {
 
 export function clampZoomLevel(zoomLevel) {
     return Math.min(MAX_ZOOM_LEVEL, Math.max(MIN_ZOOM_LEVEL, zoomLevel));
-}
-
-export function getStoredNumber(value) {
-    if (value === null || value === undefined || value === '') {
-        return null;
-    }
-
-    if (typeof value === 'string' && value.trim() === '') {
-        return null;
-    }
-
-    const numericValue = Number(value);
-
-    return Number.isFinite(numericValue) ? numericValue : null;
-}
-
-export function normalizeLongitude(longitude) {
-    if (!Number.isFinite(longitude)) {
-        return longitude;
-    }
-
-    let normalized = ((((longitude + 180) % 360) + 360) % 360) - 180;
-
-    if (normalized === -180 && longitude > 0) {
-        normalized = 180;
-    }
-
-    return normalized;
-}
-
-function degreesToRadians(value) {
-    return (value * Math.PI) / 180;
-}
-
-function radiansToDegrees(value) {
-    return (value * 180) / Math.PI;
-}
-
-export function getCoordinateDistanceMeters(fromCoordinate, toCoordinate) {
-    if (
-        !Array.isArray(fromCoordinate) ||
-        !Array.isArray(toCoordinate) ||
-        fromCoordinate.length < 2 ||
-        toCoordinate.length < 2
-    ) {
-        return null;
-    }
-
-    const fromLongitude = Number(fromCoordinate[0]);
-    const fromLatitude = Number(fromCoordinate[1]);
-    const toLongitude = Number(toCoordinate[0]);
-    const toLatitude = Number(toCoordinate[1]);
-
-    if (
-        !Number.isFinite(fromLongitude) ||
-        !Number.isFinite(fromLatitude) ||
-        !Number.isFinite(toLongitude) ||
-        !Number.isFinite(toLatitude)
-    ) {
-        return null;
-    }
-
-    const fromLatitudeRadians = degreesToRadians(fromLatitude);
-    const toLatitudeRadians = degreesToRadians(toLatitude);
-    const latitudeDelta = degreesToRadians(toLatitude - fromLatitude);
-    const longitudeDelta = degreesToRadians(toLongitude - fromLongitude);
-    const haversine =
-        Math.sin(latitudeDelta / 2) ** 2 +
-        Math.cos(fromLatitudeRadians) *
-            Math.cos(toLatitudeRadians) *
-            Math.sin(longitudeDelta / 2) ** 2;
-    const clampedHaversine = Math.min(1, Math.max(0, haversine));
-
-    return (
-        EARTH_RADIUS_METERS *
-        2 *
-        Math.atan2(Math.sqrt(clampedHaversine), Math.sqrt(1 - clampedHaversine))
-    );
-}
-
-export function getCoordinateBearingDegrees(fromCoordinate, toCoordinate) {
-    if (
-        !Array.isArray(fromCoordinate) ||
-        !Array.isArray(toCoordinate) ||
-        fromCoordinate.length < 2 ||
-        toCoordinate.length < 2
-    ) {
-        return null;
-    }
-
-    const fromLongitude = Number(fromCoordinate[0]);
-    const fromLatitude = Number(fromCoordinate[1]);
-    const toLongitude = Number(toCoordinate[0]);
-    const toLatitude = Number(toCoordinate[1]);
-
-    if (
-        !Number.isFinite(fromLongitude) ||
-        !Number.isFinite(fromLatitude) ||
-        !Number.isFinite(toLongitude) ||
-        !Number.isFinite(toLatitude)
-    ) {
-        return null;
-    }
-
-    const fromLatitudeRadians = degreesToRadians(fromLatitude);
-    const toLatitudeRadians = degreesToRadians(toLatitude);
-    const longitudeDelta = degreesToRadians(toLongitude - fromLongitude);
-    const y = Math.sin(longitudeDelta) * Math.cos(toLatitudeRadians);
-    const x =
-        Math.cos(fromLatitudeRadians) * Math.sin(toLatitudeRadians) -
-        Math.sin(fromLatitudeRadians) *
-            Math.cos(toLatitudeRadians) *
-            Math.cos(longitudeDelta);
-
-    return normalizeDirectionDegrees(radiansToDegrees(Math.atan2(y, x)));
 }
 
 export function getLocationCompassHeading(heading) {
@@ -279,17 +182,6 @@ export function getSmoothedCourseHeading(previousHeading, nextHeading) {
     return normalizeDirectionDegrees(
         previousHeading + headingDelta * smoothingFactor,
     );
-}
-
-export function clampLatitude(latitude) {
-    return Math.min(
-        MAX_WEB_MERCATOR_LATITUDE,
-        Math.max(-MAX_WEB_MERCATOR_LATITUDE, latitude),
-    );
-}
-
-export function roundCoordinate(coordinate) {
-    return Number(coordinate.toFixed(6));
 }
 
 export function getBoundsFromCameraState(state) {

@@ -52,6 +52,7 @@ function createSheetHarness(
     form = false,
     duo = false,
     width = 982,
+    platform = { OS: 'ios', isPad: false },
 ) {
     const state = [];
     let cursor = 0;
@@ -100,6 +101,7 @@ function createSheetHarness(
             },
         },
         'react-native': {
+            Platform: platform,
             Pressable: 'Pressable',
             Switch: 'Switch',
             Text: 'Text',
@@ -109,6 +111,7 @@ function createSheetHarness(
         },
         '@gorhom/bottom-sheet': { BottomSheetScrollView: 'ScrollView' },
         '../design-system/icon': { Icon: 'Icon' },
+        '../design-system/tokens': { dafSemanticColors: {} },
         '../design-system/primitives': {
             DafButton: 'Button',
             DafChip: 'Chip',
@@ -123,9 +126,14 @@ function createSheetHarness(
             DIRECTIONS_MODE_DIRECTIONS: 'directions',
             DIRECTIONS_ROUTE_FASTEST: 'direct',
             DIRECTIONS_ROUTE_PRIVATE: 'ideal',
-            formatDirectionsDuration: () => '',
-            getDirectionsRouteOptions: () => [],
-            getSelectedDirectionsRouteKey: () => 'ideal',
+            formatDirectionsDuration: (seconds) => `${seconds / 60} min`,
+            formatDirectionsDistance: (meters) => `${meters} m`,
+            formatDirectionsArrivalTime: () => '9:15 AM',
+            formatDirectionsDurationDelta: () => '+1 min',
+            formatDirectionsDistanceDelta: () => '+50 m',
+            getDirectionsRouteOptions: (route) => route?.options ?? [],
+            getSelectedDirectionsRouteKey: (route) =>
+                route?.selectedRouteKey ?? 'ideal',
         },
         './map-screen-context': {
             useDirectionsRouteContext: () => context,
@@ -136,7 +144,6 @@ function createSheetHarness(
             NativeWindBottomSheetView: 'View',
             NativeWindBottomSheetScrollView: 'BottomSheetScrollView',
         },
-        './route-option-card': { RouteOptionCard: 'RouteOptionCard' },
         './use-bottom-sheet-presented-state': {
             useBottomSheetPresentedState: () => ({
                 bottomSheetIsPresented: true,
@@ -147,13 +154,25 @@ function createSheetHarness(
             default: { View: 'AnimatedView' },
         },
         './destination-category-pills': {},
-        './directions-field': { DirectionsField: 'DirectionsField' },
+        '../../packages/mobile-ui/search/route-entry-fields': {
+            RouteEntryFields: 'Fields',
+        },
+        './search-ui': { searchUi: {} },
         './layout-animations': {},
         './search-glass-shell': { SearchGlassShell: 'GlassShell' },
         './duo-rail-icons': { getDuoRailIcon: () => undefined },
     };
     mocks['./advanced-route-settings-controls'] = loadModule(
         '../advanced-route-settings-controls.js',
+        mocks,
+    );
+    mocks['./route-option-card'] = loadModule('../route-option-card.js', mocks);
+    mocks['./route-preview-card'] = loadModule(
+        '../../../packages/mobile-ui/route-preview-card.js',
+        mocks,
+    );
+    mocks['../../packages/mobile-ui/route-preview'] = loadModule(
+        '../../../packages/mobile-ui/route-preview.js',
         mocks,
     );
     const { DirectionsRouteSheet } = loadModule(
@@ -211,6 +230,92 @@ test('Duo directions keep one working submit button inside the scrollable form',
             true,
         );
     }
+});
+
+test('route preview keeps its close action in the wide iPad or Duo pane', () => {
+    for (const [os, isPad, duo, width, closeId] of [
+        ['ios', false, false, 402, null],
+        ['ios', true, false, 1024, 'tablet-route-choices-close-button'],
+        ['android', false, true, 982, 'directions-route-back-button'],
+        ['android', false, true, 466, null],
+    ]) {
+        const { control, context, render } = createSheetHarness(
+            'directional',
+            false,
+            duo,
+            width,
+            { OS: os, isPad },
+        );
+        let closed = false;
+        context.handleDirectionsModeDismiss = () => {
+            closed = true;
+        };
+        const close = render().filter(
+            (node) =>
+                node.props.accessibilityLabel === 'Back from route choices',
+        );
+        assert.equal(close.length, closeId ? 1 : 0);
+        if (closeId) {
+            control(closeId).onPress();
+            assert.equal(closed, true);
+        }
+    }
+});
+
+test('DAF route preview keeps camera details and acts on the selected route', () => {
+    const { control, context } = createSheetHarness();
+    const route = context.directionsRoute;
+    route.options = [
+        { routeKey: 'ideal', duration: 360, distance: 650, nodeCount: 0 },
+        { routeKey: 'direct', duration: 300, distance: 600, nodeCount: 2 },
+    ];
+    const actions = [];
+    context.handleDirectionsRouteSelect = (id) => {
+        route.selectedRouteKey = id;
+    };
+    context.handleStartDriving = () =>
+        actions.push(['start', route.selectedRouteKey]);
+    context.handleRouteExportPress = () =>
+        actions.push(['export', route.selectedRouteKey]);
+
+    assert.equal(
+        control('directions-route-option-ideal').accessibilityState.selected,
+        true,
+    );
+    assert.equal(
+        control('directions-route-option-ideal-camera-count').children,
+        'No cameras',
+    );
+    assert.equal(
+        control('directions-route-option-direct-camera-count').children,
+        '2 cameras',
+    );
+    assert.equal(control('directions-route-export-button'), undefined);
+    control('directions-route-option-direct').onPress();
+    assert.equal(
+        control('directions-route-option-direct').accessibilityLabel,
+        'Fastest Route, 5 min, 600 m',
+    );
+    assert.equal(
+        control('directions-route-option-direct').accessibilityState.selected,
+        true,
+    );
+    assert.equal(
+        control('directions-route-option-ideal-selected-badge'),
+        undefined,
+    );
+    context.routeExportIsAvailable = true;
+    control('directions-route-export-button').onPress();
+    control('directions-route-start-driving-button').onPress();
+    assert.deepEqual(actions, [
+        ['export', 'direct'],
+        ['start', 'direct'],
+    ]);
+    context.directionsRouteIsLoading = true;
+    assert.equal(
+        control('directions-route-start-driving-button').disabled,
+        true,
+    );
 });
 
 test('renders accessible shape choices and applies circular mode with the other settings', () => {

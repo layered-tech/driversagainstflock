@@ -1,11 +1,1 @@
-export function getAutoPlayMapGestureCallbacks({
-    onPanningInterfaceChanged,
-    onPan,
-    onZoomGesture,
-}) {
-    return {
-        onDidChangePanningInterface: onPanningInterfaceChanged,
-        onDidPan: onPan,
-        onDidUpdateZoomGestureWithCenter: onZoomGesture,
-    };
-}
+export * from '../packages/automotive/map-gesture-callbacks.js';
