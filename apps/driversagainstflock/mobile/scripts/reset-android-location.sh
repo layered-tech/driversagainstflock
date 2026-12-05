@@ -1,0 +1,1 @@
+../../../../packages/mobile-app/scripts/reset-android-location.sh

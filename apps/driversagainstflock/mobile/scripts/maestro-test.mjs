@@ -1,0 +1,1 @@
+../../../../packages/mobile-app/scripts/maestro-test.mjs

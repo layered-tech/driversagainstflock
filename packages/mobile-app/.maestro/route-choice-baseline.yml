@@ -1,0 +1,70 @@
+appId: "${typeof MAESTRO_APP_ID === 'undefined' ? 'com.anonymous.drivefree.dev' : MAESTRO_APP_ID}"
+name: Saved place and two-route driving baseline
+tags:
+  - map
+  - directions
+---
+- launchApp:
+    stopApp: false
+    permissions:
+      all: allow
+- runFlow: subflows/dismiss-first-launch-support.yml
+- setLocation:
+    latitude: 43.12152
+    longitude: -88.24447
+- openLink: '${typeof MAESTRO_SCHEME === "undefined" ? "driversagainstflock" : MAESTRO_SCHEME}://e2e-mocks'
+- runFlow: subflows/return-to-explore.yml
+- tapOn:
+    id: 'start-free-drive-button'
+- extendedWaitUntil:
+    visible:
+      id: 'map-search-input-driving'
+    timeout: 30000
+- takeScreenshot: baseline-free-drive
+- tapOn:
+    id: 'exit-free-drive-button'
+- extendedWaitUntil:
+    visible:
+      id: 'map-search-input-map'
+    timeout: 30000
+- runFlow: subflows/search-for-baseline-junction.yml
+- runFlow:
+    when:
+      visible: 'Add place to favorites'
+    commands:
+      - tapOn: 'Add place to favorites'
+- assertVisible: 'Remove place from favorites'
+- takeScreenshot: baseline-saved-place
+- tapOn:
+    id: 'selected-place-get-directions-button'
+- extendedWaitUntil:
+    visible:
+      id: 'directions-route-option-ideal-selected-badge'
+    timeout: 60000
+- assertVisible:
+    id: 'directions-route-option-direct-camera-count'
+    text: '2 cameras'
+- assertVisible:
+    id: 'directions-route-option-ideal-camera-count'
+    text: 'No cameras'
+- takeScreenshot: baseline-private-route
+- tapOn:
+    id: 'directions-route-option-direct'
+- assertVisible:
+    id: 'directions-route-option-direct-selected-badge'
+- takeScreenshot: baseline-fastest-route
+- runFlow:
+    when:
+      true: ${typeof MAESTRO_BASELINE_DRIVE_ROUTE !== 'undefined' && MAESTRO_BASELINE_DRIVE_ROUTE === 'private'}
+    commands:
+      - tapOn:
+          id: 'directions-route-option-ideal'
+      - assertVisible:
+          id: 'directions-route-option-ideal-selected-badge'
+- tapOn:
+    id: 'directions-route-start-driving-button'
+- extendedWaitUntil:
+    visible:
+      id: 'driving-cancel-route-button'
+    timeout: 30000
+- takeScreenshot: baseline-guided-drive

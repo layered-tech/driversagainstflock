@@ -1,0 +1,8 @@
+{
+    "name": "Drivers Against Flock",
+    "shortName": "DAF",
+    "slug": "driversagainstflock",
+    "scheme": "driversagainstflock",
+    "androidPackage": "com.anonymous.drivefree",
+    "developmentPackage": "com.anonymous.drivefree.dev"
+}

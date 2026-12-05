@@ -7,7 +7,9 @@
         "./route-preview": "./route-preview.js",
         "./route-preview-card": "./route-preview-card.js",
         "./theme": "./theme.cjs",
-        "./search/*": "./search/*.js"
+        "./search/*": "./search/*.js",
+        "./palette": "./palette.cjs",
+        "./daf-palette": "./palette.cjs"
     },
     "peerDependencies": {
         "nativewind": "^4.2.7",

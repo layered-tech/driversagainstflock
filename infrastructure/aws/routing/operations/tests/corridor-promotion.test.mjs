@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { execFileSync } from 'node:child_process';
-import { baselineCorridorWays } from '../../../../../apps/daf/components/map/__tests__/fixtures/road-corridor-compatibility.mjs';
+import { baselineCorridorWays } from '../../../../../apps/driversagainstflock/mobile/components/map/__tests__/fixtures/road-corridor-compatibility.mjs';
 import {
     awsStore,
     POINTER_KEY,

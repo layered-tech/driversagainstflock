@@ -1,0 +1,66 @@
+appId: "${typeof MAESTRO_APP_ID === 'undefined' ? 'com.anonymous.drivefree.dev' : MAESTRO_APP_ID}"
+name: Contribution Tour Signed Out Entry
+tags:
+  - contribute
+  - contribute-tour
+  - map
+---
+- runFlow:
+    file: subflows/contribute-tour-setup.yml
+    env:
+      CONTRIBUTE_AUTH: '0'
+- runFlow:
+    file: subflows/contribute-tour-tip.yml
+    env:
+      TOUR_STEP: start
+      TOUR_TITLE: Your first contribution
+- assertVisible:
+    id: 'contribute-account-card-signed-out'
+- assertVisible:
+    id: 'contribute-sign-in-button'
+- assertNotVisible:
+    id: 'contribute-start-editing-button'
+- assertNotVisible:
+    id: 'contribute-placement-sheet'
+- assertNotVisible:
+    id: 'contribute-tour-placement-map'
+
+# Closing and reopening the sheet retains the dismissed sign-in guidance.
+- tapOn:
+    point: '10%,15%'
+    retryTapIfNoChange: false
+- assertNotVisible:
+    id: 'contribute-start-sheet'
+- tapOn:
+    id: 'map-contribute-button'
+    retryTapIfNoChange: false
+- assertVisible:
+    id: 'contribute-account-card-signed-out'
+- assertNotVisible:
+    id: 'contribute-tour-start'
+
+# Inject the same fixture as the other flows rather than opening real OAuth.
+- openLink: '${typeof MAESTRO_SCHEME === "undefined" ? "driversagainstflock" : MAESTRO_SCHEME}://e2e-mocks?auth=1'
+- extendedWaitUntil:
+    visible:
+      id: 'contribute-account-card-signed-in'
+    timeout: 10000
+- assertNotVisible:
+    id: 'contribute-tour-start'
+- tapOn:
+    id: 'contribute-start-editing-button'
+    retryTapIfNoChange: false
+- runFlow:
+    file: subflows/contribute-tour-tip.yml
+    env:
+      TOUR_STEP: placement-map
+      TOUR_TITLE: Find the camera’s exact location
+- runFlow:
+    file: subflows/contribute-tour-tip.yml
+    env:
+      TOUR_STEP: placement
+      TOUR_TITLE: Put the camera in the right place
+- assertVisible:
+    id: 'contribute-placement-sheet'
+- assertNotVisible:
+    id: 'contribute-tour-camera-details'
