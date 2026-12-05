@@ -1,0 +1,730 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "01 · Map home",
+      "page": "phone",
+      "radius": 44
+    },
+    {
+      "file": "Phone-02-Search.dc.html",
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "02 · Search",
+      "page": "phone",
+      "radius": 44
+    },
+    {
+      "file": "Phone-03-SetWork.dc.html",
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "03 · Set Work",
+      "page": "phone",
+      "radius": 44
+    },
+    {
+      "file": "Phone-04-PlaceBusiness.dc.html",
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "04 · Place details, business",
+      "page": "phone",
+      "radius": 44
+    },
+    {
+      "file": "Phone-05-PlaceHome.dc.html",
+      "x": 1880,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "05 · Place details, residential",
+      "page": "phone",
+      "radius": 44
+    },
+    {
+      "file": "Phone-06-Directions.dc.html",
+      "x": 0,
+      "y": 1244,
+      "w": 390,
+      "h": 844,
+      "title": "06 · Directions form",
+      "page": "phone",
+      "is_interactive": true,
+      "radius": 44
+    },
+    {
+      "file": "Phone-07-Routes.dc.html",
+      "x": 470,
+      "y": 1244,
+      "w": 390,
+      "h": 844,
+      "title": "07 · Route comparison",
+      "page": "phone",
+      "is_interactive": true,
+      "radius": 44
+    },
+    {
+      "file": "Phone-08-Navigation.dc.html",
+      "x": 940,
+      "y": 1244,
+      "w": 390,
+      "h": 844,
+      "title": "08 · Active navigation",
+      "page": "phone",
+      "is_interactive": true,
+      "radius": 44
+    },
+    {
+      "file": "Phone-09-StepPreview.dc.html",
+      "x": 1410,
+      "y": 1244,
+      "w": 390,
+      "h": 844,
+      "title": "09 · Step preview",
+      "page": "phone",
+      "is_interactive": true,
+      "radius": 44
+    },
+    {
+      "file": "Phone-10-Support.dc.html",
+      "x": 0,
+      "y": 2488,
+      "w": 390,
+      "h": 844,
+      "title": "10 · Support, first launch",
+      "page": "phone",
+      "radius": 44
+    },
+    {
+      "file": "Phone-11-NoLocation.dc.html",
+      "x": 470,
+      "y": 2488,
+      "w": 390,
+      "h": 844,
+      "title": "11 · No-location fallback",
+      "page": "phone",
+      "radius": 44
+    },
+    {
+      "file": "Phone-12-MapSettings.dc.html",
+      "x": 940,
+      "y": 2488,
+      "w": 390,
+      "h": 844,
+      "title": "12 · Map settings",
+      "page": "phone",
+      "radius": 44
+    },
+    {
+      "file": "Phone-13-Drawer.dc.html",
+      "x": 0,
+      "y": 3732,
+      "w": 390,
+      "h": 844,
+      "title": "13 · Drawer",
+      "page": "phone",
+      "radius": 44
+    },
+    {
+      "file": "Phone-14-About.dc.html",
+      "x": 470,
+      "y": 3732,
+      "w": 390,
+      "h": 844,
+      "title": "14 · About & legal",
+      "page": "phone",
+      "radius": 44
+    },
+    {
+      "file": "Phone-15-FAQ.dc.html",
+      "x": 940,
+      "y": 3732,
+      "w": 390,
+      "h": 844,
+      "title": "15 · FAQ",
+      "page": "phone",
+      "is_interactive": true,
+      "radius": 44
+    },
+    {
+      "file": "Phone-16-Privacy.dc.html",
+      "x": 1410,
+      "y": 3732,
+      "w": 390,
+      "h": 844,
+      "title": "16 · Privacy Policy",
+      "page": "phone",
+      "is_interactive": true,
+      "radius": 44
+    },
+    {
+      "file": "Phone-17-Terms.dc.html",
+      "x": 1880,
+      "y": 3732,
+      "w": 390,
+      "h": 844,
+      "title": "17 · Terms of Use",
+      "page": "phone",
+      "is_interactive": true,
+      "radius": 44
+    },
+    {
+      "file": "Phone-18-SupportPage.dc.html",
+      "x": 2350,
+      "y": 3732,
+      "w": 390,
+      "h": 844,
+      "title": "18 · Support",
+      "page": "phone",
+      "radius": 44
+    },
+    {
+      "file": "Fold-01-MapHome.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 800,
+      "h": 844,
+      "title": "01 · Map home",
+      "page": "foldable",
+      "radius": 22
+    },
+    {
+      "file": "Fold-02-Search.dc.html",
+      "x": 880,
+      "y": 0,
+      "w": 800,
+      "h": 844,
+      "title": "02 · Search",
+      "page": "foldable",
+      "radius": 22
+    },
+    {
+      "file": "Fold-03-SetWork.dc.html",
+      "x": 1760,
+      "y": 0,
+      "w": 800,
+      "h": 844,
+      "title": "03 · Set Work",
+      "page": "foldable",
+      "radius": 22
+    },
+    {
+      "file": "Fold-04-PlaceBusiness.dc.html",
+      "x": 2640,
+      "y": 0,
+      "w": 800,
+      "h": 844,
+      "title": "04 · Place details, business",
+      "page": "foldable",
+      "radius": 22
+    },
+    {
+      "file": "Fold-05-PlaceHome.dc.html",
+      "x": 3520,
+      "y": 0,
+      "w": 800,
+      "h": 844,
+      "title": "05 · Place details, residential",
+      "page": "foldable",
+      "radius": 22
+    },
+    {
+      "file": "Fold-06-Directions.dc.html",
+      "x": 0,
+      "y": 1244,
+      "w": 800,
+      "h": 844,
+      "title": "06 · Directions form",
+      "page": "foldable",
+      "is_interactive": true,
+      "radius": 22
+    },
+    {
+      "file": "Fold-07-Routes.dc.html",
+      "x": 880,
+      "y": 1244,
+      "w": 800,
+      "h": 844,
+      "title": "07 · Route comparison",
+      "page": "foldable",
+      "is_interactive": true,
+      "radius": 22
+    },
+    {
+      "file": "Fold-08-Navigation.dc.html",
+      "x": 1760,
+      "y": 1244,
+      "w": 800,
+      "h": 844,
+      "title": "08 · Active navigation",
+      "page": "foldable",
+      "is_interactive": true,
+      "radius": 22
+    },
+    {
+      "file": "Fold-09-StepPreview.dc.html",
+      "x": 2640,
+      "y": 1244,
+      "w": 800,
+      "h": 844,
+      "title": "09 · Step preview",
+      "page": "foldable",
+      "is_interactive": true,
+      "radius": 22
+    },
+    {
+      "file": "Fold-10-Support.dc.html",
+      "x": 0,
+      "y": 2488,
+      "w": 800,
+      "h": 844,
+      "title": "10 · Support, first launch",
+      "page": "foldable",
+      "radius": 22
+    },
+    {
+      "file": "Fold-11-NoLocation.dc.html",
+      "x": 880,
+      "y": 2488,
+      "w": 800,
+      "h": 844,
+      "title": "11 · No-location fallback",
+      "page": "foldable",
+      "radius": 22
+    },
+    {
+      "file": "Fold-12-MapSettings.dc.html",
+      "x": 1760,
+      "y": 2488,
+      "w": 800,
+      "h": 844,
+      "title": "12 · Map settings",
+      "page": "foldable",
+      "radius": 22
+    },
+    {
+      "file": "Tablet-01-MapHome.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1194,
+      "h": 834,
+      "title": "01 · Map home",
+      "page": "tablet",
+      "radius": 20
+    },
+    {
+      "file": "Tablet-02-Search.dc.html",
+      "x": 1274,
+      "y": 0,
+      "w": 1194,
+      "h": 834,
+      "title": "02 · Search",
+      "page": "tablet",
+      "radius": 20
+    },
+    {
+      "file": "Tablet-03-SetWork.dc.html",
+      "x": 2548,
+      "y": 0,
+      "w": 1194,
+      "h": 834,
+      "title": "03 · Set Work",
+      "page": "tablet",
+      "radius": 20
+    },
+    {
+      "file": "Tablet-04-PlaceBusiness.dc.html",
+      "x": 3822,
+      "y": 0,
+      "w": 1194,
+      "h": 834,
+      "title": "04 · Place details, business",
+      "page": "tablet",
+      "radius": 20
+    },
+    {
+      "file": "Tablet-05-PlaceHome.dc.html",
+      "x": 5096,
+      "y": 0,
+      "w": 1194,
+      "h": 834,
+      "title": "05 · Place details, residential",
+      "page": "tablet",
+      "radius": 20
+    },
+    {
+      "file": "Tablet-06-Directions.dc.html",
+      "x": 0,
+      "y": 1234,
+      "w": 1194,
+      "h": 834,
+      "title": "06 · Directions form",
+      "page": "tablet",
+      "is_interactive": true,
+      "radius": 20
+    },
+    {
+      "file": "Tablet-07-Routes.dc.html",
+      "x": 1274,
+      "y": 1234,
+      "w": 1194,
+      "h": 834,
+      "title": "07 · Route comparison",
+      "page": "tablet",
+      "is_interactive": true,
+      "radius": 20
+    },
+    {
+      "file": "Tablet-08-Navigation.dc.html",
+      "x": 2548,
+      "y": 1234,
+      "w": 1194,
+      "h": 834,
+      "title": "08 · Active navigation",
+      "page": "tablet",
+      "is_interactive": true,
+      "radius": 20
+    },
+    {
+      "file": "Tablet-09-StepPreview.dc.html",
+      "x": 3822,
+      "y": 1234,
+      "w": 1194,
+      "h": 834,
+      "title": "09 · Step preview",
+      "page": "tablet",
+      "is_interactive": true,
+      "radius": 20
+    },
+    {
+      "file": "Tablet-10-Support.dc.html",
+      "x": 0,
+      "y": 2468,
+      "w": 1194,
+      "h": 834,
+      "title": "10 · Support, first launch",
+      "page": "tablet",
+      "radius": 20
+    },
+    {
+      "file": "Tablet-11-NoLocation.dc.html",
+      "x": 1274,
+      "y": 2468,
+      "w": 1194,
+      "h": 834,
+      "title": "11 · No-location fallback",
+      "page": "tablet",
+      "radius": 20
+    },
+    {
+      "file": "Tablet-12-MapSettings.dc.html",
+      "x": 2548,
+      "y": 2468,
+      "w": 1194,
+      "h": 834,
+      "title": "12 · Map settings",
+      "page": "tablet",
+      "radius": 20
+    },
+    {
+      "file": "Duo-01-MapHome.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 466,
+      "h": 678,
+      "title": "01 · Map home",
+      "page": "duo",
+      "radius": 30
+    },
+    {
+      "file": "Duo-02-Search.dc.html",
+      "x": 546,
+      "y": 0,
+      "w": 466,
+      "h": 678,
+      "title": "02 · Search",
+      "page": "duo",
+      "radius": 30
+    },
+    {
+      "file": "Duo-03-SetWork.dc.html",
+      "x": 1092,
+      "y": 0,
+      "w": 466,
+      "h": 678,
+      "title": "03 · Set Work",
+      "page": "duo",
+      "radius": 30
+    },
+    {
+      "file": "Duo-04-PlaceBusiness.dc.html",
+      "x": 1638,
+      "y": 0,
+      "w": 466,
+      "h": 678,
+      "title": "04 · Place details, business",
+      "page": "duo",
+      "radius": 30
+    },
+    {
+      "file": "Duo-05-PlaceHome.dc.html",
+      "x": 2184,
+      "y": 0,
+      "w": 466,
+      "h": 678,
+      "title": "05 · Place details, residential",
+      "page": "duo",
+      "radius": 30
+    },
+    {
+      "file": "Duo-06-Directions.dc.html",
+      "x": 0,
+      "y": 1078,
+      "w": 466,
+      "h": 678,
+      "title": "06 · Directions form",
+      "page": "duo",
+      "is_interactive": true,
+      "radius": 30
+    },
+    {
+      "file": "Duo-07-Routes.dc.html",
+      "x": 546,
+      "y": 1078,
+      "w": 466,
+      "h": 678,
+      "title": "07 · Route comparison",
+      "page": "duo",
+      "is_interactive": true,
+      "radius": 30
+    },
+    {
+      "file": "Duo-08-Navigation.dc.html",
+      "x": 1092,
+      "y": 1078,
+      "w": 466,
+      "h": 678,
+      "title": "08 · Active navigation",
+      "page": "duo",
+      "is_interactive": true,
+      "radius": 30
+    },
+    {
+      "file": "Duo-09-StepPreview.dc.html",
+      "x": 1638,
+      "y": 1078,
+      "w": 466,
+      "h": 678,
+      "title": "09 · Step preview",
+      "page": "duo",
+      "is_interactive": true,
+      "radius": 30
+    },
+    {
+      "file": "Duo-10-Support.dc.html",
+      "x": 0,
+      "y": 2156,
+      "w": 466,
+      "h": 678,
+      "title": "10 · Support, first launch",
+      "page": "duo",
+      "radius": 30
+    },
+    {
+      "file": "Duo-11-NoLocation.dc.html",
+      "x": 546,
+      "y": 2156,
+      "w": 466,
+      "h": 678,
+      "title": "11 · No-location fallback",
+      "page": "duo",
+      "radius": 30
+    },
+    {
+      "file": "Duo-12-MapSettings.dc.html",
+      "x": 1092,
+      "y": 2156,
+      "w": 466,
+      "h": 678,
+      "title": "12 · Map settings",
+      "page": "duo",
+      "radius": 30
+    },
+    {
+      "file": "SchematicMap.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 600,
+      "title": "Schematic map",
+      "page": "components"
+    }
+  ],
+  "annotations": [
+    {
+      "id": "phone-explore",
+      "x": 0,
+      "y": -240,
+      "w": 240,
+      "maxW": 2270,
+      "text": "Explore & search",
+      "kind": "title1",
+      "page": "phone"
+    },
+    {
+      "id": "phone-navigate",
+      "x": 0,
+      "y": 1004,
+      "w": 240,
+      "maxW": 1800,
+      "text": "Routing & navigation",
+      "kind": "title1",
+      "page": "phone"
+    },
+    {
+      "id": "phone-settings",
+      "x": 0,
+      "y": 2248,
+      "w": 240,
+      "maxW": 1330,
+      "text": "Onboarding & settings",
+      "kind": "title1",
+      "page": "phone"
+    },
+    {
+      "id": "phone-info",
+      "x": 0,
+      "y": 3492,
+      "w": 240,
+      "maxW": 2740,
+      "text": "Help & legal",
+      "kind": "title1",
+      "page": "phone"
+    },
+    {
+      "id": "foldable-explore",
+      "x": 0,
+      "y": -240,
+      "w": 240,
+      "maxW": 4320,
+      "text": "Explore & search",
+      "kind": "title1",
+      "page": "foldable"
+    },
+    {
+      "id": "foldable-navigate",
+      "x": 0,
+      "y": 1004,
+      "w": 240,
+      "maxW": 3440,
+      "text": "Routing & navigation",
+      "kind": "title1",
+      "page": "foldable"
+    },
+    {
+      "id": "foldable-settings",
+      "x": 0,
+      "y": 2248,
+      "w": 240,
+      "maxW": 2560,
+      "text": "Onboarding & settings",
+      "kind": "title1",
+      "page": "foldable"
+    },
+    {
+      "id": "tablet-explore",
+      "x": 0,
+      "y": -240,
+      "w": 240,
+      "maxW": 6290,
+      "text": "Explore & search",
+      "kind": "title1",
+      "page": "tablet"
+    },
+    {
+      "id": "tablet-navigate",
+      "x": 0,
+      "y": 994,
+      "w": 240,
+      "maxW": 5016,
+      "text": "Routing & navigation",
+      "kind": "title1",
+      "page": "tablet"
+    },
+    {
+      "id": "tablet-settings",
+      "x": 0,
+      "y": 2228,
+      "w": 240,
+      "maxW": 3742,
+      "text": "Onboarding & settings",
+      "kind": "title1",
+      "page": "tablet"
+    },
+    {
+      "id": "duo-explore",
+      "x": 0,
+      "y": -240,
+      "w": 240,
+      "maxW": 2650,
+      "text": "Explore & search",
+      "kind": "title1",
+      "page": "duo"
+    },
+    {
+      "id": "duo-navigate",
+      "x": 0,
+      "y": 838,
+      "w": 240,
+      "maxW": 2104,
+      "text": "Routing & navigation",
+      "kind": "title1",
+      "page": "duo"
+    },
+    {
+      "id": "duo-settings",
+      "x": 0,
+      "y": 1916,
+      "w": 240,
+      "maxW": 1558,
+      "text": "Onboarding & settings",
+      "kind": "title1",
+      "page": "duo"
+    }
+  ],
+  "launch": {
+    "view": "canvas",
+    "page": "phone"
+  },
+  "pages": [
+    {
+      "id": "phone",
+      "name": "Phone"
+    },
+    {
+      "id": "foldable",
+      "name": "Foldable"
+    },
+    {
+      "id": "tablet",
+      "name": "Tablet"
+    },
+    {
+      "id": "duo",
+      "name": "Duo"
+    },
+    {
+      "id": "components",
+      "name": "Components"
+    }
+  ]
+}

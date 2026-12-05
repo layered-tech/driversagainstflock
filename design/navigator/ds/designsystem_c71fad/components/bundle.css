@@ -1,0 +1,152 @@
+@import url("https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Hanken+Grotesk:ital,wght@0,300..800;1,400..600&family=JetBrains+Mono:wght@400;500;600;700&display=swap");
+
+/* ── styles.css ── */
+/* ── tokens/fonts.css ── */
+/* ============================================================
+   DAF Neutral — Webfonts
+   Geist (display + headings) · Hanken Grotesk (UI/body) · JetBrains Mono (data)
+   Served from Google Fonts CDN. Swap to self-hosted .woff2 for production.
+   ============================================================ */
+
+
+
+/* ── styles.css ── */
+
+/* ── tokens/colors.css ── */
+/* ============================================================
+   DAF Neutral — Color tokens
+   Light + Dark. Default is LIGHT. Force a theme with
+   [data-theme="light"] / [data-theme="dark"] on any ancestor;
+   with no attribute, the OS preference is honored.
+
+   Base ramps are theme-independent. Semantic aliases flip.
+   Components reference ONLY semantic aliases, never raw ramps,
+   so the whole UI themes from this one file.
+   ============================================================ */
+
+:root {
+}
+
+/* ============================================================
+   LIGHT THEME (default)
+   ============================================================ */
+:root,
+[data-theme="light"] {
+  color-scheme: light; /* @kind shadow */
+}
+
+/* ============================================================
+   DARK THEME — explicit opt-in; works at :root or on any subtree
+   ============================================================ */
+[data-theme="dark"] {
+  color-scheme: dark; /* @kind shadow */
+}
+
+/* Speed-limit sign is a real-world white sign — fixed in both themes.
+   Live read-out is gray at/under the limit, hardening to black when over. */
+:root {   /* read-out text + ring, over limit */
+}
+
+/* ── styles.css ── */
+
+/* ── tokens/typography.css ── */
+/* ============================================================
+   DAF Neutral — Typography tokens
+   Geist (display/headings) · Hanken Grotesk (UI/body) · JetBrains Mono (data)
+   ============================================================ */
+
+:root { /* @kind font */
+
+  /* Type scale (size / line-height) */
+  --fs-display-xl: 76px;  --lh-display-xl: 1.02; /* @kind font */
+  --fs-display-lg: 56px;  --lh-display-lg: 1.04; /* @kind font */
+  --fs-display-md: 42px;  --lh-display-md: 1.08; /* @kind font */
+  --fs-h1:         32px;  --lh-h1:         1.12; /* @kind font */
+  --fs-h2:         26px;  --lh-h2:         1.16; /* @kind font */
+  --fs-h3:         21px;  --lh-h3:         1.22; /* @kind font */
+  --fs-title:      18px;  --lh-title:      1.3; /* @kind font */
+  --fs-body-lg:    17px;  --lh-body-lg:    1.5; /* @kind font */
+  --fs-body:       15px;  --lh-body:       1.5; /* @kind font */
+  --fs-body-sm:    13px;  --lh-body-sm:    1.45; /* @kind font */
+  --fs-caption:    12px;  --lh-caption:    1.35; /* @kind font */
+  --fs-label:      11px;  --lh-label:      1.2; /* @kind font */
+  --ls-body:    0em; /* @kind font */
+  --ls-label:   0.06em; /* @kind font */
+
+  /* Numeric / data readouts (speed, ETA, distance) */
+  --num-feature: "tnum" 1, "lnum" 1; /* @kind font */
+}
+
+/* ── styles.css ── */
+
+/* ── tokens/spacing.css ── */
+/* ============================================================
+   DAF Neutral — Spacing & layout tokens
+   4px base grid. Tuned tight: dense, command-surface rhythm —
+   floating UI should feel compact, not airy.
+   ============================================================ */
+
+:root {   /* bottom-sheet grabber width */
+
+  /* Content widths */
+  --width-prose:   66ch;
+}
+
+/* ── styles.css ── */
+
+/* ── tokens/radius.css ── */
+/* ============================================================
+   DAF Neutral — Radius, borders & blur
+   (Elevation/shadow tokens live in colors.css — they're theme-aware.)
+
+   Radii are a deliberate, visible ladder. Each step maps to a role:
+     xs   chips of metadata, swatches, inline tags
+     sm   inputs, small controls, icon tiles
+     md   route cards, list rows, banners
+     lg   default card / panel
+     xl   hero panels, large surfaces
+     2xl  marketing blocks, modal shells
+     pill fully-round: buttons, toggles, search, badges
+   ============================================================ */
+
+:root {     /* @kind other */
+}
+
+/* ── styles.css ── */
+
+/* ── tokens/motion.css ── */
+/* ============================================================
+   DAF Neutral — Motion tokens
+   Calm and grounded. Quick feedback, gentle sheets. No bounce
+   on anything safety-critical.
+   ============================================================ */
+
+:root { /* @kind other */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-instant: 0ms; /* @kind other */
+    --dur-fast: 0ms; /* @kind other */
+    --dur-base: 0ms; /* @kind other */
+    --dur-slow: 0ms; /* @kind other */
+    --dur-sheet: 0ms; /* @kind other */
+    --press-scale: 1; /* @kind other */
+  }
+}
+
+/* ── styles.css ── */
+
+
+/* ── tokens/fonts.css ── */
+
+/* ── tokens/colors.css ── */
+
+/* ── tokens/typography.css ── */
+
+/* ── tokens/spacing.css ── */
+
+/* ── tokens/radius.css ── */
+
+/* ── tokens/motion.css ── */
+

@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8"><style data-dc-design-system-vars>@layer{:root{--green-050:#eef4f0;--green-100:#dbe8e0;--green-200:#bcd4c6;--green-300:#9bbdaa;--green-400:#82ab94;--green-500:#6f9c83;--green-600:#5a856e;--green-700:#456854;--green-800:#344f40;--green-900:#25392e;--ink-950:#0e0e0d;--ink-900:#151514;--ink-850:#1b1b1a;--ink-800:#20201f;--ink-700:#2e2e2c;--ink-600:#434340;--ink-500:#646460;--ink-400:#8c8c87;--ink-300:#b1b1ac;--ink-200:#d4d4cf;--ink-100:#e9e9e5;--ink-075:#f1f1ee;--ink-050:#f6f6f4;--white:#ffffff;--azure-500:#5c84ae;--azure-600:#4a6f96;--azure-100:#dde6f0;--alert-500:#b5564c;--alert-600:#9b463d;--alert-100:#f3dedb;--amber-500:#c9a15a;--amber-600:#ad8644;--amber-100:#f3e9d3;--violet-500:#8b7fb0;--violet-600:#736797;--brand:#6f9c83;--brand-hover:#82ab94;--brand-press:#5a856e;--brand-contrast:#0e0e0d;--success:#6f9c83;--warning:#c9a15a;--danger:#b5564c;--info:#5c84ae;--focus-ring:#82ab94;--map-land:#ecece8;--map-land-alt:#e3e3df;--map-park:#e1e8dc;--map-water:#cfdbe3;--map-road:#ffffff;--map-road-minor:#f5f5f2;--map-ink:#646460;--surface-page:#f6f6f4;--surface-card:#ffffff;--surface-card-alt:#f1f1ee;--surface-raised:#ffffff;--surface-sheet:#ffffff;--surface-glass:#ffffffcc;--surface-glass-2:#ffffffeb;--surface-marker:#ffffff;--surface-inverse:#0e0e0d;--text-primary:#151514;--text-secondary:#52524e;--text-tertiary:#6e6e69;--text-disabled:#b1b1ac;--text-inverse:#f6f6f4;--text-brand:#456854;--text-ink:#151514;--text-ink-soft:#52524e;--text-ink-faint:#6e6e69;--border:#e9e9e5;--border-light:#e9e9e5;--border-strong:#d4d4cf;--border-glass:#0e0e0d1a;--border-glass-2:#0e0e0d0f;--brand-soft:#eef4f0;--route-fast:#5c84ae;--route-fast-casing:#ffffff;--route-private:#6f9c83;--route-private-casing:#ffffff;--route-inactive:#b1b1ac;--marker-alpr:#b5564c;--marker-alpr-glow:#b5564c8c;--marker-cone:#b5564c4d;--marker-cone-edge:#b5564c8c;--marker-place:#333331;--marker-place-ink:#ffffff;--marker-destination:#8b7fb0;--marker-user:#6f9c83;--marker-user-halo:#6f9c8338;--marker-user-cone:#6f9c8352;--marker-user-cone-edge:#6f9c8399;--node-monitored:#c9a15a;--marker-police:#5c84ae;--marker-police-glow:#5c84ae80;--speed-ok:#646460;--speed-limit-ring:#8c8c87;--speed-over:#151514;--shadow-float:0 1px 2px rgba(14,14,13,0.14), 0 6px 22px rgba(14,14,13,0.16);--shadow-card:0 1px 2px rgba(14,14,13,0.06), 0 6px 20px rgba(14,14,13,0.08);--shadow-sheet:0 -8px 40px rgba(14,14,13,0.20);--shadow-marker:0 3px 10px rgba(14,14,13,0.30);--shadow-focus:0 0 0 3px rgba(130,171,148,0.40);--ring-glass:inset 0 0 0 1px rgba(14,14,13,0.04);--space-0:0;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-7:32px;--space-8:40px;--space-9:48px;--space-10:64px;--space-11:80px;--space-12:96px;--space-13:128px;--hit-min:44px;--hit-comfy:46px;--hit-large:52px;--gutter-screen:12px;--gap-stack:8px;--sheet-grab:32px;--width-content:1180px;--width-wide:1320px;--radius-xs:6px;--radius-sm:10px;--radius-md:14px;--radius-lg:18px;--radius-xl:24px;--radius-2xl:32px;--radius-pill:999px;--radius-sheet:22px;--dur-instant:90ms;--dur-fast:140ms;--dur-base:220ms;--dur-slow:320ms;--dur-sheet:420ms;--ease-standard:cubic-bezier(0.2, 0.8, 0.2, 1);--ease-exit:cubic-bezier(0.4, 0, 1, 1);--ease-sheet:cubic-bezier(0.32, 0.72, 0, 1);--ease-soft:cubic-bezier(0.33, 1, 0.68, 1);--fw-light:300;--fw-regular:400;--fw-medium:500;--fw-semibold:600;--fw-bold:700;--fw-extra:800;--ls-display:-0.02em;--ls-heading:-0.012em;--ls-mono:0.01em;--bw-hairline:1px;--bw-regular:1.5px;--bw-route:7px;--bw-casing:11px;--blur-glass:16px;--blur-soft:8px;--press-scale:0.97;--font-display:'Geist', 'Hanken Grotesk', system-ui, sans-serif;--font-ui:'Hanken Grotesk', system-ui, -apple-system, Segoe UI, sans-serif;--font-mono:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;--font-num-feature:"tnum" 1, "lnum" 1;--text-fs-display-xl:400 76px/1.02 var(--font-ui);--text-fs-display-lg:400 56px/1.04 var(--font-ui);--text-fs-display-md:400 42px/1.08 var(--font-ui);--text-fs-h1:400 32px/1.12 var(--font-ui);--text-fs-h2:400 26px/1.16 var(--font-ui);--text-fs-h3:400 21px/1.22 var(--font-ui);--text-fs-title:400 18px/1.3 var(--font-ui);--text-fs-body-lg:400 17px/1.5 var(--font-ui);--text-fs-body:400 15px/1.5 var(--font-ui);--text-fs-body-sm:400 13px/1.45 var(--font-ui);--text-fs-caption:400 12px/1.35 var(--font-ui);--text-fs-label:400 11px/1.2 var(--font-ui);}}</style>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Support, first launch (Phone)</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link href="theme.css" rel="stylesheet">
+<link href="ds/designsystem_c71fad/components/bundle.css" rel="stylesheet">
+<script src="ds/designsystem_c71fad/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&amp;family=Hanken+Grotesk:ital,wght@0,300..800;1,400..600&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+.osm-slb,.osm-slb *{box-sizing:content-box}
+.osm-chev{transition:transform var(--dur-base) var(--ease-standard)}
+button[aria-expanded="true"] .osm-chev{transform:rotate(180deg)}
+.osm-steps::-webkit-scrollbar{display:none}
+a{color:var(--text-brand)}a:hover{color:var(--green-600)}
+</style>
+</helmet>
+<div data-theme="{{ theme }}" style="position:relative; width:390px; height:844px; overflow:hidden; background:var(--surface-page); color:var(--text-primary); font-family:var(--font-ui);">
+<div style="position:absolute; inset:0;">
+<div style="position:relative; width:100%; height:100%; background:var(--surface-page); font-family:var(--font-ui); display:flex; flex-direction:column; padding:68px 22px 36px; overflow:hidden;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:22px;">
+              <div style="display:inline-flex; align-items:center; justify-content:center; width:58px; height:58px; border-radius:var(--radius-lg); background:var(--brand-soft); color:var(--text-brand);"><svg fill="none" height="28" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="display:block;" viewBox="0 0 24 24" width="28"><rect height="8" rx="2" ry="2" width="20" x="2" y="2"></rect><rect height="8" rx="2" ry="2" width="20" x="2" y="14"></rect><line x1="6" x2="6.01" y1="6" y2="6"></line><line x1="6" x2="6.01" y1="18" y2="18"></line></svg></div>
+              <span style="font-family:var(--font-mono); font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-tertiary);">One-time ask</span>
+            </div>
+            <h2 style="font-family:var(--font-display); font-weight:700; font-size:var(--fs-h1); letter-spacing:var(--ls-heading); margin:0 0 12px; line-height:1.15;">Your routes stay ours to run</h2>
+            <p style="font-size:var(--fs-body-lg); line-height:var(--lh-body-lg); color:var(--text-secondary); margin:0 0 18px;">We keep our own synced copy of OpenStreetMap and run a private GraphHopper routing server. Your routes stay on our servers — but servers aren't free.</p>
+
+            <div style="display:flex; align-items:center; gap:14px; padding:14px 16px; border:1px solid var(--border); background:var(--surface-card); border-radius:var(--radius-lg); margin-bottom:18px;">
+              <div style="flex:0 0 auto;">
+                <div style="font-family:var(--font-mono); font-weight:700; font-size:28px; letter-spacing:-0.02em; line-height:1; color:var(--text-primary);">~$200</div>
+                <div style="font-size:var(--fs-caption); color:var(--text-tertiary); margin-top:4px;">USD / month</div>
+              </div>
+              <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:6px; font-size:13px; color:var(--text-secondary); line-height:1.35; border-left:1px solid var(--border); padding-left:14px;">
+                <div style="display:flex; align-items:center; gap:8px;"><span style="color:var(--text-brand); display:inline-flex;"><svg fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" style="display:block;" viewBox="0 0 24 24" width="14"><polyline points="20 6 9 17 4 12"></polyline></svg></span>OpenStreetMap data sync</div>
+                <div style="display:flex; align-items:center; gap:8px;"><span style="color:var(--text-brand); display:inline-flex;"><svg fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" style="display:block;" viewBox="0 0 24 24" width="14"><polyline points="20 6 9 17 4 12"></polyline></svg></span>Private GraphHopper routing</div>
+                <div style="display:flex; align-items:center; gap:8px;"><span style="color:var(--text-brand); display:inline-flex;"><svg fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" style="display:block;" viewBox="0 0 24 24" width="14"><polyline points="20 6 9 17 4 12"></polyline></svg></span>Google Places search</div>
+              </div>
+            </div>
+
+            <p style="font-size:var(--fs-body); line-height:var(--lh-body); color:var(--text-primary); margin:0 0 18px; font-weight:var(--fw-semibold); text-wrap:balance;">A few dollars from a few drivers covers it.</p>
+
+            <div style="flex:1;"></div>
+            <x-import component-from-global-scope="DesignSystem_c71fad.Button" full-width="{{ true }}" size="lg" variant="primary"><x-import component-from-global-scope="DesignSystem_c71fad.Icon" name="coffee" size="18"></x-import>Buy us a coffee</x-import>
+            <div style="height:8px;"></div>
+            <x-import component-from-global-scope="DesignSystem_c71fad.Button" full-width="{{ true }}" size="md" variant="ghost">Maybe later</x-import>
+            <p style="font-size:var(--fs-caption); color:var(--text-tertiary); text-align:center; margin:12px 0 0; line-height:1.4;">Opens Buy Me a Coffee in Safari. Any amount, one time or monthly. You can always find this later under Support.</p>
+          </div>
+</div>
+</div>
+</x-dc>
+<script data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":390,"height":844}}' type="text/x-dc">
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      theme: this.props.theme ?? 'light',
+      noop: () => {},
+      todOpts: [ { value: 'auto', label: 'Auto' }, { value: 'dawn', label: 'Dawn' }, { value: 'day', label: 'Day' }, { value: 'dusk', label: 'Dusk' }, { value: 'night', label: 'Night' } ],
+      tod: 'day',
+    };
+  }
+}
+</script>
+</body>
+</html>
