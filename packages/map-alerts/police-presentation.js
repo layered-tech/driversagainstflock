@@ -1,3 +1,4 @@
+import mobilePalette from '@shared/mobile-ui/palette';
 import {
     formatUpcomingAlertAge,
     formatUpcomingAlertDistance,
@@ -13,7 +14,7 @@ export function getPoliceDescription(alert) {
 }
 
 const defaultBadge = {
-    accentColor: '#2E8BFF',
+    accentColor: mobilePalette.azure500,
     icon: 'shield',
     iconBackgroundClassName: 'bg-ui-info/15 dark:bg-ui-info/20',
 };

@@ -1,0 +1,83 @@
+appId: "${typeof MAESTRO_APP_ID === 'undefined' ? 'com.anonymous.drivefree.dev' : MAESTRO_APP_ID}"
+name: Saved destination and intermediate stop
+tags:
+  - map
+  - directions
+---
+- launchApp:
+    stopApp: false
+    permissions:
+      all: allow
+- runFlow: subflows/dismiss-first-launch-support.yml
+- setLocation:
+    latitude: 43.12152
+    longitude: -88.24447
+- openLink: '${typeof MAESTRO_SCHEME === "undefined" ? "driversagainstflock" : MAESTRO_SCHEME}://e2e-mocks'
+- runFlow: subflows/return-to-explore.yml
+- runFlow: subflows/search-for-baseline-junction.yml
+- runFlow:
+    when:
+      visible: 'Add place to favorites'
+    commands:
+      - tapOn: 'Add place to favorites'
+- assertVisible: 'Remove place from favorites'
+- tapOn:
+    id: '(tablet-place-details-close-button|place-details-close-button)'
+- tapOn:
+    id: 'map-search-input-map'
+- tapOn:
+    id: 'map-search-favorites-location-.*-map'
+    text: 'Use Baseline Junction.*'
+- assertVisible:
+    id: 'selected-place-title'
+    text: 'Baseline Junction'
+- tapOn:
+    id: 'selected-place-get-directions-button'
+- extendedWaitUntil:
+    visible:
+      id: 'directions-route-start-driving-button'
+    timeout: 30000
+- tapOn:
+    id: '(tablet-route-choices-close-button|directions-route-back-button)'
+- assertVisible:
+    id: 'selected-place-title'
+    text: 'Baseline Junction'
+- tapOn:
+    id: '(tablet-place-details-close-button|place-details-close-button)'
+- tapOn:
+    id: 'map-search-directions-button-map'
+- tapOn:
+    id: 'map-directions-start-input-map'
+- tapOn:
+    id: 'map-directions-current-location-map'
+- tapOn: 'Add stop'
+- tapOn:
+    id: 'map-full-screen-search-input-map'
+- inputText: 'Pewaukee Road'
+- extendedWaitUntil:
+    visible:
+      id: 'map-directions-search-result-0-map'
+    timeout: 30000
+- tapOn:
+    id: 'map-directions-search-result-0-map'
+- tapOn:
+    id: 'map-directions-destination-input-map'
+- tapOn:
+    id: 'map-full-screen-search-input-map'
+- inputText: 'Baseline Junction'
+- extendedWaitUntil:
+    visible:
+      id: 'map-directions-search-result-0-map'
+    timeout: 30000
+- tapOn:
+    id: 'map-directions-search-result-0-map'
+- takeScreenshot: baseline-directions-with-stop
+- tapOn:
+    id: 'map-directions-submit-button-map'
+- extendedWaitUntil:
+    visible:
+      id: 'directions-route-option-direct-selected-badge'
+    timeout: 30000
+- assertNotVisible:
+    id: 'directions-route-option-ideal'
+- runFlow: subflows/return-to-explore.yml

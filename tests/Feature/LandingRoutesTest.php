@@ -936,7 +936,7 @@ test('map route choices and marker details can be visible together', function ()
 });
 
 test('expo route choices suppress place detail overlay controls', function () {
-    $mapScreen = file_get_contents(base_path('apps/daf/components/map-screen.js'));
+    $mapScreen = file_get_contents(base_path('apps/driversagainstflock/mobile/components/map-screen.js'));
     $placeDetailsMode = Str::between(
         $mapScreen,
         'const placeDetailsModeIsActive = Boolean(',

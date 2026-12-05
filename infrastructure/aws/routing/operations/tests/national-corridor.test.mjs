@@ -27,12 +27,12 @@ import {
     corridorRegion,
     createCorridorReleaseManager,
     validateCorridorCatalog,
-} from '../../../../../apps/daf/components/map/road-corridor-releases.js';
+} from '../../../../../apps/driversagainstflock/mobile/components/map/road-corridor-releases.js';
 import {
     loadPilotCorridor,
     selectCorridorTiles,
-} from '../../../../../apps/daf/components/map/road-corridor-pilot-core.js';
-import { createDirectedRoadGraph } from '../../../../../apps/daf/components/map/road-graph.js';
+} from '../../../../../apps/driversagainstflock/mobile/components/map/road-corridor-pilot-core.js';
+import { createDirectedRoadGraph } from '../../../../../apps/driversagainstflock/mobile/components/map/road-graph.js';
 
 const operationVersion = process.env.NATIONAL_CORRIDOR_TEST_VERSION ?? 'v1.4.0';
 const versionedOperationUrl = new URL(

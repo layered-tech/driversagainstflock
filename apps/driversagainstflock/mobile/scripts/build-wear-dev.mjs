@@ -1,0 +1,1 @@
+../../../../packages/wear-os/scripts/build-wear-dev.mjs

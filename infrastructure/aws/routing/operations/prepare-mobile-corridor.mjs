@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { validateCorridorCatalog } from '../../../../apps/daf/components/map/road-corridor-releases.js';
+import { validateCorridorCatalog } from '../../../../apps/driversagainstflock/mobile/components/map/road-corridor-releases.js';
 
 // Coverage must describe the actual extract, including holes, not its bounding box.
 export function prepareMobileCorridor(manifest, geometry) {

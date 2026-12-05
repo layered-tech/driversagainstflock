@@ -1,0 +1,285 @@
+appId: "${typeof MAESTRO_APP_ID === 'undefined' ? 'com.anonymous.drivefree.dev' : MAESTRO_APP_ID}"
+name: Map Layer Options Mocked
+tags:
+  - map
+  - layers
+---
+- setLocation:
+    latitude: 30.2672
+    longitude: -97.7431
+- launchApp:
+    clearState: true
+    stopApp: true
+    permissions:
+      all: allow
+- runFlow:
+    when:
+      true: ${typeof MAESTRO_EXPO_DEV_CLIENT_URL !== 'undefined' && MAESTRO_EXPO_DEV_CLIENT_URL.length > 0}
+    file: subflows/open-expo-dev-client-after-clear.yml
+- runFlow: subflows/dismiss-first-launch-support.yml
+- extendedWaitUntil:
+    visible:
+      id: 'map-search-input-map'
+    timeout: 120000
+- openLink: '${typeof MAESTRO_SCHEME === "undefined" ? "driversagainstflock" : MAESTRO_SCHEME}://e2e-mocks'
+- extendedWaitUntil:
+    visible:
+      id: 'map-layer-button'
+    timeout: 30000
+- extendedWaitUntil:
+    notVisible:
+      id: 'map-settings-sheet'
+    timeout: 1000
+
+- tapOn:
+    id: 'map-layer-button'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- extendedWaitUntil:
+    visible:
+      id: 'map-options-tour-police-reports'
+    timeout: 10000
+- tapOn:
+    id: 'map-options-tour-skip-police-reports'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- extendedWaitUntil:
+    notVisible:
+      id: 'map-options-tour-tooltip'
+    timeout: 10000
+# Reopen at the top: Android reports clipped, tour-scrolled controls as visible.
+- runFlow:
+    when:
+      notVisible:
+        id: 'map-settings-close-button'
+    commands:
+      - tapOn:
+          point: '50%,20%'
+          retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 0
+- runFlow:
+    when:
+      visible:
+        id: 'map-settings-close-button'
+    commands:
+      - tapOn:
+          id: 'map-settings-close-button'
+          retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 0
+- extendedWaitUntil:
+    notVisible:
+      id: 'map-settings-sheet'
+    timeout: 10000
+- tapOn:
+    id: 'map-layer-button'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- extendedWaitUntil:
+    visible:
+      id: 'map-settings-sheet'
+    timeout: 10000
+- assertVisible: 'Map settings'
+- takeScreenshot: ${MAESTRO_ARTIFACTS_DIR + '/daf-map-settings-open'}
+- assertVisible:
+    id: 'map-layer-option-standard'
+- assertVisible:
+    id: 'map-layer-option-standard-satellite'
+- assertVisible:
+    id: 'map-surveillance-markers-toggle'
+    checked: true
+- assertVisible:
+    id: 'map-marker-clusters-toggle'
+    checked: true
+- assertVisible:
+    id: 'map-camera-cones-toggle'
+    checked: true
+- assertVisible:
+    id: 'map-traffic-toggle'
+    checked: false
+- assertVisible:
+    id: 'map-police-alerts-toggle'
+    checked: false
+- assertVisible:
+    id: 'map-prefer-private-routes-toggle'
+    checked: false
+- tapOn:
+    id: 'map-surveillance-markers-toggle'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- assertVisible:
+    id: 'map-surveillance-markers-toggle'
+    checked: false
+- assertVisible:
+    id: 'map-marker-clusters-toggle'
+    checked: false
+- assertVisible:
+    id: 'map-camera-cones-toggle'
+    checked: false
+- tapOn:
+    id: 'map-surveillance-markers-toggle'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- tapOn:
+    id: 'map-marker-clusters-toggle'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- tapOn:
+    id: 'map-camera-cones-toggle'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- assertVisible:
+    id: 'map-surveillance-markers-toggle'
+    checked: true
+- assertVisible:
+    id: 'map-marker-clusters-toggle'
+    checked: true
+- assertVisible:
+    id: 'map-camera-cones-toggle'
+    checked: true
+- tapOn:
+    id: 'map-prefer-private-routes-toggle'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- assertVisible:
+    id: 'map-prefer-private-routes-toggle'
+    checked: true
+- tapOn:
+    id: 'map-prefer-private-routes-toggle'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- assertVisible:
+    id: 'map-prefer-private-routes-toggle'
+    checked: false
+- tapOn:
+    id: 'map-traffic-toggle'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- assertVisible:
+    id: 'map-traffic-toggle'
+    checked: true
+- tapOn:
+    id: 'map-traffic-toggle'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- assertVisible:
+    id: 'map-traffic-toggle'
+    checked: false
+- tapOn:
+    id: 'map-police-alerts-toggle'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- assertVisible:
+    id: 'map-police-alerts-toggle'
+    checked: true
+- tapOn:
+    id: 'map-police-alerts-toggle'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- assertVisible:
+    id: 'map-police-alerts-toggle'
+    checked: false
+
+- scrollUntilVisible:
+    element:
+      id: 'map-layer-option-standard-satellite'
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    id: 'map-layer-option-standard-satellite'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- extendedWaitUntil:
+    notVisible:
+      id: 'map-settings-sheet'
+    timeout: 1000
+- extendedWaitUntil:
+    visible: 'Map layer: Standard Satellite. Open map layer options'
+    timeout: 10000
+- tapOn:
+    id: 'map-layer-button'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- extendedWaitUntil:
+    visible:
+      id: 'map-settings-sheet'
+    timeout: 10000
+- assertVisible:
+    id: 'map-layer-option-standard-satellite'
+    selected: true
+- scrollUntilVisible:
+    element:
+      id: 'map-layer-option-standard'
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    id: 'map-layer-option-standard'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- extendedWaitUntil:
+    notVisible:
+      id: 'map-settings-sheet'
+    timeout: 1000
+- extendedWaitUntil:
+    visible: 'Map layer: Standard. Open map layer options'
+    timeout: 10000
+- tapOn:
+    id: 'map-layer-button'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- extendedWaitUntil:
+    visible:
+      id: 'map-settings-sheet'
+    timeout: 10000
+- swipe:
+    start: '25%,90%'
+    end: '25%,35%'
+    duration: 500
+    waitToSettleTimeoutMs: 0
+- swipe:
+    start: '25%,90%'
+    end: '25%,35%'
+    duration: 400
+    waitToSettleTimeoutMs: 0
+- extendedWaitUntil:
+    visible:
+      id: 'map-light-preset-option-auto'
+    timeout: 10000
+- assertVisible:
+    id: 'offline-map-section-toggle'
+- tapOn:
+    id: 'map-light-preset-option-auto'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- assertVisible:
+    id: 'map-light-preset-option-auto'
+    selected: true
+- tapOn:
+    id: 'map-light-preset-option-night'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- assertVisible:
+    id: 'map-light-preset-option-night'
+    selected: true
+- tapOn:
+    id: 'map-light-preset-option-auto'
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 0
+- assertVisible:
+    id: 'map-light-preset-option-auto'
+    selected: true
+- swipe:
+    start: '25%,88%'
+    end: '25%,30%'
+    duration: 500
+    waitToSettleTimeoutMs: 0
+- extendedWaitUntil:
+    visible:
+      id: 'offline-map-section-toggle'
+    timeout: 10000
+- assertVisible:
+    id: 'map-settings-reset-button'
+- takeScreenshot: ${MAESTRO_ARTIFACTS_DIR + '/daf-map-settings-scrolled'}

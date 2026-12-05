@@ -4,7 +4,8 @@
     "private": true,
     "dependencies": {
         "@shared/navigation-core": "0.0.0",
-        "fflate": "^0.8.3"
+        "fflate": "^0.8.3",
+        "@shared/mobile-ui": "0.0.0"
     },
     "peerDependencies": {
         "@react-native-async-storage/async-storage": "2.2.0",

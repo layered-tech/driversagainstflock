@@ -1,0 +1,1 @@
+../../../packages/mobile-app/car-display-config.js

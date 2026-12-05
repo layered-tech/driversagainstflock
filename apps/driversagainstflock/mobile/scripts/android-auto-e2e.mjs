@@ -1,0 +1,1 @@
+../../../../packages/mobile-app/scripts/android-auto-e2e.mjs

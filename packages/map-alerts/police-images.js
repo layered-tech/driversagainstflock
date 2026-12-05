@@ -1,3 +1,4 @@
+import mobilePalette from '@shared/mobile-ui/palette';
 import Mapbox from '@rnmapbox/maps';
 import Svg, { Path } from 'react-native-svg';
 import {
@@ -16,7 +17,7 @@ function PoliceBadgeShield() {
         <>
             <Path
                 d={POLICE_BADGE_SHIELD_PATH}
-                fill="#2E8BFF"
+                fill={mobilePalette.azure500}
                 stroke="#ffffff"
                 strokeLinejoin="round"
                 strokeWidth={3}
@@ -42,7 +43,7 @@ export function PoliceAlertImages() {
                     <PoliceBadgeShield />
                     <Path
                         d={POLICE_HIDING_BUSH_PATH}
-                        fill="#149E57"
+                        fill={mobilePalette.green600}
                         stroke="#ffffff"
                         strokeLinejoin="round"
                         strokeWidth={3}

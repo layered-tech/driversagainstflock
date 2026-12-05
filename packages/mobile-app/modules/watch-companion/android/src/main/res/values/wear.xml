@@ -1,0 +1,4 @@
+<resources>
+    <string-array name="android_wear_capabilities"><item>daf_phone_v1</item></string-array>
+    <string name="watch_companion_scheme" translatable="false">driversagainstflock</string>
+</resources>
