@@ -123,6 +123,9 @@ tags:
     id: 'contribute-next-changeset-button'
     retryTapIfNoChange: false
 - assertVisible: '2 changes staged'
+# The title appears while the review button is still moving into place.
+- waitForAnimationToEnd:
+    timeout: 2000
 - tapOn:
     id: 'contribute-next-details-button'
     retryTapIfNoChange: false
