@@ -1,0 +1,1 @@
+../../../../packages/mobile-app/scripts/emulator-gps-client.mjs

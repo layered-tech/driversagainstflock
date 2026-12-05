@@ -1,0 +1,1 @@
+../../../../packages/mobile-app/scripts/emulator-route-replay.mjs

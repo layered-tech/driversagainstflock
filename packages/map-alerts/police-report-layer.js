@@ -1,3 +1,4 @@
+import mobilePalette from '@shared/mobile-ui/palette';
 import { MAX_ZOOM_LEVEL } from '../map-ui/camera/map-bounds.js';
 import Mapbox from '@rnmapbox/maps';
 import {
@@ -7,7 +8,7 @@ import {
 } from './police-symbols.js';
 
 const POLICE_ALERT_HALO_LAYER_STYLE = {
-    circleColor: '#2E8BFF',
+    circleColor: mobilePalette.azure500,
     circleOpacity: 0.18,
     circlePitchAlignment: 'viewport',
     circleRadius: [

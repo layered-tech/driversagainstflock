@@ -1,0 +1,1 @@
+../../../../packages/mobile-app/scripts/generate-maneuver-icons.py

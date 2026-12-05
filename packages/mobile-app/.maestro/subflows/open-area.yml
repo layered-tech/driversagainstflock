@@ -1,0 +1,18 @@
+appId: "${typeof MAESTRO_APP_ID === 'undefined' ? 'com.anonymous.drivefree.dev' : MAESTRO_APP_ID}"
+---
+- launchApp:
+    stopApp: false
+    permissions:
+      all: allow
+- runFlow: dismiss-first-launch-support.yml
+- openLink: ${AREA_URL}
+- runFlow:
+    when:
+      visible: 'Open with.*'
+    commands:
+      - runFlow:
+          when:
+            visible: 'Open with'
+          commands:
+            - tapOn: "${typeof MAESTRO_LAUNCHER_LABEL === 'undefined' ? 'Dev.*Drivers Against Flock' : MAESTRO_LAUNCHER_LABEL}"
+      - tapOn: 'Just once'

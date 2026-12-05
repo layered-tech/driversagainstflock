@@ -1,8 +1,7 @@
 /.phpunit.cache
 node_modules/
-/apps/android-tv/
-/apps/daf/ios
-/apps/daf/android
+/apps/driversagainstflock/mobile/ios
+/apps/driversagainstflock/mobile/android
 /public/build
 /public/hot
 /public/storage
@@ -36,6 +35,6 @@ yarn-error.log
 OSM.md
 
 # Firebase configuration required by the nested Expo application's native build.
-!apps/daf/*-google-services.json
-!apps/daf/*-GoogleService-Info.plist
-!apps/daf/*-service-account-*.json
+!apps/driversagainstflock/mobile/*-google-services.json
+!apps/driversagainstflock/mobile/*-GoogleService-Info.plist
+!apps/driversagainstflock/mobile/*-service-account-*.json

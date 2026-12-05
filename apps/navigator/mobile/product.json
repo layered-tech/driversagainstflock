@@ -1,0 +1,8 @@
+{
+    "name": "Navigator",
+    "shortName": "Navigator",
+    "slug": "navigator",
+    "scheme": "navigator",
+    "androidPackage": "org.layeredtech.navigator",
+    "developmentPackage": "org.layeredtech.navigator"
+}

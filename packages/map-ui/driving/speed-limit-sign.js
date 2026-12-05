@@ -1,12 +1,13 @@
+import mobilePalette from '@shared/mobile-ui/palette';
 import { useRef } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { getCurrentSpeedMph } from './display-speed-state.js';
 import { getSpeedLimitBadgeLayout } from './speed-limit-layout.js';
 
 const SPEED_LIMIT_RETENTION_MS = 3000;
-const SPEED_LIMIT_INK_COLOR = '#11151B';
-const CURRENT_SPEED_OK_COLOR = '#5A6573';
-const CURRENT_SPEED_RING_COLOR = '#828D9B';
+const SPEED_LIMIT_INK_COLOR = mobilePalette.ink900;
+const CURRENT_SPEED_OK_COLOR = mobilePalette.ink500;
+const CURRENT_SPEED_RING_COLOR = mobilePalette.ink400;
 
 export function useRouteSpeedLimit({ routeIsActive, userLocation }) {
     const cachedSpeedLimitRef = useRef(null);
@@ -123,7 +124,7 @@ export function SpeedLimitSign({
                 >
                     <Text
                         allowFontScaling={false}
-                        className="text-center font-uiDisplay font-extrabold uppercase"
+                        className="font-uiDisplay text-center font-extrabold uppercase"
                         numberOfLines={2}
                         style={{
                             color: SPEED_LIMIT_INK_COLOR,
@@ -137,7 +138,7 @@ export function SpeedLimitSign({
                     </Text>
                     <Text
                         allowFontScaling={false}
-                        className="text-center font-uiMono font-extrabold"
+                        className="font-uiMono text-center font-extrabold"
                         numberOfLines={1}
                         style={{
                             color: SPEED_LIMIT_INK_COLOR,
@@ -173,7 +174,7 @@ export function SpeedLimitSign({
                 >
                     <Text
                         allowFontScaling={false}
-                        className="text-center font-uiMono font-extrabold"
+                        className="font-uiMono text-center font-extrabold"
                         numberOfLines={1}
                         style={{
                             color: currentSpeedOverLimit

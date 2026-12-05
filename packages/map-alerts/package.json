@@ -4,7 +4,8 @@
     "private": true,
     "dependencies": {
         "@shared/map-ui": "0.0.0",
-        "@shared/navigation-core": "0.0.0"
+        "@shared/navigation-core": "0.0.0",
+        "@shared/mobile-ui": "0.0.0"
     },
     "peerDependencies": {
         "@rnmapbox/maps": "git+https://github.com/layered-tech/maps.git#6051867f2ea13037a4e32aea166daba7c3bdf651",

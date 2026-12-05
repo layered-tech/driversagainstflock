@@ -1,0 +1,14 @@
+appId: "${typeof MAESTRO_APP_ID === 'undefined' ? 'com.anonymous.drivefree.dev' : MAESTRO_APP_ID}"
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: 'Not downloaded'
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - copyTextFrom:
+          id: 'offline-map-section-toggle'
+      - assertTrue: ${maestro.copiedText == 'Not downloaded'}

@@ -1,0 +1,6 @@
+appId: "${typeof MAESTRO_APP_ID === 'undefined' ? 'com.anonymous.drivefree.dev' : MAESTRO_APP_ID}"
+---
+- runFlow:
+    file: user-tour-tip.yml
+    env:
+      TOUR_PREFIX: contribute-tour
