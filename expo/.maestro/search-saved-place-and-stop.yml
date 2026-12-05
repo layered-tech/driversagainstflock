@@ -80,3 +80,4 @@ tags:
     timeout: 30000
 - assertNotVisible:
     id: 'directions-route-option-ideal'
+- runFlow: subflows/return-to-explore.yml

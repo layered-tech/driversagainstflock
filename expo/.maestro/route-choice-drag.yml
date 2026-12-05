@@ -23,13 +23,12 @@ tags:
       - tapOn:
           text: 'Reload'
           retryTapIfNoChange: false
-# The teardown guards below only check the current frame, so wait for the app
-# to finish booting into either the map or the driving shell first. A previous
-# flow can leave free drive running, and that state survives a relaunch.
+# Wait for the map, free drive, or active route guidance before running cleanup.
+# A previous flow can leave a drive running across a relaunch.
 - runFlow: subflows/dismiss-first-launch-support.yml
 - extendedWaitUntil:
     visible:
-      id: 'map-search-input-(map|driving)'
+      id: '(map-search-input-(map|driving)|driving-cancel-route-button)'
     timeout: 60000
 - runFlow:
     when:

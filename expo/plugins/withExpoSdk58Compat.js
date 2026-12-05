@@ -58,8 +58,32 @@ function fixMapboxLayoutMetrics(source) {
     );
 }
 
+function fixReactNativeImageCache(source) {
+    // Backport React Native's synchronization for cache access across queues.
+    return source.replace(
+        /^(- \(id<RCTImageCache>\)imageCache|- \(void\)setImageCache:\(id<RCTImageCache>\)cache)\n\{\n(  if \(!?_imageCache\) \{[\s\S]*?)\n\}$/gm,
+        (_, declaration, body) =>
+            `${declaration}\n{\n  @synchronized(self) {\n${body.replace(/^  /gm, '    ')}\n  }\n}`,
+    );
+}
+
+function patchReactNativeImageCache(projectRoot) {
+    const sourcePath = path.join(
+        path.dirname(
+            require.resolve('react-native/package.json', {
+                paths: [projectRoot],
+            }),
+        ),
+        'Libraries/Image/RCTImageLoader.mm',
+    );
+    const source = readFileSync(sourcePath, 'utf8');
+    const patched = fixReactNativeImageCache(source);
+    if (patched !== source) writeFileSync(sourcePath, patched);
+}
+
 function patchNativeDependencies(projectRoot) {
     patchExpoAsyncFunction(projectRoot);
+    patchReactNativeImageCache(projectRoot);
     const sourcePath = path.join(
         path.dirname(
             require.resolve('@rnmapbox/maps/package.json', {
@@ -95,6 +119,7 @@ module.exports = Object.assign(
         configureCompilerCompatPodfile,
         fixConsumingErrorPattern,
         fixMapboxLayoutMetrics,
+        fixReactNativeImageCache,
         patchNativeDependencies,
         patchExpoAsyncFunction,
     },

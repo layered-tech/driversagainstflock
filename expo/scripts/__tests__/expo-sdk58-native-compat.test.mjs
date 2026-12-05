@@ -7,6 +7,7 @@ const {
     configureCompilerCompatPodfile,
     fixConsumingErrorPattern,
     fixMapboxLayoutMetrics,
+    fixReactNativeImageCache,
 } = require('../../plugins/withExpoSdk58Compat.js');
 
 test('moves error type erasure out of the consuming result pattern', () => {
@@ -66,4 +67,47 @@ test('Mapbox retains all layout metrics when React Native adds new fields', () =
         'LayoutMetrics newLayoutMetrics = layoutMetrics;\n    newLayoutMetrics.frame = RCTRectFromCGRect(next);',
     );
     assert.equal(fixMapboxLayoutMetrics(fixed), fixed);
+});
+
+test('serializes both lazy image cache initialization and custom cache replacement', () => {
+    const source = `- (id<RCTImageCache>)imageCache
+{
+  if (!_imageCache) {
+    _imageCache = [RCTImageCache new];
+  }
+  return _imageCache;
+}
+
+- (void)setImageCache:(id<RCTImageCache>)cache
+{
+  if (_imageCache) {
+    RCTLogWarn(@"The image cache was overridden.");
+  }
+  _imageCache = cache;
+}`;
+    const fixed = fixReactNativeImageCache(source);
+
+    assert.equal(
+        fixed,
+        `- (id<RCTImageCache>)imageCache
+{
+  @synchronized(self) {
+    if (!_imageCache) {
+      _imageCache = [RCTImageCache new];
+    }
+    return _imageCache;
+  }
+}
+
+- (void)setImageCache:(id<RCTImageCache>)cache
+{
+  @synchronized(self) {
+    if (_imageCache) {
+      RCTLogWarn(@"The image cache was overridden.");
+    }
+    _imageCache = cache;
+  }
+}`,
+    );
+    assert.equal(fixReactNativeImageCache(fixed), fixed);
 });
