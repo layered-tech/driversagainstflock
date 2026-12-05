@@ -1,0 +1,15 @@
+{
+    "name": "@shared/map-alerts",
+    "version": "0.0.0",
+    "private": true,
+    "dependencies": {
+        "@shared/map-ui": "0.0.0",
+        "@shared/navigation-core": "0.0.0"
+    },
+    "peerDependencies": {
+        "@rnmapbox/maps": "git+https://github.com/layered-tech/maps.git#6051867f2ea13037a4e32aea166daba7c3bdf651",
+        "react": "19.3.0",
+        "react-native": "0.88.0",
+        "react-native-svg": "15.16.0"
+    }
+}

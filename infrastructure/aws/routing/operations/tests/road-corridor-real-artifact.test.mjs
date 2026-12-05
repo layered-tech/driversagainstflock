@@ -16,17 +16,17 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { assertRoadCorridorGraphParity } from '../road-corridor-contract.mjs';
 import { validateRoadCorridorArtifact } from '../validate-road-corridor.mjs';
-import { createDirectedRoadGraph } from '../../../../../expo/components/map/road-graph.js';
-import { createRoadMatcher } from '../../../../../expo/components/map/road-matching.js';
+import { createDirectedRoadGraph } from '../../../../../apps/daf/components/map/road-graph.js';
+import { createRoadMatcher } from '../../../../../apps/daf/components/map/road-matching.js';
 
 const directory = process.env.ROAD_CORRIDOR_ARTIFACT;
 const source = process.env.ROAD_CORRIDOR_SOURCE;
 const root = fileURLToPath(new URL('../../../../../', import.meta.url));
-const require = createRequire(path.join(root, 'expo/package.json'));
+const require = createRequire(path.join(root, 'apps/daf/package.json'));
 
 async function graphFromResponse(ways) {
     const code = require('@babel/core').transformSync(
-        readFileSync(path.join(root, 'expo/components/map/api.js'), 'utf8'),
+        readFileSync(path.join(root, 'apps/daf/components/map/api.js'), 'utf8'),
         {
             babelrc: false,
             configFile: false,

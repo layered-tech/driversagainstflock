@@ -6,7 +6,7 @@ import { prepareMobileCorridor } from '../prepare-mobile-corridor.mjs';
 const pilot = JSON.parse(
     readFileSync(
         new URL(
-            '../../../../../expo/assets/map/wisconsin-corridor.json',
+            '../../../../../apps/daf/assets/map/wisconsin-corridor.json',
             import.meta.url,
         ),
     ),
