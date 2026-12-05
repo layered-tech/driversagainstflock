@@ -8,11 +8,11 @@ import {
     loadAlprMarkerImages,
     makeAlprMarkerLayer,
 } from '../alpr-markers.js';
-import { CAMERA_MANUFACTURERS } from '../../../expo/lib/osm/camera-manufacturers.js';
+import { CAMERA_MANUFACTURERS } from '../../../apps/daf/lib/osm/camera-manufacturers.js';
 import {
     ALPR_SYMBOL_ICON_OFFSETS,
     ALPR_SYMBOL_ICON_SIZE_EXPRESSION,
-} from '../../../expo/lib/osm/camera-marker-style.js';
+} from '../../../apps/daf/lib/osm/camera-marker-style.js';
 
 function mapHarness() {
     const images = new Map();

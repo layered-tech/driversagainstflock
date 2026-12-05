@@ -1,0 +1,16 @@
+{
+    "name": "@shared/automotive",
+    "version": "0.0.0",
+    "private": true,
+    "dependencies": {
+        "@shared/map-ui": "0.0.0",
+        "@shared/navigation-core": "0.0.0",
+        "@shared/places": "0.0.0"
+    },
+    "peerDependencies": {
+        "@iternio/react-native-auto-play": "github:layered-tech/react-native-auto-play#map-button-persistence-package",
+        "react": "19.3.0",
+        "react-native": "0.88.0",
+        "react-native-safe-area-context": "~5.10.1"
+    }
+}

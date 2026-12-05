@@ -32,7 +32,14 @@ yarn-error.log
 /.ai/mcp
 /database/schema
 .ai/tmp
-/android-tv
+/apps/android-tv/*
+!/apps/android-tv/app/
+/apps/android-tv/app/**
+!/apps/android-tv/app/src/
+!/apps/android-tv/app/src/main/
+!/apps/android-tv/app/src/main/res/
+!/apps/android-tv/app/src/main/res/drawable*xhdpi/
+!/apps/android-tv/app/src/main/res/drawable*xhdpi/tv_banner.png
 
 # Terraform runtime artifacts
 **/.terraform/*

@@ -5,39 +5,41 @@ import {
     ALPR_SYMBOL_IMAGE_SCALE,
     ALPR_SYMBOL_MIN_ZOOM_LEVEL,
     getMarkerAlprSymbolImage,
-} from '../../expo/lib/osm/camera-marker-style.js';
+} from '../../apps/daf/lib/osm/camera-marker-style.js';
 
 export { getMarkerAlprSymbolImage };
 
 export const ALPR_IMAGE_URLS = {
     'falcon-alpr': new URL(
-        '../../expo/assets/map/falcon-alpr.png',
+        '../../apps/daf/assets/map/falcon-alpr.png',
         import.meta.url,
     ).href,
     'motorola-alpr': new URL(
-        '../../expo/assets/map/motorola-alpr.png',
+        '../../apps/daf/assets/map/motorola-alpr.png',
         import.meta.url,
     ).href,
     'genetec-alpr': new URL(
-        '../../expo/assets/map/genetec-alpr.png',
+        '../../apps/daf/assets/map/genetec-alpr.png',
         import.meta.url,
     ).href,
-    'axon-alpr': new URL('../../expo/assets/map/axon-alpr.png', import.meta.url)
-        .href,
+    'axon-alpr': new URL(
+        '../../apps/daf/assets/map/axon-alpr.png',
+        import.meta.url,
+    ).href,
     'leonardo-alpr': new URL(
-        '../../expo/assets/map/leonardo-alpr.png',
+        '../../apps/daf/assets/map/leonardo-alpr.png',
         import.meta.url,
     ).href,
     'neology-alpr': new URL(
-        '../../expo/assets/map/neology-alpr.png',
+        '../../apps/daf/assets/map/neology-alpr.png',
         import.meta.url,
     ).href,
     'verkada-alpr': new URL(
-        '../../expo/assets/map/verkada-alpr.png',
+        '../../apps/daf/assets/map/verkada-alpr.png',
         import.meta.url,
     ).href,
     'generic-alpr': new URL(
-        '../../expo/assets/map/generic-alpr.png',
+        '../../apps/daf/assets/map/generic-alpr.png',
         import.meta.url,
     ).href,
 };
