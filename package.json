@@ -10,6 +10,8 @@
         "uuid": "^11.1.1"
     },
     "scripts": {
+        "tui": "node packages/mobile-app/scripts/tui/index.mjs",
+        "test:tui": "node --test packages/mobile-app/tests/tui.test.mjs",
         "dev": "vite",
         "build": "vite build && vite build --ssr",
         "lint": "eslint resources/js --fix",
