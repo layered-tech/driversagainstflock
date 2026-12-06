@@ -1,0 +1,363 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+    cpSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import process from 'node:process';
+import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath, URL } from 'node:url';
+import {
+    catalog,
+    npmArgs,
+    resolveAction,
+    searchCatalog,
+} from '../scripts/tui/catalog.mjs';
+import { portFree, TaskRunner } from '../scripts/tui/sessions.mjs';
+
+const repo = fileURLToPath(new URL('../../../', import.meta.url));
+const scripts = (workspace = '') =>
+    JSON.parse(readFileSync(join(repo, workspace, 'package.json'))).scripts;
+
+test('every catalog path and Metro-aware variant resolves to an existing npm script', () => {
+    const paths = catalog.map((action) => action.path.join(' › '));
+    assert.equal(new Set(paths).size, paths.length);
+    for (const action of catalog) {
+        assert.ok(
+            !paths.some((path) =>
+                path.startsWith(action.path.join(' › ') + ' › '),
+            ),
+        );
+        for (const state of ['Starting', 'Ready']) {
+            const resolved = resolveAction(action, [
+                { product: action.path[0], port: 8082, state },
+            ]);
+            const script = scripts(resolved.workspace || '')[resolved.script];
+            assert.ok(script, npmArgs(resolved).join(' '));
+            const redirect = script.match(/npm run -w (\S+) (\S+)/);
+            if (redirect) assert.ok(scripts(redirect[1])[redirect[2]], script);
+        }
+    }
+    assert.deepEqual(
+        catalog.filter((action) => action.port).map((action) => action.port),
+        [8081, 8082],
+    );
+    assert.equal(
+        searchCatalog('apk staging daf')[0].script,
+        'build:android:staging-apk',
+    );
+    assert.equal(
+        searchCatalog('staging app bundle')[0].script,
+        'build:android:staging',
+    );
+    assert.equal(searchCatalog('Wear OS navigator').length, 1);
+    assert.ok(
+        searchCatalog('regenerate native projects').every((action) =>
+            action.note.includes('--clean'),
+        ),
+    );
+});
+
+test('only the ready managed Metro for that product changes the previewed launch', () => {
+    const nav = catalog.find((action) => action.script === 'navigator:android');
+    const daf = catalog.find((action) => action.script === 'android');
+    for (const state of ['Starting', 'Running', 'Exited']) {
+        assert.deepEqual(
+            npmArgs(
+                resolveAction(nav, [
+                    { product: 'Navigator', state, port: 8082 },
+                ]),
+            ),
+            ['run', 'navigator:android'],
+        );
+    }
+    const ready = [{ product: 'Navigator', state: 'Ready', port: 8082 }];
+    assert.deepEqual(npmArgs(resolveAction(nav, ready)), [
+        'run',
+        'navigator:android',
+        '--',
+        '--no-bundler',
+    ]);
+    assert.deepEqual(npmArgs(resolveAction(daf, ready)), [
+        'run',
+        '-w',
+        'apps/driversagainstflock/mobile',
+        'android',
+    ]);
+    assert.deepEqual(
+        npmArgs(
+            resolveAction(daf, [{ ...ready[0], product: 'DAF', port: 8081 }]),
+        ),
+        ['run', 'android:no-bundler'],
+    );
+});
+
+function reservePort() {
+    const server = createServer();
+    return new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(0, '127.0.0.1', () => resolve(server));
+    });
+}
+
+async function eventually(read, description) {
+    const deadline = Date.now() + 8000;
+    do {
+        const value = await read();
+        if (value) return value;
+        await delay(80);
+    } while (Date.now() < deadline);
+    assert.fail(description);
+}
+
+test('tmux isolates checkouts, reuses both interactive services and saves command history', async (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'daf tui-'));
+    const second = mkdtempSync(join(tmpdir(), 'daf tui-'));
+    const originalState = process.env.XDG_STATE_HOME;
+    process.env.XDG_STATE_HOME = join(root, 'state');
+    const runner = new TaskRunner(root);
+    const other = new TaskRunner(second);
+    t.after(async () => {
+        await Promise.allSettled(
+            runner
+                .panes()
+                .filter((task) => task.state !== 'Exited')
+                .map((task) => runner.stop(task)),
+        );
+        spawnSync('tmux', [...runner.args, 'kill-server']);
+        if (originalState === undefined) delete process.env.XDG_STATE_HOME;
+        else process.env.XDG_STATE_HOME = originalState;
+        for (const dir of [root, second])
+            rmSync(dir, { recursive: true, force: true });
+    });
+    writeFileSync(
+        join(root, 'package.json'),
+        JSON.stringify({
+            scripts: {
+                metro: 'node fixture.cjs',
+                fail: 'node -e "console.error(\'fixture error output\'); process.exit(7)"',
+            },
+        }),
+    );
+    writeFileSync(
+        join(root, 'fixture.cjs'),
+        `
+        const http = require('node:http');
+        const server = http.createServer((req, res) => {
+            res.setHeader('X-React-Native-Project-Root', encodeURI(process.cwd()));
+            res.end('packager-status:running');
+        });
+        process.stdin.setRawMode(true);
+        process.stdin.on('data', key => {
+            if (key.toString() === 'r') console.log('fixture received reload');
+            if (key[0] === 3) process.exit(0);
+        });
+        server.listen(Number(process.env.RCT_METRO_PORT), '127.0.0.1');
+    `,
+    );
+    const ports = await Promise.all([reservePort(), reservePort()]);
+    t.after(() => ports.forEach((server) => server.close()));
+    const [daf, nav] = ports.map((server, i) => ({
+        path: [i ? 'Navigator' : 'DAF', 'Mobile', 'Start Metro'],
+        script: 'metro',
+        port: server.address().port,
+        project: '.',
+    }));
+    await assert.rejects(runner.start(nav), /Port in use/);
+    assert.equal(ports[1].listening, true);
+    assert.equal(runner.panes().length, 0);
+    await Promise.all(
+        ports.map((server) => new Promise((resolve) => server.close(resolve))),
+    );
+    const [first, secondStart] = await Promise.all([
+        runner.start(nav),
+        runner.start(nav),
+    ]);
+    assert.equal(first.id, secondStart.id);
+    await runner.start(daf);
+    const reopened = new TaskRunner(root);
+    await eventually(
+        async () =>
+            (await reopened.list()).filter((task) => task.state === 'Ready')
+                .length === 2,
+        'Both Metro fixtures should be ready',
+    );
+    assert.deepEqual(await other.list(), []);
+    await assert.rejects(other.start(nav), /Port in use/);
+    const task = (await reopened.list()).find(
+        (task) => task.product === 'Navigator',
+    );
+    assert.equal((await reopened.start(nav)).id, task.id);
+    assert.match(reopened.attachCommand(task), /attach-session/);
+    await t.test(
+        'terminal search, reattachment and closing the terminal window',
+        async () => {
+            cpSync(
+                join(repo, 'packages/mobile-app/scripts/tui'),
+                join(root, 'packages/mobile-app/scripts/tui'),
+                { recursive: true },
+            );
+            const manifest = JSON.parse(
+                readFileSync(join(root, 'package.json')),
+            );
+            manifest.scripts.tui = scripts().tui;
+            writeFileSync(join(root, 'package.json'), JSON.stringify(manifest));
+            const outer = [
+                '-L',
+                runner.namespace + '-terminal',
+                '-f',
+                '/dev/null',
+            ];
+            const terminal = (...args) =>
+                execFileSync('tmux', [...outer, ...args], { encoding: 'utf8' });
+            const send = (...keys) =>
+                terminal('send-keys', '-t', 'menu', ...keys);
+            const waitFor = (text) =>
+                eventually(
+                    () =>
+                        terminal('capture-pane', '-p', '-t', 'menu').includes(
+                            text,
+                        ),
+                    text,
+                );
+            try {
+                terminal(
+                    'new-session',
+                    '-d',
+                    '-s',
+                    'menu',
+                    '-x',
+                    '64',
+                    '-y',
+                    '22',
+                    '-c',
+                    root,
+                    '--',
+                    'npm',
+                    'run',
+                    'tui',
+                );
+                await waitFor('› Commands');
+                send('/');
+                await waitFor('Search commands');
+                terminal(
+                    'send-keys',
+                    '-t',
+                    'menu',
+                    '-l',
+                    'workspace navigator',
+                );
+                await waitFor('/ workspace navigator');
+                send('Enter');
+                await waitFor('$ npm run -w apps/navigator/mobile test');
+                send('Escape');
+                await waitFor('/ workspace navigator');
+                send('Escape');
+                await waitFor('› Commands');
+                send('Down', 'Enter');
+                await waitFor('Navigator Metro · Ready');
+                send('Down', 'Enter');
+                await waitFor('› Open console');
+                send('Enter');
+                await eventually(
+                    () =>
+                        execFileSync(
+                            'tmux',
+                            [
+                                ...runner.args,
+                                'list-clients',
+                                '-F',
+                                '#{session_name}',
+                            ],
+                            { encoding: 'utf8' },
+                        ).includes(task.session),
+                    'Attach the actual terminal to Navigator',
+                );
+                send('r');
+                await eventually(
+                    () =>
+                        reopened
+                            .recentOutput(task)
+                            .includes('fixture received reload'),
+                    'Interactive input reaches the task',
+                );
+            } finally {
+                spawnSync('tmux', [...outer, 'kill-server']);
+            }
+            assert.equal(
+                (await reopened.list()).filter((item) => item.state === 'Ready')
+                    .length,
+                2,
+            );
+        },
+    );
+    await reopened.stop(task);
+    assert.equal(portFree(nav.port), true);
+    assert.equal(
+        (await reopened.list()).find((task) => task.product === 'DAF').state,
+        'Ready',
+    );
+    const restarted = await reopened.start(nav);
+    assert.notEqual(restarted.id, task.id);
+    await reopened.stop(task);
+    await eventually(
+        async () =>
+            (await reopened.list()).some(
+                (item) => item.id === restarted.id && item.state === 'Ready',
+            ),
+        'A stale task handle leaves the restarted service running',
+    );
+    const failed = await reopened.start({
+        path: ['Navigator', 'Mobile', 'Fail'],
+        script: 'fail',
+    });
+    const history = await eventually(
+        async () =>
+            (await reopened.list()).find(
+                (item) => item.id === failed.id && item.recentOutput,
+            ),
+        'Archive a completed task without an attached client',
+    );
+    assert.equal(history.exitCode, 7);
+    assert.match(history.recentOutput, /fixture error output/);
+    for (const active of reopened
+        .panes()
+        .filter((item) => item.state !== 'Exited')) {
+        await reopened.stop(active);
+    }
+    execFileSync('tmux', [...runner.args, 'kill-server']);
+    assert.equal(
+        (await new TaskRunner(root).list()).find(
+            (item) => item.id === failed.id,
+        ).exitCode,
+        7,
+    );
+    await t.test('restart Navigator when it is the only session', async () => {
+        const single = await reopened.start(nav);
+        await eventually(
+            async () =>
+                (await reopened.list()).some(
+                    (item) => item.id === single.id && item.state === 'Ready',
+                ),
+            'Navigator starts alone',
+        );
+        await reopened.stop(single);
+        const next = await reopened.start(nav);
+        assert.notEqual(next.id, single.id);
+        await eventually(
+            async () =>
+                (await reopened.list()).some(
+                    (item) => item.id === next.id && item.state === 'Ready',
+                ),
+            'Navigator restarts after its last pane exits',
+        );
+        await reopened.stop(next);
+    });
+});
