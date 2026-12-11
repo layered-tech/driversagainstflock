@@ -4,11 +4,11 @@ set -euo pipefail
 
 readonly AWS_REGION="us-east-1"
 readonly ARTIFACT_BUCKET="daf-routing-graphs-326364278889-us-east-1"
-readonly BOOTSTRAP_VERSION="v1.4.0"
+readonly BOOTSTRAP_VERSION="v1.5.0"
 readonly ALERTS_TOPIC_ARN="arn:aws:sns:us-east-1:326364278889:daf-routing-alerts"
 readonly BOOTSTRAP_KEY="operations/scheduled-builder/${BOOTSTRAP_VERSION}/run-build.sh"
 readonly BOOTSTRAP_PATH="/var/lib/daf-routing-build/run-build.sh"
-readonly BOOTSTRAP_SHA256="71286865d91ff3101f370ddd632469c5172026a2c9c7d83591bde10857425773"
+readonly BOOTSTRAP_SHA256="b855623580f40d1bd4a7bd722b3de5177d5ff522d155ceadd739cb22b2c44070"
 readonly LOGGING_VERSION="v1.0.0"
 readonly LOGGING_KEY="operations/logging/${LOGGING_VERSION}/install-cloudwatch-logs.sh"
 readonly LOGGING_PATH="/var/lib/daf-routing-build/install-cloudwatch-logs.sh"

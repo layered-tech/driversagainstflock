@@ -2,11 +2,21 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import {
+    corridorAssetSource,
+    stageScheduledCorridor,
+} from './fixtures/stage-scheduled-corridor.mjs';
 import {
     assertNationalCoverage,
     createRegionalCatalogs,
@@ -24,11 +34,20 @@ import {
 } from '../../../../../expo/components/map/road-corridor-pilot-core.js';
 import { createDirectedRoadGraph } from '../../../../../expo/components/map/road-graph.js';
 
-const operationVersion = process.env.NATIONAL_CORRIDOR_TEST_VERSION ?? 'v1.1.0';
-const operationUrl = new URL(
+const operationVersion = process.env.NATIONAL_CORRIDOR_TEST_VERSION ?? 'v1.4.0';
+const versionedOperationUrl = new URL(
     `../corridor/${operationVersion}/`,
     import.meta.url,
 );
+const temporary = mkdtempSync(path.join(tmpdir(), 'daf-national-test-'));
+after(() => rmSync(temporary, { recursive: true, force: true }));
+let operationUrl = versionedOperationUrl;
+if (operationVersion === 'v1.4.0') {
+    const bundle = path.join(temporary, 'bundle');
+    mkdirSync(bundle);
+    stageScheduledCorridor(bundle);
+    operationUrl = pathToFileURL(bundle + path.sep);
+}
 const operation = fileURLToPath(operationUrl);
 const { validateRoadCorridorArtifact } = await import(
     new URL('validate-road-corridor.mjs', operationUrl)
@@ -40,7 +59,6 @@ const jar = process.env.GRAPHHOPPER_TEST_JAR;
 const graphSha =
     'b59c024afe172ec6ec85b6327006c3138ec58c7d0bcd26253d0e42853f613def';
 const release = '20261021T010000Z-us-v1';
-const temporary = mkdtempSync(path.join(tmpdir(), 'daf-national-test-'));
 const output = path.join(temporary, 'output');
 const cities = [
     ['Seattle', -122.33, 47.6],
@@ -150,8 +168,6 @@ before(() => {
     manifest = JSON.parse(readFileSync(path.join(output, 'manifest.json')));
     catalogs = createRegionalCatalogs(manifest).catalogs;
 });
-after(() => rmSync(temporary, { recursive: true, force: true }));
-
 for (const [name, longitude, latitude] of cities)
     test(`real exported tiles load a graph around ${name}`, async () => {
         const location = { longitude, latitude },
@@ -510,45 +526,53 @@ test('national validation rejects conflicting geometry even with valid checksums
 });
 
 test('national operation assets and scheduled bootstrap are pinned end to end', () => {
-    const assetsBytes = readFileSync(path.join(operation, 'assets.json'));
+    const assetsBytes = readFileSync(
+        new URL('assets.json', versionedOperationUrl),
+    );
     const assets = JSON.parse(assetsBytes);
     for (const asset of assets) {
         assert.equal(
             asset.sha256,
-            hash(readFileSync(path.join(operation, asset.name))),
-        );
-        assert.equal(
-            asset.key,
-            `operations/corridor/${operationVersion}/${asset.name}`,
+            hash(readFileSync(corridorAssetSource(asset.key))),
         );
     }
+    const versionDirectory = fileURLToPath(versionedOperationUrl);
     const workflow = readFileSync(
-        path.join(operation, '../../scheduled-builder/v1.2.0/run-build.sh'),
+        path.join(
+            versionDirectory,
+            '../../scheduled-builder/v1.2.0/run-build.sh',
+        ),
     );
     assert.ok(
         workflow
             .toString()
             .includes(
-                `NATIONAL_CORRIDOR_ASSETS_SHA256="${hash(readFileSync(path.join(operation, '../v1.1.0/assets.json')))}"`,
+                `NATIONAL_CORRIDOR_ASSETS_SHA256="${hash(readFileSync(path.join(versionDirectory, '../v1.1.0/assets.json')))}"`,
             ),
     );
     const bootstrap = readFileSync(
-        path.join(operation, '../../scheduled-builder-national-user-data.sh'),
+        path.join(
+            versionDirectory,
+            '../../scheduled-builder-national-user-data.sh',
+        ),
         'utf8',
     );
     const currentWorkflow = readFileSync(
-        path.join(operation, '../../scheduled-builder/v1.4.0/run-build.sh'),
+        path.join(
+            versionDirectory,
+            '../../scheduled-builder/v1.5.0/run-build.sh',
+        ),
     );
-    assert.ok(bootstrap.includes('BOOTSTRAP_VERSION="v1.4.0"'));
+    assert.ok(bootstrap.includes('BOOTSTRAP_VERSION="v1.5.0"'));
     assert.ok(
         bootstrap.includes(`BOOTSTRAP_SHA256="${hash(currentWorkflow)}"`),
     );
     const compute = readFileSync(
-        path.join(operation, '../../../compute.tf'),
+        path.join(versionDirectory, '../../../compute.tf'),
         'utf8',
     );
     const variables = readFileSync(
-        path.join(operation, '../../../schedule_variables.tf'),
+        path.join(versionDirectory, '../../../schedule_variables.tf'),
         'utf8',
     );
     assert.match(compute, /var.national_corridor_builds_enabled/);
@@ -560,7 +584,10 @@ test('national operation assets and scheduled bootstrap are pinned end to end', 
 
 test('national stage download failure preserves routing deployment and the previous pointer', () => {
     const workflow = readFileSync(
-        path.join(operation, '../../scheduled-builder/v1.2.0/run-build.sh'),
+        new URL(
+            '../../scheduled-builder/v1.2.0/run-build.sh',
+            versionedOperationUrl,
+        ),
         'utf8',
     );
     const stage = workflow.slice(

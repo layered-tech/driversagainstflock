@@ -11,13 +11,20 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { hash } from '../corridor/v1.3.0/regional-catalogs.mjs';
+import {
+    corridorAssetManifest,
+    corridorAssetSource,
+    stageScheduledCorridor,
+} from './fixtures/stage-scheduled-corridor.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const bundle = path.join(root, 'corridor/v1.3.0');
+const bundle = mkdtempSync(path.join(tmpdir(), 'scheduled-corridor-bundle-'));
+after(() => rmSync(bundle, { recursive: true, force: true }));
+stageScheduledCorridor(bundle);
 const workflow = readFileSync(
-    path.join(root, 'scheduled-builder/v1.4.0/run-build.sh'),
+    path.join(root, 'scheduled-builder/v1.5.0/run-build.sh'),
     'utf8',
 );
 const stage = workflow.slice(
@@ -54,7 +61,7 @@ test('disabling national builds selects a checksum-pinned routing-only workflow'
 });
 
 for (const unsafe of [false, true]) {
-    test(`reviewed runner ${unsafe ? 'saves failure evidence without publishing unsafe exclusions' : 'publishes bounded exclusions and finishes diagnostics'}`, (t) => {
+    test(`reviewed runner ${unsafe ? 'saves failure evidence without publishing unsafe exclusions' : 'publishes source-proven exclusions and finishes diagnostics'}`, (t) => {
         const directory = mkdtempSync(path.join(tmpdir(), 'reviewed-runner-'));
         t.after(() => rmSync(directory, { recursive: true, force: true }));
         const mount = path.join(directory, 'mount');
@@ -179,13 +186,20 @@ for (const unsafe of [false, true]) {
 }
 
 test('scheduled builder and Terraform use the complete checksum-pinned reviewed bundle', () => {
-    const assetsBytes = readFileSync(path.join(bundle, 'assets.json'));
+    const assetsBytes = readFileSync(corridorAssetManifest);
     const assets = JSON.parse(assetsBytes);
     for (const asset of assets) {
-        assert.equal(asset.key, `operations/corridor/v1.3.0/${asset.name}`);
+        const version = [
+            'RoadCorridorExporter.java',
+            'automatic-source-geometry-review.mjs',
+            'source-geometry-review.mjs',
+        ].includes(asset.name)
+            ? 'v1.4.0'
+            : 'v1.3.0';
+        assert.equal(asset.key, `operations/corridor/${version}/${asset.name}`);
         assert.equal(
             asset.sha256,
-            hash(readFileSync(path.join(bundle, asset.name))),
+            hash(readFileSync(corridorAssetSource(asset.key))),
         );
     }
     for (const name of [
@@ -201,12 +215,16 @@ test('scheduled builder and Terraform use the complete checksum-pinned reviewed 
             `NATIONAL_CORRIDOR_ASSETS_SHA256="${hash(assetsBytes)}"`,
         ),
     );
-    assert.match(workflow, /operations\/corridor\/v1\.3\.0\/\*/);
+    assert.ok(
+        workflow.includes(
+            'NATIONAL_CORRIDOR_ASSETS_KEY="operations/corridor/v1.4.0/assets.json"',
+        ),
+    );
     const bootstrap = readFileSync(
         path.join(root, 'scheduled-builder-national-user-data.sh'),
         'utf8',
     );
-    assert.ok(bootstrap.includes('BOOTSTRAP_VERSION="v1.4.0"'));
+    assert.ok(bootstrap.includes('BOOTSTRAP_VERSION="v1.5.0"'));
     assert.ok(
         bootstrap.includes(`BOOTSTRAP_SHA256="${hash(Buffer.from(workflow))}"`),
     );
@@ -216,11 +234,12 @@ test('scheduled builder and Terraform use the complete checksum-pinned reviewed 
     );
     assert.match(
         operations,
-        /operations\/scheduled-builder\/v1\.4\.0\/run-build.sh/,
+        /operations\/scheduled-builder\/v1\.5\.0\/run-build.sh/,
     );
     for (const asset of assets)
         assert.ok(operations.includes(`"${asset.name}"`));
     assert.match(operations, /operations\/corridor\/v1\.3\.0\/\$\{name\}/);
+    assert.match(operations, /operations\/corridor\/v1\.4\.0\/\$\{name\}/);
     assert.match(
         readFileSync(path.join(root, '../schedule_variables.tf'), 'utf8'),
         /variable "national_corridor_builds_enabled"\s*\{[^}]*default\s*=\s*true/s,
