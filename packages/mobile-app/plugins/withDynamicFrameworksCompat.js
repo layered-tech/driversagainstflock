@@ -69,6 +69,31 @@ const POSTINSTALL_BLOCK = `  if podfile_properties['ios.useFrameworks'] || ENV['
 
     uses_dynamic_frameworks = podfile_properties['ios.useFrameworks'] == 'dynamic' || ENV['USE_FRAMEWORKS'] == 'dynamic'
     if uses_dynamic_frameworks && podfile_properties['ios.buildReactNativeFromSource'] == 'true'
+      autoplay_target = installer.pods_project.targets.find { |target| target.name == 'ReactNativeAutoPlay' }
+      if autoplay_target
+        # AutoPlay imports RCTReactNativeFactory, whose runtime headers span several frameworks.
+        runtime_headers = {
+          'React-RuntimeApple' => 'React_RuntimeApple',
+          'React-RuntimeCore' => 'React_RuntimeCore',
+          'React-jserrorhandler' => 'React_jserrorhandler',
+          'React-jsinspector' => 'jsinspector_modern',
+          'React-jsinspectortracing' => 'jsinspector_moderntracing',
+          'React-jsinspectorcdp' => 'jsinspector_moderncdp',
+          'React-jsitooling' => 'JSITooling',
+          'React-runtimescheduler' => 'React_runtimescheduler',
+          'React-performancetimeline' => 'React_performancetimeline',
+          'React-rendererconsistency' => 'React_rendererconsistency',
+          'RCT-Folly' => 'folly',
+          'fmt' => 'fmt',
+        }.map do |pod_name, framework_name|
+          %Q(\"\$(PODS_CONFIGURATION_BUILD_DIR)/#{pod_name}/#{framework_name}.framework/Headers\")
+        end
+        autoplay_target.build_configurations.each do |config|
+          paths = Array(config.build_settings['HEADER_SEARCH_PATHS'] || '$(inherited)')
+          config.build_settings['HEADER_SEARCH_PATHS'] = (paths + runtime_headers).uniq
+        end
+      end
+
       rnmapbox_target = installer.pods_project.targets.find { |target| target.name == 'rnmapbox-maps' }
       raise '[with-dynamic-frameworks-compat] Missing rnmapbox-maps Pods target' unless rnmapbox_target
 

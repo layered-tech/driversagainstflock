@@ -20,7 +20,7 @@ const { AutoPlayTopRightStatusOverlay } = loadTourModule(
         './design-system/tokens': { dafSemanticColors: { brand: '#7A5CFF' } },
         './map/driving-location-road-stack': {},
         './map/marker-loading-indicator': {},
-        './map/navigation-puck-layout': {},
+        './map/current-road-pill-layout': {},
         './map/speed-limit': {},
         './map/speed-limit-layout': {},
     },

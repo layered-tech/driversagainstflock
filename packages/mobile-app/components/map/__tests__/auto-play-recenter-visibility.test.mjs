@@ -144,31 +144,7 @@ for (const platform of ['android', 'ios']) {
                 for (const button of buttons) {
                     assert.equal(
                         button.flags,
-                        button.image.startsWith('zoom-') ||
-                            (platform === 'android' &&
-                                button.image === 'recenter')
-                            ? undefined
-                            : 2,
-                    );
-                }
-                if (platform === 'android') {
-                    // Only the final compass remains visible when controls hide.
-                    const persistentButtons = buttons.filter(
-                        (button) => button.flags === 2,
-                    );
-                    assert.deepEqual(
-                        Array.from(persistentButtons, (button) => button.image),
-                        ['view'],
-                    );
-                    persistentButtons.forEach((button, index) =>
-                        assert.strictEqual(
-                            button,
-                            buttons[
-                                buttons.length -
-                                    persistentButtons.length +
-                                    index
-                            ],
-                        ),
+                        button.image.startsWith('zoom-') ? undefined : 2,
                     );
                 }
                 if (platform === 'android') {

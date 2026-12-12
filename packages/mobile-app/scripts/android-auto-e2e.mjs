@@ -1926,7 +1926,7 @@ export class Runner {
                     '-T',
                     since,
                     '-e',
-                    'RecognitionService#on|Sent microphone (open|close) request|makeBackground.*VoicePlateCarService|Session Cancel Trigger:|no speech - erroring|Remote call ON_SEARCH_.* failed|ANR API: ON_SEARCH_',
+                    'RecognitionService#on|Sent microphone (open|close) request|Session Cancel Trigger:|no speech - erroring|Remote call ON_SEARCH_.* failed|ANR API: ON_SEARCH_',
                     'adbd:S',
                     '*:I',
                 ],
@@ -1989,22 +1989,31 @@ export class Runner {
                 );
             this.sendDhu(`mic play .android-auto/voice/${recording}.wav`);
         }
+        let framesReceived;
         await this.waitFor(
             () => {
                 const log = recognitionLog();
+                framesReceived = log.match(
+                    /Sent microphone close request, frames received (\d+)/,
+                )?.[1];
                 return (
                     log.includes(
                         'RecognitionService#onMicrophoneCloseRequested',
-                    ) && /makeBackground.*VoicePlateCarService/.test(log)
+                    ) && framesReceived !== undefined
                 );
             },
-            'Android Auto to close its microphone and dismiss voice input',
+            'Android Auto to close its microphone',
             30000,
         );
         const log = recognitionLog();
         if (log.includes('Session Cancel Trigger: HARDWARE_BUTTON_CLICKED')) {
             throw new Error(
                 'The DHU microphone playback command canceled the transcription session.',
+            );
+        }
+        if (recording && Number(framesReceived) === 0) {
+            throw new Error(
+                `Android Auto received no microphone audio frames for ${recording}.wav. Check the DHU audio input.`,
             );
         }
         const noSpeech = log.includes('no speech - erroring');

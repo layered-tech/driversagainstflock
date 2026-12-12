@@ -31,33 +31,19 @@ const androidSessionSource = readPackageSource(
     'android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/AndroidAutoSession.kt',
 );
 const hybridSource = readPackageSource(
-    'android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/HybridAutoPlay.kt',
+    'android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/HybridAndroidAutoNavigation.kt',
 );
 const searchTemplateSource = readPackageSource(
     'android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/template/SearchTemplate.kt',
 );
 
-test('upstream Android Auto supplies coordinates and query for later host intents', () => {
-    assert.ok(
-        /override fun onNewIntent\(intent: Intent\)[\s\S]*?CarContext\.ACTION_NAVIGATE/.test(
-            androidSessionSource,
-        ),
+test('Android Auto delivers typed host requests including the cold-start intent', () => {
+    assert.match(
+        androidSessionSource,
+        /HybridAndroidAutoNavigation\.emitNavigationIntent\(navigationIntent\)/,
     );
-    assert.ok(
-        /HybridAutoPlay\.emitVoiceInput\(location, query\)/.test(
-            androidSessionSource,
-        ),
-    );
-    assert.ok(
-        /addListenerVoiceInput\(callback: \(Location\?, String\?\) -> Unit\)/.test(
-            hybridSource,
-        ),
-    );
-    assert.ok(
-        /addListenerVoiceInput\(\s*\(coordinates, query\) => onVoiceNavigation\(coordinates, query\)/.test(
-            androidPlatformSource,
-        ),
-    );
+    assert.match(hybridSource, /pending\?\.let \{ callback\(it\) \}/);
+    assert.match(androidPlatformSource, /\.addListenerNavigationIntent\(/);
 });
 
 test('unclassified native requests use the app safe search or preview path', () => {

@@ -31,9 +31,9 @@ test('preserves Firebase initialization supplied by the upstream plugin', () => 
     assert.equal(configureFirebaseBeforeSceneStartup(configured), configured);
 });
 
-test('fails clearly when the Expo factory startup cannot be located', () => {
+test('fails clearly when the Expo application launch method cannot be located', () => {
     assert.throws(
         () => configureFirebaseBeforeSceneStartup('import Expo'),
-        /requires the Expo AppDelegate factory/,
+        /requires the Expo application launch method/,
     );
 });

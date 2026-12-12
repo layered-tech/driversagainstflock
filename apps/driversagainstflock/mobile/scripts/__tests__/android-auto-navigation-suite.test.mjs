@@ -478,7 +478,7 @@ test('landscape Dashboard taps the observed map-view and recenter buttons', () =
     assert.ok(overview.x >= 774 && overview.x <= 838);
     assert.ok(overview.y >= 634 && overview.y <= 698);
     assert.equal(recenter.x, overview.x);
-    assert.ok(recenter.y >= 406 && recenter.y <= 470);
+    assert.ok(recenter.y >= 558 && recenter.y <= 622);
     assert.deepEqual(
         getAndroidAutoControlPoint(bounds, 'overview', { isNavigating: true }),
         overview,

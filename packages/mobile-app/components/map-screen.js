@@ -37,6 +37,7 @@ import {
     DEBUG_OVERLAY_ELECTRONIC_HORIZON,
 } from './map/debug-overlays';
 import {
+    createNavigationOverviewBoundsTracker,
     DIRECTIONS_MODE_DIRECTIONS,
     getDirectionsRouteBounds,
     getDirectionsRouteOptionsBounds,
@@ -363,9 +364,23 @@ export default function LocationMapScreen({
         () => getSelectedDirectionsRouteOption(directionsRoute),
         [directionsRoute],
     );
+    const trackNavigationOverviewBounds = useMemo(
+        () => createNavigationOverviewBoundsTracker(),
+        [],
+    );
     const drivingRouteOverviewBounds = useMemo(
-        () => getDirectionsRouteBounds(directionsRoute),
-        [directionsRoute],
+        () =>
+            isDrivingMode &&
+            drivingMapViewMode === DRIVING_MAP_VIEW_ROUTE_OVERVIEW
+                ? trackNavigationOverviewBounds(directionsRoute, userLocation)
+                : null,
+        [
+            isDrivingMode,
+            drivingMapViewMode,
+            directionsRoute,
+            userLocation,
+            trackNavigationOverviewBounds,
+        ],
     );
     const drivingRouteOverviewPadding = useMemo(
         () => getDrivingRouteOverviewPadding(safeAreaInsets),

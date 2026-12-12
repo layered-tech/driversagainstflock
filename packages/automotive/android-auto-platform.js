@@ -82,9 +82,15 @@ export function createAndroidAutoPlatform({ MapSurface, ClusterSurface }) {
                 'AutoPlayRoot',
                 onSessionRenderState,
             );
-            // Upstream reports only coordinates and query for Android Auto voice requests.
-            autoPlayModule.HybridAutoPlay.addListenerVoiceInput(
-                (coordinates, query) => onVoiceNavigation(coordinates, query),
+            autoPlayModule.HybridAndroidAutoNavigation.addListenerNavigationIntent(
+                ({ location, query, intent }) => {
+                    // Look up a requested stop without replacing the active destination.
+                    onVoiceNavigation(
+                        location,
+                        query,
+                        intent === 'add_a_stop' ? 'search' : intent,
+                    );
+                },
             );
         },
     };

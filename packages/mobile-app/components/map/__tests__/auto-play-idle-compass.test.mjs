@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { resolveNavigationTuning } from '../navigation-tuning.js';
 import * as modes from '../driving-map-view.js';
 
 const surface = readFileSync(
@@ -35,11 +36,20 @@ test('idle compass toggles north-up follow while navigation keeps route overview
         modes.getNextDrivingMapViewMode('route-overview'),
         'perspective',
     );
-    assert.deepEqual(modes.getDrivingMapViewFollowConfiguration(northUp), {
-        pitch: 0,
-        heading: 0,
-        zoomOffset: -3,
-    });
+    const follow = modes.getDrivingMapViewFollowConfiguration(northUp);
+    assert.equal(follow.pitch, 0);
+    assert.equal(follow.heading, 0);
+    for (const [platform, zoomOffset] of [
+        ['android', -3],
+        ['ios', -4],
+    ]) {
+        const tuning = resolveNavigationTuning({
+            platform,
+            surface: 'automotive',
+            mode: northUp,
+        });
+        assert.equal(tuning.zoomOffset, zoomOffset);
+    }
     assert.equal(modes.shouldShowDrivingMapStatus(northUp), true);
     assert.equal(
         modes.shouldRestoreDrivingPerspective({

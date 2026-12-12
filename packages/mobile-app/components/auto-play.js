@@ -3164,9 +3164,7 @@ function getRootMapButtons() {
         rootMapButtonAppearance.trackingState !== 'active'
             ? [
                   {
-                      flags: usesPanZoomControlsOnly
-                          ? Flag.Persistent
-                          : undefined,
+                      flags: Flag.Persistent,
                       image: getRootMapTrackingButtonImage(),
                       onPress: handleRootTrackingPress,
                       type: 'custom',

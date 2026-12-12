@@ -43,6 +43,10 @@ test('app build integration scopes AutoPlay static linking and stays idempotent'
         once,
         /if podfile_properties\['ios.useFrameworks'\] == 'dynamic'/,
     );
+    assert.match(
+        once,
+        /if uses_dynamic_frameworks && podfile_properties\['ios.buildReactNativeFromSource'\] == 'true'[\s\S]*?target.name == 'ReactNativeAutoPlay'[\s\S]*?'React-RuntimeApple' => 'React_RuntimeApple'[\s\S]*?config.build_settings\['HEADER_SEARCH_PATHS'\] = \(paths \+ runtime_headers\).uniq/,
+    );
     assert.equal(plugin(config).modResults.contents, once);
     assert.equal(once.match(/def target.build_type/g)?.length, 1);
 });

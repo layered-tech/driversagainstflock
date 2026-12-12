@@ -445,7 +445,11 @@ test('the car reconnect requires an observed app exit and an unchanged projectio
     }
 });
 
-function voiceRunner({ noSpeech = false, dismissedByTap = false } = {}) {
+function voiceRunner({
+    noSpeech = false,
+    dismissedByTap = false,
+    framesReceived = dismissedByTap ? 0 : 80,
+} = {}) {
     const runner = Object.create(Runner.prototype);
     runner.suite = { mapApiMocks: false };
     runner.carLayout = 'dashboard';
@@ -470,7 +474,7 @@ function voiceRunner({ noSpeech = false, dismissedByTap = false } = {}) {
                 : 'RecognitionService#onMicrophoneOpened\nSent microphone open request\n' +
                   (listening
                       ? ''
-                      : 'RecognitionService#onMicrophoneCloseRequested\nmakeBackground for component VoicePlateCarService\n' +
+                      : `RecognitionService#onMicrophoneCloseRequested\nSent microphone close request, frames received ${framesReceived}\n` +
                         (dismissedByTap
                             ? 'Session Cancel Trigger: SCRIM_CLICKED\n'
                             : '') +
@@ -558,6 +562,15 @@ test('saved places behind the closing voice overlay cannot satisfy a no-speech j
     await assert.rejects(
         runner.runStep({ type: 'dictateSearch', outcome: 'silence' }),
         /dashboard layout to return/,
+    );
+});
+
+test('a no-speech error cannot pass the silence fixture if no audio reached Android Auto', async () => {
+    await assert.rejects(
+        voiceRunner({ noSpeech: true, framesReceived: 0 }).dictateSearch({
+            outcome: 'silence',
+        }),
+        /received no microphone audio frames for silence\.wav/,
     );
 });
 

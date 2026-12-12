@@ -5,10 +5,12 @@ function configureFirebaseBeforeSceneStartup(source) {
         return source;
     }
 
-    const anchor = '    let delegate = ReactNativeDelegate()';
+    const anchor = source.includes('    let delegate = ReactNativeDelegate()')
+        ? '    let delegate = ReactNativeDelegate()'
+        : '    return super.application(application, didFinishLaunchingWithOptions: launchOptions)';
     if (!source.includes(anchor)) {
         throw new Error(
-            'Firebase scene bootstrap requires the Expo AppDelegate factory.',
+            'Firebase scene bootstrap requires the Expo application launch method.',
         );
     }
 

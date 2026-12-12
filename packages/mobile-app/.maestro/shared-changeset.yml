@@ -20,6 +20,7 @@ tags:
     retryTapIfNoChange: false
 - assertVisible:
     id: 'remove-camera-sheet'
+- waitForAnimationToEnd
 - tapOn:
     id: 'remove-camera-confirm-button'
     retryTapIfNoChange: false

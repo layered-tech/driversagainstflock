@@ -10,6 +10,7 @@
         "uuid": "^11.1.1"
     },
     "scripts": {
+        "postinstall": "node packages/automotive/apply-auto-play-patch.cjs",
         "tui": "node packages/mobile-app/scripts/tui/index.mjs",
         "test:tui": "node --test packages/mobile-app/tests/tui.test.mjs",
         "dev": "vite",

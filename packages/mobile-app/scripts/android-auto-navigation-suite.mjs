@@ -614,11 +614,11 @@ export function getAndroidAutoControlPoint(bounds, name, state) {
     if (name === 'overview' || name === 'recenter')
         return {
             x: bounds.x + bounds.width - size / 2,
-            // Android stacks Recenter, Zoom In, Zoom Out, and the map-view toggle.
+            // The host stacks Zoom In, Zoom Out, Recenter, and the map-view toggle.
             y:
                 bounds.y +
                 bounds.height -
-                size * (name === 'recenter' ? 3.5 : 0.5),
+                size * (name === 'recenter' ? 1.5 : 0.5),
         };
     throw new Error(`Unavailable Android Auto control: ${name}`);
 }

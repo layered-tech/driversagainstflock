@@ -128,7 +128,9 @@ test('the Android adapter registers the cluster component through the public API
             },
             HybridAutoPlay: {
                 addListenerRenderState() {},
-                addListenerVoiceInput() {},
+            },
+            HybridAndroidAutoNavigation: {
+                addListenerNavigationIntent() {},
             },
         },
         onSessionRenderState() {},

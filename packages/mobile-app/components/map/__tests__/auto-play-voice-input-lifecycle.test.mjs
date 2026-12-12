@@ -1,42 +1,30 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { createAndroidAutoPlatform } from '@shared/automotive/android-auto-platform.js';
 
-const autoPlayPackageRoot = process.env.AUTO_PLAY_PACKAGE_ROOT
-    ? resolve(process.env.AUTO_PLAY_PACKAGE_ROOT)
-    : fileURLToPath(
-          new URL(
-              './',
-              import.meta
-                  .resolve('@iternio/react-native-auto-play/package.json'),
-          ),
-      );
-
-const useVoiceInputSource = readFileSync(
-    join(autoPlayPackageRoot, 'src/hooks/useVoiceInput.ts'),
-    'utf8',
-);
-const androidPlatformSource = readFileSync(
-    new URL(
-        '../../../../../packages/automotive/android-auto-platform.js',
-        import.meta.url,
-    ),
-    'utf8',
-);
-
-test('Android Auto uses the upstream two-argument voice callback', () => {
-    assert.match(
-        useVoiceInputSource,
-        /voiceInputResult[\s\S]*?coordinates: Location \| undefined;[\s\S]*?query: string \| undefined;/,
-    );
-    assert.match(
-        useVoiceInputSource,
-        /addListenerVoiceInput\(\(coordinates, query\) =>[\s\S]*?setVoiceInputResult\(\{ coordinates, query \}\)/,
-    );
-    assert.match(
-        androidPlatformSource,
-        /addListenerVoiceInput\(\s*\(coordinates, query\) => onVoiceNavigation\(coordinates, query\)/,
-    );
+test('Android routes typed voice intents and looks up stops without replacing the destination', () => {
+    const calls = [];
+    const location = { latitude: 43, longitude: -88 };
+    let listener;
+    createAndroidAutoPlatform({}).registerPlatformListeners({
+        autoPlayModule: {
+            HybridAutoPlay: { addListenerRenderState() {} },
+            HybridAndroidAutoNavigation: {
+                addListenerNavigationIntent(callback) {
+                    listener = callback;
+                    callback({ query: 'Home', intent: 'navigation' });
+                },
+            },
+        },
+        onVoiceNavigation: (...args) => calls.push(args),
+    });
+    listener({ location, intent: 'directions' });
+    listener({ location, query: 'Coffee', intent: 'search' });
+    listener({ location, query: 'Charging', intent: 'add_a_stop' });
+    assert.deepEqual(calls, [
+        [undefined, 'Home', 'navigation'],
+        [location, undefined, 'directions'],
+        [location, 'Coffee', 'search'],
+        [location, 'Charging', 'search'],
+    ]);
 });

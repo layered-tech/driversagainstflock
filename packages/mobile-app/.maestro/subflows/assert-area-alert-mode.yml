@@ -8,6 +8,7 @@ appId: "${typeof MAESTRO_APP_ID === 'undefined' ? 'com.anonymous.drivefree.dev' 
           visible:
             id: ${'area-alert-mode-' + AREA_ALERT_MODE}
             checked: true
+            enabled: true
           timeout: 45000
 - runFlow:
     when:

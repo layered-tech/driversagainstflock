@@ -1,34 +1,30 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
 
 const require = createRequire(import.meta.url);
 const carPlayAutoPlayPlugin = require('../../../plugins/withCarPlayAutoPlay.js');
 const {
-    addAutoPlayRootViewToAppDelegate,
-    addExpoWindowSceneDelegateToAppDelegate,
+    configureAutoPlayAppDelegate,
     addLucideCompassRotation,
     applyCarPlayInfoPlist,
     mergeCarPlaySceneManifest,
 } = carPlayAutoPlayPlugin.__testables;
 
-const currentExpoAppDelegateFixture = `import Expo
-import React
-
-@UIApplicationMain
-public class AppDelegate: ExpoAppDelegate {
-  public override func application(
-    _ application: UIApplication,
-    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
-  ) -> Bool {
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
-  }
-}
-`;
+const {
+    configureFirebaseBeforeSceneStartup,
+} = require('../../../plugins/withFirebaseSceneBootstrap.js');
+const template = join(
+    dirname(require.resolve('expo/package.json')),
+    'template.tgz',
+);
+const fixture = execFileSync(
+    'tar',
+    ['-xOzf', template, 'package/ios/HelloWorld/AppDelegate.swift'],
+    { encoding: 'utf8' },
+);
 
 describe('CarPlay Auto Play config plugin', () => {
     test('rotates the published Lucide navigation glyph only for encoded compass headings', () => {
@@ -58,34 +54,31 @@ describe('CarPlay Auto Play config plugin', () => {
         );
     });
 
-    test('injects the Expo factory-provider AppDelegate idempotently', () => {
-        const declaration =
-            'class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {';
-        const fixture = currentExpoAppDelegateFixture.replace(
-            'public class AppDelegate: ExpoAppDelegate {',
-            declaration,
-        );
-        const firstResult = addAutoPlayRootViewToAppDelegate(fixture);
-
-        assert.equal(
-            addAutoPlayRootViewToAppDelegate(firstResult),
-            firstResult,
-        );
-        assert.ok(firstResult.includes(declaration));
-        assert.ok(
-            firstResult.indexOf('getRootViewForAutoplay') >
-                firstResult.indexOf(declaration),
-        );
-        assert.ok(
-            firstResult.indexOf('getRootViewForAutoplay') <
-                firstResult.indexOf('public override func application'),
-        );
-        assert.equal(
-            firstResult.match(
-                /@generated begin react-native-auto-play-root-view/g,
-            ).length,
-            1,
-        );
+    test('the SDK 58 template delegates startup to Auto Play in either Firebase plugin order', () => {
+        const configured = configureAutoPlayAppDelegate(fixture);
+        assert.equal(configureAutoPlayAppDelegate(configured), configured);
+        for (const result of [
+            configureFirebaseBeforeSceneStartup(configured),
+            configureAutoPlayAppDelegate(
+                configureFirebaseBeforeSceneStartup(fixture),
+            ),
+        ]) {
+            assert.match(result, /class AppDelegate: ExpoAppDelegate \{/);
+            assert.match(result, /var window: UIWindow\?/);
+            assert.match(
+                result,
+                /FirebaseApp\.configure\(\)\s+return super\.application/,
+            );
+            assert.match(
+                result,
+                /class ReactNativeDelegate: ExpoReactNativeFactoryDelegate/,
+            );
+            assert.match(result, /\.expo\/\.virtual-metro-entry/);
+            assert.doesNotMatch(
+                result,
+                /ExpoReactNativeFactoryProvider|reactNativeFactory|let delegate = ReactNativeDelegate/,
+            );
+        }
     });
 
     test('merges CarPlay scenes without replacing unrelated manifest entries', () => {
@@ -134,7 +127,7 @@ describe('CarPlay Auto Play config plugin', () => {
                 CustomWindowValue: 'preserved',
                 UISceneClassName: 'UIWindowScene',
                 UISceneConfigurationName: 'WindowApplication',
-                UISceneDelegateClassName: 'DAFWindowApplicationSceneDelegate',
+                UISceneDelegateClassName: 'WindowApplicationSceneDelegate',
             },
             {
                 UISceneConfigurationName: 'SecondaryWindow',
@@ -202,97 +195,11 @@ describe('CarPlay Auto Play config plugin', () => {
         assert.equal(phone.UISceneConfigurationName, 'Default Configuration');
         assert.equal(
             phone.UISceneDelegateClassName,
-            'DAFWindowApplicationSceneDelegate',
+            'WindowApplicationSceneDelegate',
         );
         assert.deepEqual(others, [secondary]);
         assert.deepEqual(mergeCarPlaySceneManifest(manifest), manifest);
     });
-
-    test('starts the shared host when CarPlay connects before a phone window exists', () => {
-        const delegate = addAutoPlayRootViewToAppDelegate(
-            currentExpoAppDelegateFixture,
-        );
-        assert.match(delegate, /UIScene\.willConnectNotification/);
-        for (const scene of [
-            'CPTemplateApplicationScene',
-            'CPTemplateApplicationDashboardScene',
-            'CPTemplateApplicationInstrumentClusterScene',
-        ]) {
-            assert.ok(delegate.includes('is ' + scene));
-        }
-        assert.match(delegate, /rootViewFactory\.initializeReactHost\(/);
-        assert.doesNotMatch(delegate, /startReactNative\(/);
-    });
-
-    test(
-        'CarPlay starts with a configured, default, or absent developer menu',
-        {
-            skip: process.platform !== 'darwin',
-        },
-        (t) => {
-            const delegate = addAutoPlayRootViewToAppDelegate(
-                currentExpoAppDelegateFixture,
-            );
-            const [, callback] = delegate.match(
-                /@objc private func (carSceneWillConnect\([\s\S]*?\n  \})/,
-            );
-            const cache = mkdtempSync(join(tmpdir(), 'carplay-swift-'));
-            t.after(() => rmSync(cache, { recursive: true, force: true }));
-
-            const result = spawnSync(
-                'xcrun',
-                ['swift', '-module-cache-path', cache, '-'],
-                {
-                    encoding: 'utf8',
-                    timeout: 60_000,
-                    input: `
-import Foundation
-class UIScene {}
-class CPTemplateApplicationScene: UIScene {}
-class CPTemplateApplicationDashboardScene: UIScene {}
-class CPTemplateApplicationInstrumentClusterScene: UIScene {}
-class RCTDevMenuConfiguration {
-  static var frameworkDefault: RCTDevMenuConfiguration?
-  static func \`default\`() -> RCTDevMenuConfiguration! { frameworkDefault }
-}
-class RootViewFactory {
-  var configurations = [RCTDevMenuConfiguration]()
-  func initializeReactHost(launchOptions: NSDictionary?, bundleConfiguration: Int,
-                           devMenuConfiguration: RCTDevMenuConfiguration) {
-    configurations.append(devMenuConfiguration)
-  }
-}
-class Factory {
-  let rootViewFactory = RootViewFactory()
-  let bundleConfiguration = 1
-  var devMenuConfiguration: RCTDevMenuConfiguration?
-}
-class Delegate {
-  var reactNativeFactory: Factory?
-  func ${callback}
-}
-let delegate = Delegate()
-let factory = Factory()
-delegate.reactNativeFactory = factory
-let scene = Notification(name: Notification.Name("connect"), object: CPTemplateApplicationScene())
-delegate.carSceneWillConnect(scene)
-precondition(factory.rootViewFactory.configurations.count == 1)
-RCTDevMenuConfiguration.frameworkDefault = RCTDevMenuConfiguration()
-delegate.carSceneWillConnect(scene)
-precondition(factory.rootViewFactory.configurations.last === RCTDevMenuConfiguration.frameworkDefault)
-factory.devMenuConfiguration = RCTDevMenuConfiguration()
-delegate.carSceneWillConnect(scene)
-precondition(factory.rootViewFactory.configurations.last === factory.devMenuConfiguration)
-`,
-                },
-            );
-            assert.equal(
-                result.status,
-                0,
-                result.error?.message ?? result.stderr,
-            );
-        },
-    );
 
     test('applies Info.plist changes idempotently', () => {
         const initialInfoPlist = {
@@ -317,6 +224,10 @@ precondition(factory.rootViewFactory.configurations.last === factory.devMenuConf
         );
 
         assert.deepEqual(secondResult, firstResult);
+        assert.equal(
+            firstResult.AutoPlayReactNativeDelegateClass,
+            '$(PRODUCT_MODULE_NAME).ReactNativeDelegate',
+        );
         assert.deepEqual(
             secondResult.CFBundleURLTypes.flatMap(
                 (urlType) => urlType.CFBundleURLSchemes,
@@ -325,62 +236,10 @@ precondition(factory.rootViewFactory.configurations.last === factory.devMenuConf
         );
     });
 
-    test('injects the current Expo AppDelegate fixture idempotently', () => {
-        const firstResult = addAutoPlayRootViewToAppDelegate(
-            currentExpoAppDelegateFixture,
-        );
-        const secondResult = addAutoPlayRootViewToAppDelegate(firstResult);
-
-        assert.equal(secondResult, firstResult);
-        assert.match(
-            firstResult,
-            /@generated begin react-native-auto-play-root-view/,
-        );
-        assert.match(firstResult, /getRootViewForAutoplay/);
-        assert.match(
-            firstResult,
-            /bundleConfiguration: RCTBundleConfiguration\.default\(\)/,
-        );
-        assert.match(firstResult, /didFinishLaunchingWithOptions/);
-        assert.equal(
-            firstResult.match(
-                /@generated begin react-native-auto-play-root-view/g,
-            ).length,
-            1,
-        );
-    });
-
-    test('inherits Expo phone startup and deep links while forwarding visibility to Auto Play', () => {
-        const delegate = addExpoWindowSceneDelegateToAppDelegate(
-            currentExpoAppDelegateFixture,
-        );
-        assert.equal(
-            addExpoWindowSceneDelegateToAppDelegate(delegate),
-            delegate,
-        );
-        assert.match(delegate, /@objc\(DAFWindowApplicationSceneDelegate\)/);
-        assert.match(
-            delegate,
-            /class DAFWindowApplicationSceneDelegate: SceneDelegate/,
-        );
-        assert.doesNotMatch(delegate, /autoPlayDelegate\.scene\?\(/);
-        assert.match(delegate, /super\.sceneDidEnterBackground\(scene\)/);
-        assert.match(
-            delegate,
-            /autoPlayDelegate\.sceneDidEnterBackground\?\(scene\)/,
-        );
-        assert.equal(
-            delegate.match(/@generated begin daf-expo-window-scene/g)?.length,
-            1,
-        );
-    });
-    test('fails clearly for an unsupported AppDelegate template', () => {
+    test('rejects an unsupported AppDelegate template', () => {
         assert.throws(
-            () =>
-                addAutoPlayRootViewToAppDelegate(
-                    'final class AppDelegate: ExpoAppDelegate {}',
-                ),
-            /could not find "class AppDelegate: ExpoAppDelegate \{"/,
+            () => configureAutoPlayAppDelegate('import Expo'),
+            /expected Expo AppDelegate/,
         );
     });
 });

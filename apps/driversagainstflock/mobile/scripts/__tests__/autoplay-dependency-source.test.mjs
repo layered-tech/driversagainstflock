@@ -1,28 +1,41 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import test from 'node:test';
 
-const expoRoot = new URL('../../', import.meta.url);
+const workspace = new URL('../../../../../', import.meta.url);
 const packageName = '@iternio/react-native-auto-play';
-const dependency =
-    'github:layered-tech/react-native-auto-play#map-button-persistence-package';
-const readJson = (path) =>
-    JSON.parse(readFileSync(new URL(path, expoRoot), 'utf8'));
+const version = '0.14.1';
 
-test('Auto Play comes from the layered-tech package branch with a locked commit', () => {
-    const manifest = readJson('package.json');
-    const lock = readJson('../../../package-lock.json');
-    assert.equal(manifest.dependencies[packageName], dependency);
-    assert.equal(
-        lock.packages['apps/driversagainstflock/mobile'].dependencies[
-            packageName
-        ],
-        dependency,
+test('both apps and their shared packages resolve the same locked Auto Play release', () => {
+    const lock = JSON.parse(
+        readFileSync(new URL('package-lock.json', workspace)),
     );
-    assert.match(
-        lock.packages[`node_modules/${packageName}`].resolved,
-        /^git\+(?:https:\/\/|ssh:\/\/git@)github\.com\/layered-tech\/react-native-auto-play\.git#[a-f0-9]{40}$/,
-    );
+    const installed = lock.packages['node_modules/' + packageName];
+    assert.equal(installed.version, version);
+    assert.match(installed.integrity, /^sha512-/);
+    for (const path of [
+        'apps/driversagainstflock/mobile',
+        'apps/navigator/mobile',
+        'packages/mobile-app',
+        'packages/automotive',
+    ]) {
+        const manifest = new URL(path + '/package.json', workspace);
+        const section = path.startsWith('apps/')
+            ? 'dependencies'
+            : 'peerDependencies';
+        assert.equal(
+            JSON.parse(readFileSync(manifest))[section][packageName],
+            version,
+        );
+        assert.equal(lock.packages[path][section][packageName], version);
+        assert.equal(
+            createRequire(manifest).resolve(packageName + '/package.json'),
+            createRequire(import.meta.url).resolve(
+                packageName + '/package.json',
+            ),
+        );
+    }
 });
 
 test('the generated Auto Play package exposes runtime and native entrypoints', () => {
@@ -33,13 +46,7 @@ test('the generated Auto Play package exposes runtime and native entrypoints', (
         ),
     );
     assert.equal(installed.name, packageName);
-    assert.equal(installed.version, '0.10.3');
-    assert.match(installed.gitHead, /^[a-f0-9]{40}$/);
-    assert.equal(
-        installed.repository.url,
-        'git+https://github.com/layered-tech/react-native-auto-play.git',
-    );
-    assert.equal(installed.scripts?.prepare, undefined);
+    assert.equal(installed.version, version);
     for (const path of [
         `${installed.main}.js`,
         `${installed['react-native']}.ts`,
@@ -62,10 +69,17 @@ test('the generated Auto Play package exposes runtime and native entrypoints', (
     }
 });
 
-test('Auto Play is installed without local patches', () => {
-    const directory = new URL('patches/', expoRoot);
-    const patches = (
-        existsSync(directory) ? readdirSync(directory) : []
-    ).filter((name) => name.startsWith('@iternio+react-native-auto-play+'));
-    assert.deepEqual(patches, []);
+test('the installed Android parser combines per-button and group flags', () => {
+    const parser = readFileSync(
+        new URL(
+            'android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/template/Parser.kt',
+            import.meta.resolve(packageName + '/package.json'),
+        ),
+        'utf8',
+    );
+    assert.match(
+        parser,
+        /val buttonFlags = \(button.flags\?\.toInt\(\) \?: 0\) or flags/,
+    );
+    assert.equal(parser.match(/setFlags\(buttonFlags\)/g)?.length, 2);
 });

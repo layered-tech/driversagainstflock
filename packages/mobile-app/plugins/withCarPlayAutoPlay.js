@@ -25,99 +25,6 @@ const {
 
 const PLUGIN_NAME = 'with-carplay-auto-play';
 const PLUGIN_VERSION = '1.0.0';
-const APP_DELEGATE_TAG = 'react-native-auto-play-root-view';
-const WINDOW_SCENE_TAG = 'daf-expo-window-scene';
-
-// CarPlay scenes in @iternio/react-native-auto-play resolve React root views
-// through this app-delegate hook by reflection (selector
-// getRootViewForAutoplayWithModuleName:initialProperties:). The Expo factory
-// path uses superView(...) so dev-client React delegate handlers (dev
-// launcher) never intercept car screen root views.
-const GET_ROOT_VIEW_FOR_AUTOPLAY = `
-  override init() {
-    super.init()
-    NotificationCenter.default.addObserver(self, selector: #selector(carSceneWillConnect(_:)),
-      name: UIScene.willConnectNotification, object: nil)
-  }
-
-  @objc private func carSceneWillConnect(_ notification: Notification) {
-    guard let scene = notification.object as? UIScene,
-      scene is CPTemplateApplicationScene || scene is CPTemplateApplicationDashboardScene ||
-        scene is CPTemplateApplicationInstrumentClusterScene,
-      let factory = reactNativeFactory else { return }
-
-#if DEBUG
-    // A development client may still be waiting for the phone to select a bundle.
-    guard reactNativeDelegate?.bundleURL() != nil else { return }
-#endif
-
-    // On a car-only launch there is no phone window to load the JS entry point.
-    // The scene delegates request their own surfaces once JS registers them.
-    // React Native returns nil from default() when the dev menu is compiled out,
-    // but its Swift host initializer still requires a configuration object.
-    let devMenuConfiguration = factory.devMenuConfiguration
-      ?? RCTDevMenuConfiguration.default()
-      ?? RCTDevMenuConfiguration()
-    factory.rootViewFactory.initializeReactHost(launchOptions: nil,
-      bundleConfiguration: factory.bundleConfiguration,
-      devMenuConfiguration: devMenuConfiguration)
-  }
-
-  @objc func getRootViewForAutoplay(
-    moduleName: String,
-    initialProperties: [String: Any]?
-  ) -> UIView? {
-    if let factory = reactNativeFactory?.rootViewFactory as? ExpoReactRootViewFactory {
-      return factory.superView(
-        withModuleName: moduleName,
-        initialProperties: initialProperties,
-        launchOptions: nil,
-        bundleConfiguration: RCTBundleConfiguration.default(),
-        devMenuConfiguration: nil
-      )
-    }
-
-    return reactNativeFactory?.rootViewFactory.view(
-      withModuleName: moduleName,
-      initialProperties: initialProperties
-    )
-  }
-`;
-
-// Expo owns the phone window, RN startup and links. Auto Play also consumes
-// the phone's visibility callbacks while car scenes are connected.
-const EXPO_WINDOW_SCENE_DELEGATE = `
-@objc(DAFWindowApplicationSceneDelegate)
-class DAFWindowApplicationSceneDelegate: SceneDelegate {
-  private let autoPlayDelegate: UIWindowSceneDelegate = {
-    guard let delegateClass = NSClassFromString("WindowApplicationSceneDelegate") as? NSObject.Type,
-      let delegate = delegateClass.init() as? UIWindowSceneDelegate else {
-      fatalError("AutoPlay phone window scene delegate is unavailable")
-    }
-    return delegate
-  }()
-
-  override func sceneDidBecomeActive(_ scene: UIScene) {
-    super.sceneDidBecomeActive(scene)
-    autoPlayDelegate.sceneDidBecomeActive?(scene)
-  }
-
-  override func sceneWillResignActive(_ scene: UIScene) {
-    super.sceneWillResignActive(scene)
-    autoPlayDelegate.sceneWillResignActive?(scene)
-  }
-
-  override func sceneWillEnterForeground(_ scene: UIScene) {
-    super.sceneWillEnterForeground(scene)
-    autoPlayDelegate.sceneWillEnterForeground?(scene)
-  }
-
-  override func sceneDidEnterBackground(_ scene: UIScene) {
-    super.sceneDidEnterBackground(scene)
-    autoPlayDelegate.sceneDidEnterBackground?(scene)
-  }
-}
-`;
 
 const SCENE_MANIFEST = {
     CPSupportsDashboardNavigationScene: true,
@@ -149,35 +56,11 @@ const SCENE_MANIFEST = {
             {
                 UISceneClassName: 'UIWindowScene',
                 UISceneConfigurationName: 'WindowApplication',
-                UISceneDelegateClassName: 'DAFWindowApplicationSceneDelegate',
+                UISceneDelegateClassName: 'WindowApplicationSceneDelegate',
             },
         ],
     },
 };
-
-function addGeneratedSwiftBlock(source, tag, block, anchor) {
-    const header = `  // @generated begin ${tag}`;
-    const footer = `  // @generated end ${tag}`;
-    const pattern = new RegExp(
-        `\\n?[^\\S\\n]*// @generated begin ${tag}[\\s\\S]*?// @generated end ${tag}\\n?`,
-        'm',
-    );
-    const sanitizedSource = source.replace(pattern, '');
-    const anchorIndex = sanitizedSource.indexOf(anchor);
-
-    const anchorLineStart = sanitizedSource.lastIndexOf('\n', anchorIndex) + 1;
-    const anchorPrefix = sanitizedSource.slice(anchorLineStart, anchorIndex);
-
-    if (anchorIndex === -1 || !/^\s*(?:public\s+)?$/.test(anchorPrefix)) {
-        throw new Error(
-            `${PLUGIN_NAME}: could not find "${anchor}" in AppDelegate.swift to insert ${tag}`,
-        );
-    }
-
-    const insertAt = anchorIndex + anchor.length;
-
-    return `${sanitizedSource.slice(0, insertAt)}\n${header}\n${block.trimEnd()}\n${footer}\n${sanitizedSource.slice(insertAt)}`;
-}
 
 function isPlainObject(value) {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -217,6 +100,7 @@ function mergePhoneSceneConfiguration(existingEntries, phone) {
     const expoDelegateNames = [
         '$(PRODUCT_MODULE_NAME).SceneDelegate',
         'SceneDelegate',
+        'DAFWindowApplicationSceneDelegate',
         phone.UISceneDelegateClassName,
     ];
     const expoDefault = entries.find(
@@ -233,7 +117,7 @@ function mergePhoneSceneConfiguration(existingEntries, phone) {
         (entry) =>
             entry?.UISceneConfigurationName !==
                 phone.UISceneConfigurationName ||
-            entry.UISceneDelegateClassName !== phone.UISceneDelegateClassName,
+            !expoDelegateNames.includes(entry.UISceneDelegateClassName),
     );
     return mergeSceneConfigurationEntries(withoutLegacyPhone, [
         {
@@ -310,6 +194,8 @@ function applyCarPlayInfoPlist(infoPlist, bundleIdentifier) {
     return ensureBundleIdentifierUrlScheme(
         {
             ...infoPlist,
+            AutoPlayReactNativeDelegateClass:
+                '$(PRODUCT_MODULE_NAME).ReactNativeDelegate',
             UIApplicationSceneManifest: mergeCarPlaySceneManifest(
                 infoPlist.UIApplicationSceneManifest,
             ),
@@ -318,30 +204,55 @@ function applyCarPlayInfoPlist(infoPlist, bundleIdentifier) {
     );
 }
 
-function addAutoPlayRootViewToAppDelegate(source) {
-    const declaration = source.match(
-        /class AppDelegate\s*:\s*ExpoAppDelegate\b(?:\s*,\s*[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)*\s*\{/,
-    )?.[0];
+function configureAutoPlayAppDelegate(source) {
+    if (
+        !/class AppDelegate:\s*ExpoAppDelegate\b/.test(source) ||
+        !/class ReactNativeDelegate:\s*ExpoReactNativeFactoryDelegate\b/.test(
+            source,
+        )
+    ) {
+        throw new Error(
+            PLUGIN_NAME + ': expected Expo AppDelegate and ReactNativeDelegate',
+        );
+    }
 
-    return addGeneratedSwiftBlock(
-        /^(?:internal )?import CarPlay$/m.test(source)
-            ? source
-            : `import CarPlay\n${source}`,
-        APP_DELEGATE_TAG,
-        GET_ROOT_VIEW_FOR_AUTOPLAY,
-        declaration ?? 'class AppDelegate: ExpoAppDelegate {',
-    );
-}
-
-function addExpoWindowSceneDelegateToAppDelegate(source) {
-    const header = `// @generated begin ${WINDOW_SCENE_TAG}`;
-    const footer = `// @generated end ${WINDOW_SCENE_TAG}`;
-    const pattern = new RegExp(
-        `\\n?// @generated begin ${WINDOW_SCENE_TAG}[\\s\\S]*?// @generated end ${WINDOW_SCENE_TAG}\\n?`,
-        'm',
-    );
-    const sanitizedSource = source.replace(pattern, '').trimEnd();
-    return `${sanitizedSource}\n\n${header}\n${EXPO_WINDOW_SCENE_DELEGATE.trim()}\n${footer}\n`;
+    // Auto Play creates the shared factory using Expo's delegate from Info.plist.
+    const configured = source
+        .replace(
+            /^[ \t]*\/\/ @generated begin (react-native-auto-play-root-view|daf-expo-window-scene)\r?\n[\s\S]*?^[ \t]*\/\/ @generated end \1\r?\n?/gm,
+            '',
+        )
+        .replace(
+            /(class AppDelegate:\s*ExpoAppDelegate),\s*ExpoReactNativeFactoryProvider\b/,
+            '$1',
+        )
+        .replace(/^[ \t]*var reactNative(?:Delegate|Factory):[^\n]+\n/gm, '')
+        .replace(/^[ \t]*let delegate = ReactNativeDelegate\(\)\r?\n/gm, '')
+        .replace(
+            /^[ \t]*let factory = ExpoReactNativeFactory\(delegate: delegate\)\r?\n/gm,
+            '',
+        )
+        .replace(
+            /^[ \t]*delegate\.dependencyProvider = RCTAppDependencyProvider\(\)\r?\n/gm,
+            '',
+        )
+        .replace(/^[ \t]*reactNativeDelegate = delegate\r?\n/gm, '')
+        .replace(/^[ \t]*reactNativeFactory = factory\r?\n/gm, '')
+        .replace(
+            /^[ \t]*\/\/ The window is created and React Native is started by .* under the\r?\n[ \t]*\/\/ scene-based life cycle[^\n]*\n/gm,
+            '',
+        );
+    if (
+        /\b(?:ExpoReactNativeFactoryProvider|reactNativeFactory|ExpoReactNativeFactory|startReactNative|getRootViewForAutoplay)\b/.test(
+            configured,
+        )
+    ) {
+        throw new Error(
+            PLUGIN_NAME +
+                ': unable to remove the legacy Expo React Native factory',
+        );
+    }
+    return configured;
 }
 
 function addLucideCompassRotation(source) {
@@ -417,12 +328,9 @@ function withCarPlayAutoPlay(config) {
             );
         }
 
-        appDelegateConfig.modResults.contents =
-            addExpoWindowSceneDelegateToAppDelegate(
-                addAutoPlayRootViewToAppDelegate(
-                    appDelegateConfig.modResults.contents,
-                ),
-            );
+        appDelegateConfig.modResults.contents = configureAutoPlayAppDelegate(
+            appDelegateConfig.modResults.contents,
+        );
 
         return appDelegateConfig;
     });
@@ -443,8 +351,7 @@ const plugin = createRunOncePlugin(
 );
 
 plugin.__testables = {
-    addAutoPlayRootViewToAppDelegate,
-    addExpoWindowSceneDelegateToAppDelegate,
+    configureAutoPlayAppDelegate,
     applyCarPlayInfoPlist,
     mergeCarPlaySceneManifest,
     addLucideCompassRotation,

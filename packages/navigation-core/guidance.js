@@ -204,26 +204,31 @@ export function createRouteGuidance({
         return getRouteBoundsFromCoordinates(corners);
     }
 
-    /** Keep the full trip and an off-route driver visible with a 100-meter buffer. */
+    /** Fit the driver and remaining route with a 100-meter buffer. */
     function createNavigationOverviewBoundsTracker() {
-        let previousRoute;
-        let routeBounds = null;
+        const tracker = createDirectionsRouteProgressTracker();
 
         return (route, userLocation) => {
-            if (route !== previousRoute) {
-                routeBounds = getDirectionsRouteBounds(route);
-                previousRoute = route;
-            }
+            const coordinates =
+                getSelectedDirectionsRouteOption(route)?.coordinates;
             const userCoordinate = getLocationCoordinate(userLocation);
-            if (!userCoordinate || !routeBounds) {
-                return routeBounds;
+            const progress = tracker.update(route, userLocation);
+            if (
+                !userCoordinate ||
+                !progress?.coordinate ||
+                !coordinates?.length
+            ) {
+                return getDirectionsRouteBounds(route);
             }
 
             const bounds = getRouteBoundsFromCoordinates([
                 userCoordinate,
-                routeBounds.sw,
-                routeBounds.ne,
+                progress.coordinate,
+                ...coordinates.slice(progress.coordinateIndex + 1),
             ]);
+            if (!bounds) {
+                return getDirectionsRouteBounds(route);
+            }
 
             const latitudeBuffer = 100 / 111195;
             const middleLatitude = (bounds.ne[1] + bounds.sw[1]) / 2;

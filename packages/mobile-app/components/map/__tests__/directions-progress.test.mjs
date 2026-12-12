@@ -573,21 +573,21 @@ test('step preview headings follow each outgoing segment and the final arrival a
     assert.equal(directions.getDirectionsStepHeading(stationary, 0), null);
 });
 
-describe('active automotive navigation overview bounds', () => {
+describe('active navigation overview bounds', () => {
     const route = makeRoute([
         [0, 0],
         [0.01, 0],
         [0.01, 0.01],
         [0.02, 0.01],
     ]);
-    test('keeps the traveled route in view while approaching the destination', () => {
+    test('follows the driver while keeping upcoming turns and the destination visible', () => {
         const track = directions.createNavigationOverviewBoundsTracker();
         const first = track(route, {
             longitude: 0.005,
             latitude: 0,
             recordedAt: 1000,
         });
-        assert.ok(first.sw[0] < 0);
+        assert.ok(first.sw[0] > 0 && first.sw[0] < 0.005);
         assert.ok(first.ne[0] > 0.02);
         assert.ok(first.ne[1] > 0.01);
         const later = track(route, {
@@ -595,7 +595,26 @@ describe('active automotive navigation overview bounds', () => {
             latitude: 0.01,
             recordedAt: 2000,
         });
-        assert.deepEqual(later, first);
+        assert.ok(later.sw[0] > 0.01 && later.sw[0] < 0.015);
+        assert.ok(later.sw[1] > 0 && later.sw[1] < 0.01);
+        assert.ok(later.ne[0] > 0.02);
+    });
+    test('excludes the old origin and traveled segments after rerouting', () => {
+        const track = directions.createNavigationOverviewBoundsTracker();
+        const rerouted = {
+            ...route,
+            originalStart: { location: { longitude: -1, latitude: -1 } },
+            traveledSegments: [
+                [
+                    [-1, -1],
+                    [0, 0],
+                ],
+            ],
+        };
+        const bounds = track(rerouted, { longitude: 0.005, latitude: 0 });
+        assert.ok(bounds.sw[0] > 0);
+        assert.ok(bounds.sw[1] > -0.001);
+        assert.ok(bounds.ne[1] > 0.01);
     });
     test('keeps geographic buffer at arrival and includes an off-route user', () => {
         const track = directions.createNavigationOverviewBoundsTracker();
@@ -623,19 +642,18 @@ describe('active automotive navigation overview bounds', () => {
             latitude: 1,
             recordedAt: 3000,
         });
-        assert.ok(bounds.sw[0] < 1 && bounds.sw[0] > 0.99);
+        assert.ok(bounds.sw[0] > 1 && bounds.sw[0] < 1.005);
         assert.ok(bounds.ne[0] > 1.02);
         assert.equal(track(null, null), null);
     });
-    test('phone overview still fits the complete route', () => {
+    test('phone overview tracks the active route and live location', () => {
         const source = readFileSync(
             new URL('../../map-screen.js', import.meta.url),
             'utf8',
         );
         assert.match(
             source,
-            /const drivingRouteOverviewBounds = useMemo\(\s*\(\) => getDirectionsRouteBounds\(directionsRoute\)/,
+            /const drivingRouteOverviewBounds = useMemo\([\s\S]*?trackNavigationOverviewBounds\(directionsRoute, userLocation\)/,
         );
-        assert.doesNotMatch(source, /createNavigationOverviewBoundsTracker/);
     });
 });
