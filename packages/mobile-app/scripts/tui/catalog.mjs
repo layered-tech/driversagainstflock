@@ -37,6 +37,26 @@ for (const environment of ['Local', 'Staging', 'Production']) {
         `build:android:${profile}`,
     );
     add(mobile('iOS', environment), `build:ios:${profile}`);
+
+    const track = profile === 'staging' ? 'alpha' : 'production';
+    const play = {
+        extensions: ['.aab', '.apk'],
+        note: `Google Play · ${track} track · draft.`,
+    };
+    add(
+        mobile('Submit', 'Android', environment),
+        `submit:android:${profile}`,
+        play,
+    );
+    add(mobile('Submit', 'iOS', environment), `submit:ios:${profile}`, {
+        extensions: ['.ipa'],
+        note: 'App Store Connect · TestFlight.',
+    });
+    add(
+        ['Navigator', 'Mobile', 'Submit', 'Android', environment],
+        `submit:navigator:android:${profile}`,
+        play,
+    );
 }
 
 add(mobile('Tests', 'Unit tests'), 'node:test');

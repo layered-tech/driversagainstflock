@@ -1,4 +1,6 @@
 import process from 'node:process';
+import { readdir, stat } from 'node:fs/promises';
+import { extname, join } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { catalog, npmArgs, resolveAction, searchCatalog } from './catalog.mjs';
 import { choose, restoreTerminal, startTerminal } from './menu.mjs';
@@ -13,7 +15,62 @@ const item = (label, select, key = label) => ({ label, select, key });
 const back = () => {
     if (stack.length > 1) stack.pop();
 };
-const preview = (action) => push('preview', { action });
+const preview = (action) =>
+    push(action.extensions ? 'builds' : 'preview', { action });
+const artifacts = join(
+    process.env.DAF_EAS_LOCAL_BUILD_ROOT ||
+        '/Volumes/PfeiferDev/DevCaches/chris/expo-builds',
+    'eas-artifacts',
+);
+
+async function buildMenu(action) {
+    const lines = [
+        artifacts,
+        'Newest first · Check the app and environment before submitting.',
+    ];
+    const builds = [];
+    try {
+        for (const entry of await readdir(artifacts, { withFileTypes: true })) {
+            if (
+                !entry.isFile() ||
+                !action.extensions.includes(extname(entry.name).toLowerCase())
+            )
+                continue;
+            const path = join(artifacts, entry.name);
+            try {
+                const { mtime } = await stat(path);
+                builds.push({ path, name: entry.name, mtime });
+            } catch (error) {
+                if (error.code !== 'ENOENT') throw error;
+            }
+        }
+        if (!builds.length)
+            lines.push(`No ${action.extensions.join(' or ')} builds found.`);
+    } catch (error) {
+        lines.push(`Cannot read builds (${error.code}).`);
+    }
+    builds.sort((a, b) => b.mtime - a.mtime || a.name.localeCompare(b.name));
+    return {
+        title: [action.path.join(' › ')],
+        lines,
+        items: [
+            ...builds.map(({ path, name, mtime }) =>
+                item(
+                    `${mtime.toLocaleString()} · ${name}`,
+                    () =>
+                        push('preview', {
+                            action: { ...action, args: ['--path', path] },
+                        }),
+                    path,
+                ),
+            ),
+            item('Choose another source in EAS', () =>
+                push('preview', { action }),
+            ),
+            item('Back', back),
+        ],
+    };
+}
 
 function stateText(task) {
     if (task.state === 'Exited') {
@@ -70,6 +127,8 @@ async function view(screen) {
         }
         case 'search':
             return searchMenu(screen.query);
+        case 'builds':
+            return buildMenu(screen.action);
         case 'preview': {
             const tasks = await runner.list();
             const action = resolveAction(screen.action, tasks);

@@ -1,0 +1,16 @@
+{
+    "submit": {
+        "staging": {
+            "android": {
+                "releaseStatus": "draft",
+                "track": "alpha"
+            }
+        },
+        "production": {
+            "android": {
+                "releaseStatus": "draft",
+                "track": "production"
+            }
+        }
+    }
+}

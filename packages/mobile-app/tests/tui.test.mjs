@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
     cpSync,
+    mkdirSync,
     mkdtempSync,
     readFileSync,
     rmSync,
+    utimesSync,
     writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:net';
@@ -63,6 +65,43 @@ test('every catalog path and Metro-aware variant resolves to an existing npm scr
             action.note.includes('--clean'),
         ),
     );
+});
+
+test('submission shortcuts target the correct workspace and store profile', () => {
+    const submissions = catalog.filter((action) =>
+        action.path.includes('Submit'),
+    );
+    assert.equal(submissions.length, 6);
+    for (const action of submissions) {
+        const [product, , , platform, environment] = action.path;
+        const navigator = product === 'Navigator';
+        const workspace = navigator
+            ? 'apps/navigator/mobile'
+            : 'apps/driversagainstflock/mobile';
+        const profile = environment.toLowerCase();
+        const target = platform.toLowerCase();
+        const script = `submit:${target}:${profile}`;
+        assert.deepEqual(npmArgs(action), [
+            'run',
+            navigator ? `submit:navigator:${target}:${profile}` : script,
+        ]);
+        assert.equal(
+            scripts()[action.script],
+            `npm run -w ${workspace} ${script} --`,
+        );
+        assert.ok(scripts(workspace)[script].includes(`APP_ENV=${profile}`));
+        const config = JSON.parse(
+            readFileSync(join(repo, workspace, 'eas.json')),
+        );
+        const store = config.submit[profile][target];
+        if (target === 'android') {
+            assert.equal(store.releaseStatus, 'draft');
+            assert.ok(action.note.includes(store.track));
+        } else {
+            assert.equal(product, 'DAF');
+            assert.ok(store.ascAppId);
+        }
+    }
 });
 
 test('only the ready managed Metro for that product changes the previewed launch', () => {
@@ -227,6 +266,19 @@ test('tmux isolates checkouts, reuses both interactive services and saves comman
                         ),
                     text,
                 );
+            const artifacts = join(root, 'eas-artifacts');
+            mkdirSync(artifacts);
+            mkdirSync(join(artifacts, 'folder.apk'));
+            for (const [index, name] of [
+                'older.apk',
+                'new build.aab',
+                'apple.IPA',
+                'ignore.txt',
+            ].entries()) {
+                const path = join(artifacts, name);
+                writeFileSync(path, '');
+                utimesSync(path, index + 1, index + 1);
+            }
             try {
                 terminal(
                     'new-session',
@@ -239,12 +291,53 @@ test('tmux isolates checkouts, reuses both interactive services and saves comman
                     '22',
                     '-c',
                     root,
+                    '-e',
+                    `DAF_EAS_LOCAL_BUILD_ROOT=${root}`,
                     '--',
                     'npm',
                     'run',
                     'tui',
                 );
                 await waitFor('› Commands');
+                for (const [query, selected, excluded] of [
+                    ['navigator submit staging', 'new build.aab', 'apple.IPA'],
+                    ['daf submit ios staging', 'apple.IPA', 'new build.aab'],
+                ]) {
+                    send('/');
+                    await waitFor('Search commands');
+                    terminal('send-keys', '-t', 'menu', '-l', query);
+                    await waitFor('/ ' + query);
+                    send('Enter');
+                    await waitFor(selected);
+                    const list = terminal('capture-pane', '-p', '-t', 'menu');
+                    assert.ok(!list.includes(excluded));
+                    assert.doesNotMatch(list, /folder\.apk|ignore\.txt/);
+                    if (selected.endsWith('.aab')) {
+                        assert.ok(
+                            list.indexOf(selected) < list.indexOf('older.apk'),
+                        );
+                    } else {
+                        assert.ok(!list.includes('older.apk'));
+                    }
+                    send('Enter');
+                    await waitFor('› Run command');
+                    const preview = terminal(
+                        'capture-pane',
+                        '-p',
+                        '-t',
+                        'menu',
+                    ).replaceAll('\n', '');
+                    assert.ok(
+                        preview.includes('--path ' + join(artifacts, selected)),
+                        preview,
+                    );
+                    send('Escape');
+                    await waitFor('Newest first');
+                    send('Escape');
+                    await waitFor('/ ' + query);
+                    send('Escape');
+                    await waitFor('› Commands');
+                }
                 send('/');
                 await waitFor('Search commands');
                 terminal(

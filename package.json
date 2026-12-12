@@ -46,6 +46,13 @@
         "build:wear:production": "npm run -w apps/driversagainstflock/mobile build:wear:production --",
         "build:ios:production": "npm run -w apps/driversagainstflock/mobile build:ios:production -- --non-interactive",
 
+        "submit:android:staging": "npm run -w apps/driversagainstflock/mobile submit:android:staging --",
+        "submit:ios:staging": "npm run -w apps/driversagainstflock/mobile submit:ios:staging --",
+        "submit:android:production": "npm run -w apps/driversagainstflock/mobile submit:android:production --",
+        "submit:ios:production": "npm run -w apps/driversagainstflock/mobile submit:ios:production --",
+        "submit:navigator:android:staging": "npm run -w apps/navigator/mobile submit:android:staging --",
+        "submit:navigator:android:production": "npm run -w apps/navigator/mobile submit:android:production --",
+
         "android:auto": "npm run -w apps/driversagainstflock/mobile android:auto --",
         "android:auto:2.1": "npm run -w apps/driversagainstflock/mobile android:auto:2.1 --",
         "android:auto:portrait": "npm run -w apps/driversagainstflock/mobile android:auto:portrait --",

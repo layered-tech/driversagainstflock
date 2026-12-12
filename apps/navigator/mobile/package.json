@@ -77,6 +77,8 @@
         "tailwindcss": "^3.4.19"
     },
     "scripts": {
+        "submit:android:staging": "APP_ENV=staging EXPO_NO_DOTENV=1 dotenv -c staging -- bash ./scripts/submit.sh",
+        "submit:android:production": "APP_ENV=production EXPO_NO_DOTENV=1 dotenv -c production -- bash ./scripts/submit.sh",
         "android": "expo run:android --port 8082 --device",
         "start": "expo start --dev-client --port 8082",
         "android-auto": "ANDROID_AUTO_PHONE_PACKAGE=org.layeredtech.navigator bash ../../../packages/mobile-app/scripts/android-auto.sh",
