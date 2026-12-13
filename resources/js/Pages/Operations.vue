@@ -152,7 +152,9 @@ onUnmounted(() => {
     >
         <Head title="Operations" />
         <DafInternalHeader navigation />
-        <main class="shell flex flex-col gap-5 pb-10">
+        <main
+            class="shell flex w-full flex-col gap-5 px-4 pb-10 sm:px-6 2xl:px-12"
+        >
             <div
                 class="toolbar flex flex-wrap items-center justify-between gap-4 pb-1 pt-6 sm:pt-8"
             >
@@ -267,18 +269,24 @@ onUnmounted(() => {
                     Retry now
                 </button>
             </div>
-            <MonitoringPanels
+            <div
                 v-if="snapshot"
-                :alarms="alarms"
-                :at="snapshot.at"
-                :builder="builder"
-                :busy="busy"
-                :routing="snapshot.openRouteService"
-                @retry="refresh"
-            />
-            <div v-if="snapshot" class="hero-grid">
-                <ServiceMap :live="live" :snapshot="snapshot" />
-                <ApiTraffic :traffic="snapshot.traffic" />
+                class="panel-grid grid min-w-0 grid-cols-1 gap-5"
+            >
+                <MonitoringPanels
+                    :alarms="alarms"
+                    :at="snapshot.at"
+                    :builder="builder"
+                    :busy="busy"
+                    :routing="snapshot.openRouteService"
+                    @retry="refresh"
+                />
+                <div class="hero-grid">
+                    <ServiceMap :live="live" :snapshot="snapshot" />
+                    <ApiTraffic :traffic="snapshot.traffic" />
+                </div>
+                <ActivityPanels :snapshot="snapshot" />
+                <DataPanels :snapshot="snapshot" />
             </div>
             <div
                 v-else-if="busy"
@@ -289,10 +297,6 @@ onUnmounted(() => {
                 <div class="panel h-96"></div>
                 <div class="panel h-96"></div>
             </div>
-            <template v-if="snapshot">
-                <ActivityPanels :snapshot="snapshot" />
-                <DataPanels :snapshot="snapshot" />
-            </template>
             <div
                 v-if="links.length"
                 class="flex gap-6 text-sm text-daf-text-secondary md:hidden"
@@ -323,9 +327,6 @@ onUnmounted(() => {
     --border: #28313c;
     --text-secondary: #acb9c8;
     font-variant-numeric: tabular-nums;
-}
-.operations .shell {
-    @apply mx-auto w-full max-w-[1560px] px-4 sm:px-6 lg:px-9 xl:px-12;
 }
 .operations .hero-grid {
     @apply grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.85fr)_minmax(345px,1fr)];
@@ -360,13 +361,13 @@ onUnmounted(() => {
     display: none;
 }
 :fullscreen .operations .shell {
-    max-width: none;
     padding: 16px;
     gap: 12px;
 }
 :fullscreen .operations .toolbar {
     padding: 0;
 }
+:fullscreen .operations .panel-grid,
 :fullscreen .operations .hero-grid {
     gap: 12px;
 }
@@ -521,30 +522,73 @@ onUnmounted(() => {
     :fullscreen .operations .job {
         padding-block: 3px;
     }
-    :fullscreen .operations .data-panels {
-        grid-template-columns: 1.25fr 0.62fr 1.1fr;
+}
+@media (min-width: 1280px) {
+    .operations .shell {
+        @apply gap-4 pb-4;
     }
-    :fullscreen .operations .data-summary {
+    .operations .toolbar {
+        @apply pt-4;
+    }
+    .operations .panel-grid {
+        @apply grid-cols-4 gap-4;
+    }
+    .operations .monitors {
+        @apply gap-4;
+    }
+    .operations .panel-grid .hero-grid,
+    .operations .activity,
+    .operations .data-panels,
+    .operations .data-summary {
         display: contents;
     }
-    :fullscreen .operations .host-metrics {
-        grid-template-columns: 1fr;
-        gap: 10px;
+    .operations .service-map {
+        grid-column: span 2;
     }
-    :fullscreen .operations .host-metrics > dl {
-        padding: 8px 0 0;
-        border-top: 1px solid var(--border);
-        border-left: 0;
-        gap: 8px;
+    .operations section.panel:not(.service-map) {
+        @apply p-4;
     }
-    :fullscreen .operations .app-host {
-        column-gap: 14px;
+}
+@media (1280px <= width < 1800px) {
+    .operations .monitors {
+        grid-column: span 3;
     }
-    :fullscreen .operations .host-metrics > div {
-        gap: 12px;
+    .operations .diagram {
+        min-height: 250px;
     }
-    :fullscreen .operations .data-summary .readings > div {
-        padding-block: 8px;
+    .operations .request-count {
+        @apply mb-4 mt-2;
+    }
+    .operations .plot {
+        @apply mb-8 min-h-24;
+    }
+    .operations .inventory {
+        grid-column: 4;
+        grid-row: 1;
+    }
+    .operations .inventory .readings {
+        @apply flex justify-between gap-2;
+    }
+    .operations .inventory .readings > div {
+        @apply flex-col items-start gap-1 border-0 py-0 text-xs;
+    }
+}
+@media (min-width: 1800px) {
+    .operations .panel-grid {
+        @apply grid-cols-5;
+    }
+    .operations .monitors {
+        @apply grid-cols-1;
+    }
+}
+@media (min-width: 2160px) {
+    .operations .panel-grid {
+        grid-template-columns: repeat(6, minmax(0, 475px));
+        justify-content: center;
+    }
+    .operations .infrastructure,
+    .operations .moderation-jobs {
+        grid-column: span 2;
     }
 }
 </style>

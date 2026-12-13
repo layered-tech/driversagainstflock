@@ -173,8 +173,13 @@ test('moderation and operations share the internal header and authorized links',
         assert.doesNotMatch(header, /href="\/horizon"|>\s*Horizon/);
     }
     assert.match(listing.body, /aria-label="Sign out"/);
+    const main = panel.body.match(/<main\b[^>]*>/)[0];
+    assert.match(main, /\bw-full\b/);
+    assert.doesNotMatch(main, /max-w-/);
+    assert.doesNotMatch(panel.body, /<header\b[^>]*>\s*<div[^>]*max-w-/);
     assert.match(panel.body, /Stack overview/);
     assert.match(panel.body, /Connecting/);
+    await preview('operations', panel, 'dark');
 });
 test('operations offers four refresh intervals and defaults to ten seconds', async () => {
     const panel = await render('Operations', {

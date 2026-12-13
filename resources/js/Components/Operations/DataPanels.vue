@@ -35,7 +35,7 @@ function reading(id) {
 
 <template>
     <div class="data-panels grid gap-5">
-        <section class="panel p-5 sm:p-6">
+        <section class="panel infrastructure p-5 sm:p-6">
             <div class="panel-title flex-wrap">
                 <CpuChipIcon class="mint" />
                 <h2>Infrastructure</h2>
@@ -52,9 +52,9 @@ function reading(id) {
             </div>
             <div
                 v-if="snapshot.hostConfigured"
-                class="host-metrics mt-6 grid items-center gap-6 xl:grid-cols-[1.32fr_1fr]"
+                class="host-metrics mt-6 grid items-center gap-6"
             >
-                <div class="grid grid-cols-2 gap-5 sm:grid-cols-4">
+                <div class="grid grid-cols-2 gap-5">
                     <div
                         v-for="[id, label, tint] in capacities"
                         :key="id"
@@ -85,7 +85,7 @@ function reading(id) {
                     </div>
                 </div>
                 <dl
-                    class="flex flex-wrap justify-between gap-4 border-t border-daf-border pt-4 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0"
+                    class="flex flex-wrap justify-between gap-4 border-t border-daf-border pt-4"
                 >
                     <div v-for="[id, label] in intervals" :key="id">
                         <dt class="mb-1.5 text-[13px] text-daf-text-secondary">
@@ -133,7 +133,7 @@ function reading(id) {
         </section>
 
         <div class="data-summary grid gap-5 lg:grid-cols-[1fr_2fr]">
-            <section class="panel p-5 sm:p-6">
+            <section class="panel inventory p-5 sm:p-6">
                 <div class="panel-title">
                     <CircleStackIcon class="sky" />
                     <h2>Camera inventory</h2>
@@ -159,7 +159,7 @@ function reading(id) {
                     </div>
                 </dl>
             </section>
-            <section class="panel p-5 sm:p-6">
+            <section class="panel moderation-jobs p-5 sm:p-6">
                 <div class="panel-title">
                     <ShieldCheckIcon class="purple" />
                     <h2>Moderation jobs</h2>
@@ -173,7 +173,7 @@ function reading(id) {
                     v-if="snapshot.moderation?.length"
                     class="jobs mt-4 text-[13px]"
                 >
-                    <div class="job hidden text-daf-text-secondary sm:grid">
+                    <div class="job hidden text-daf-text-secondary">
                         <span>Process</span><span>State</span
                         ><span>Pending</span><span>Failed</span
                         ><span>Last success</span>
@@ -195,16 +195,15 @@ function reading(id) {
                             >{{ job.state }}</span
                         >
                         <span
-                            ><span class="sm:hidden">Pending </span
+                            ><span class="job-label">Pending </span
                             >{{ number(job.pending_jobs) }}</span
                         >
                         <span
-                            ><span class="sm:hidden">Failed </span
+                            ><span class="job-label">Failed </span
                             >{{ number(job.failed_jobs) }}</span
                         >
-                        <span
-                            class="col-span-2 text-daf-text-secondary sm:col-span-1"
-                            ><span class="sm:hidden">Last success </span
+                        <span class="col-span-2 text-daf-text-secondary"
+                            ><span class="job-label">Last success </span
                             >{{
                                 age(
                                     Date.parse(job.last_success_at) / 1000,
@@ -229,8 +228,46 @@ function reading(id) {
 .meter {
     mask-image: repeating-linear-gradient(90deg, black 0 4%, transparent 4% 5%);
 }
-@media (min-width: 640px) {
+.infrastructure,
+.moderation-jobs {
+    container-type: inline-size;
+}
+@container (max-width: 519px) {
+    .host-metrics {
+        @apply mt-3 gap-3;
+    }
+    .host-metrics > div {
+        @apply gap-3;
+    }
+    .host-metrics > dl {
+        @apply gap-2 pt-3;
+    }
+    .app-host {
+        @apply mt-3 gap-x-4 pt-3;
+    }
+}
+@container (min-width: 520px) {
+    .host-metrics > div {
+        @apply grid-cols-4;
+    }
+}
+@container (min-width: 1100px) {
+    .host-metrics {
+        @apply grid-cols-[1.32fr_1fr];
+    }
+    .host-metrics > dl {
+        @apply border-l border-t-0 pl-6 pt-0;
+    }
+}
+@container (min-width: 440px) {
+    .job-label {
+        display: none;
+    }
+    .job > span {
+        grid-column: auto;
+    }
     .job {
+        display: grid;
         grid-template-columns: 1.35fr 1.2fr 1fr 0.8fr 1.1fr;
         padding-block: 8px;
     }

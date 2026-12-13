@@ -36,7 +36,12 @@ const links = computed(() =>
         data-theme="dark"
     >
         <div
-            class="mx-auto flex h-full w-full max-w-[1560px] items-center gap-2 whitespace-nowrap px-4 sm:gap-4 sm:px-6 lg:px-9 xl:px-12"
+            :class="
+                moderation
+                    ? 'mx-auto max-w-[1560px] lg:px-9 xl:px-12'
+                    : '2xl:px-12'
+            "
+            class="flex h-full w-full items-center gap-2 whitespace-nowrap px-4 sm:gap-4 sm:px-6"
         >
             <Link
                 :href="route('home')"
