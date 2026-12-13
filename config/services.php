@@ -3,6 +3,11 @@
 return [
     'expo' => ['access_token' => env('EXPO_PUSH_ACCESS_TOKEN')],
 
+    'cloudwatch' => [
+        'shared_host' => env('DAF_SHARED_HOST_INSTANCE_ID'),
+        'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

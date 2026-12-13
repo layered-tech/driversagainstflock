@@ -124,11 +124,11 @@ const flaggedMinWidth = computed(() =>
 
             <form
                 v-if="!['audit', 'profile'].includes(view)"
-                class="sticky top-[57px] z-20 flex flex-col gap-2.5 border-b border-daf-border bg-[color-mix(in_oklab,var(--surface-page)_95%,transparent)] px-4 pb-3.5 pt-3 backdrop-blur-xl sm:px-6"
+                class="sticky top-[var(--internal-header-height)] z-20 flex flex-col gap-2.5 border-b border-daf-border bg-[color-mix(in_oklab,var(--surface-page)_95%,transparent)] px-4 pb-3.5 pt-3 backdrop-blur-xl sm:px-6"
                 @submit.prevent="apply()"
             >
                 <div
-                    v-if="view !== 'areas'"
+                    v-if="view !== 'areas' && !$slots.filters"
                     class="flex flex-wrap items-center gap-x-[18px] gap-y-2.5"
                 >
                     <div
@@ -518,8 +518,9 @@ const flaggedMinWidth = computed(() =>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5">
+                    <slot v-if="$slots.filters" name="filters" />
                     <input
-                        v-if="view === 'areas'"
+                        v-else-if="view === 'areas'"
                         v-model="state.search"
                         aria-label="Filter areas"
                         class="mod-input max-w-sm"

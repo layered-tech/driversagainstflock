@@ -16,6 +16,7 @@ use App\Services\OpenStreetMap\ModerationNodeEditor;
 use App\Services\OpenStreetMap\ModerationReader;
 use App\Services\OpenStreetMap\ModerationSummaries;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -26,10 +27,12 @@ use Inertia\Response;
 
 class ModerationController extends Controller
 {
+    private const REPORT_FILTERS = ['osm_id', 'platform', 'report_window', 'page'];
+
     public function index(ModerationIndexRequest $request): RedirectResponse
     {
         $navigation = $request->validate([
-            'view' => ['sometimes', Rule::in(['changesets', 'nodes', 'flagged', 'editors', 'profile', 'areas', 'audit'])],
+            'view' => ['sometimes', Rule::in(['changesets', 'nodes', 'flagged', 'reports', 'editors', 'profile', 'areas', 'audit'])],
             'uid' => ['required_if:view,profile', 'nullable', 'integer', 'min:1'],
         ]);
         $view = $navigation['view'] ?? 'nodes';
@@ -51,6 +54,33 @@ class ModerationController extends Controller
     public function flagged(ModerationIndexRequest $request, ModerationReader $reader, ModerationSummaries $summaries): Response
     {
         return $this->listing($request, $reader, $summaries, 'flagged', 'Moderation/Flagged');
+    }
+
+    public function reports(ModerationIndexRequest $request): Response
+    {
+        $filters = $request->safe()->only(self::REPORT_FILTERS);
+        $since = match ($filters['report_window'] ?? null) {
+            '24h' => now()->subDay(),
+            '7d' => now()->subDays(7),
+            '30d' => now()->subDays(30),
+            default => null,
+        };
+
+        $records = AlprPresenceReport::query()
+            ->select(['id', 'osm_node_id', 'platform', 'occurred_at', 'received_at', 'server_latitude', 'server_longitude', 'moderation_flag_id'])
+            ->with('flag:id,status')
+            ->where('response', 'not_there')
+            ->when($filters['osm_id'] ?? null, fn (Builder $query, int|string $id): Builder => $query->where('osm_node_id', $id))
+            ->when($filters['platform'] ?? null, fn (Builder $query, string $platform): Builder => $query->where('platform', $platform))
+            ->when($since, fn (Builder $query): Builder => $query->where('received_at', '>=', $since))
+            ->latest('received_at')->latest('id')
+            ->simplePaginate(200)->appends($filters);
+
+        return Inertia::render('Moderation/Reports', [
+            'filters' => $filters,
+            'records' => $records,
+            'source' => ['state' => 'ready'],
+        ]);
     }
 
     public function editors(ModerationIndexRequest $request, ModerationReader $reader, ModerationSummaries $summaries): Response
@@ -278,9 +308,11 @@ class ModerationController extends Controller
         return Inertia::render('Moderation/Node', [
             'osmEditError' => $request->session()->get('osm_edit_error'),
             'reports' => $reports, 'reportReviews' => $reportReviews,
-            'listingFilters' => $request->safe()->except(['reports_page', 'page']),
+            'listingFilters' => $request->query('from') === 'reports'
+                ? $request->safe()->only(self::REPORT_FILTERS)
+                : $request->safe()->except(['reports_page', 'page']),
             ...$detail,
-            'from' => in_array($request->query('from'), ['flagged', 'rules'], true) ? $request->query('from') : 'nodes',
+            'from' => in_array($request->query('from'), ['flagged', 'reports', 'rules'], true) ? $request->query('from') : 'nodes',
             'counts' => ['nodes' => null, 'areas' => WatchedArea::count()],
             'source' => $source,
             'osmUrl' => rtrim(config('moderation.oauth.url'), '/'),

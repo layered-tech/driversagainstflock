@@ -11,6 +11,7 @@ use App\Http\Controllers\ModerationEditorStatusController;
 use App\Http\Controllers\ModerationNodeController;
 use App\Http\Controllers\ModerationReviewController;
 use App\Http\Controllers\ModerationRuleController;
+use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\WatchedAreaController;
 use App\Http\Middleware\EnsureOsmModerator;
@@ -95,6 +96,13 @@ Route::middleware('auth')->group(function () {
 
 require __DIR__.'/auth.php';
 
+Route::middleware(['auth', EnsureOsmModerator::class, Sample::never()])->prefix('operations')->name('operations.')->group(function (): void {
+    Route::get('/', [OperationsController::class, 'index'])->name('index');
+    Route::get('/snapshot', [OperationsController::class, 'snapshot'])->name('snapshot');
+    Route::get('/alarms', [OperationsController::class, 'alarms'])->name('alarms');
+    Route::get('/builder', [OperationsController::class, 'builder'])->name('builder');
+});
+
 Route::middleware(['auth', EnsureOsmModerator::class, Sample::never()])->prefix('moderation')->name('moderation.')->group(function (): void {
     Route::get('/openstreetmap/authorize-editing', [OpenStreetMapEditAuthorizationController::class, 'redirect'])->middleware('throttle:10,1')->name('osm.edit.authorize');
     Route::get('/nodes/{node}/message', [ModerationNodeController::class, 'messageState'])->whereNumber('node')->name('nodes.message.show');
@@ -105,6 +113,7 @@ Route::middleware(['auth', EnsureOsmModerator::class, Sample::never()])->prefix(
     Route::get('/nodes', [ModerationController::class, 'nodes'])->name('nodes.index');
     Route::get('/changesets', [ModerationController::class, 'changesets'])->name('changesets.index');
     Route::get('/flagged', [ModerationController::class, 'flagged'])->name('flagged.index');
+    Route::get('/reports', [ModerationController::class, 'reports'])->name('reports.index');
     Route::get('/editors', [ModerationController::class, 'editors'])->name('editors.index');
     Route::get('/areas', [ModerationController::class, 'areas'])->name('areas.index');
     Route::get('/audit', [ModerationController::class, 'audit'])->name('audit.index');

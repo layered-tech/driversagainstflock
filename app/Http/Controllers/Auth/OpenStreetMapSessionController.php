@@ -93,6 +93,10 @@ class OpenStreetMapSessionController extends Controller
         Auth::guard('web')->login($user, remember: true);
         $request->session()->regenerate();
 
+        if ($request->session()->get('url.intended') === route('operations.index')) {
+            return redirect()->intended();
+        }
+
         return to_route('moderation.index');
     }
 }

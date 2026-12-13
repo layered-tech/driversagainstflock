@@ -6,7 +6,7 @@
         <div
             ref="mapContainer"
             class="john-doe-mapbox absolute inset-0 z-0 size-full"
-            aria-label="Mocked John Doe location pattern map"
+            :aria-label="`Possible driving route for ${activePattern.title} between mapped plate readers`"
         />
 
         <div
@@ -17,6 +17,7 @@
         </div>
 
         <div
+            ref="summary"
             class="absolute left-3.5 top-3.5 z-[7] max-w-[min(360px,calc(100%-28px))] rounded-dafMd border border-daf-border-glass bg-daf-surface-glass-2 px-4 py-3 shadow-dafFloat backdrop-blur-[var(--blur-glass)]"
         >
             <div class="flex items-start gap-3">
@@ -61,7 +62,8 @@
         </div>
 
         <div
-            class="absolute bottom-3.5 left-3.5 right-3.5 z-[7] flex flex-wrap items-center gap-3 rounded-dafMd border border-daf-border-glass bg-daf-surface-glass-2 px-3 py-2 backdrop-blur-[var(--blur-glass)] md:right-auto"
+            ref="legend"
+            class="absolute bottom-9 left-3.5 right-3.5 z-[7] flex flex-wrap items-center gap-3 rounded-dafMd border border-daf-border-glass bg-daf-surface-glass-2 px-3 py-2 backdrop-blur-[var(--blur-glass)] md:right-auto"
         >
             <span
                 class="flex items-center gap-1.5 whitespace-nowrap text-daf-caption text-daf-text-secondary"
@@ -69,7 +71,7 @@
                 <span
                     class="size-[9px] rounded-full bg-daf-alert shadow-[0_0_0_3px_var(--marker-alpr-glow)]"
                 />
-                Active ALPR read
+                Simulated read
             </span>
             <span
                 class="flex items-center gap-1.5 whitespace-nowrap text-daf-caption text-daf-text-secondary"
@@ -85,7 +87,7 @@
                 <span
                     class="h-[3px] w-[18px] rounded-dafPill bg-daf-route-private"
                 />
-                Captured route
+                Possible route
             </span>
         </div>
     </div>
@@ -108,37 +110,42 @@ const props = defineProps({
 });
 
 const accessToken = import.meta.env.VITE_MAPBOX_TOKEN;
-const mapStyle = 'mapbox://styles/mapbox/dark-v11';
+const mapStyle = 'mapbox://styles/mapbox/standard';
+const MAP_LAYER_EMISSIVE_STRENGTH = 1;
 const cameraSourceId = 'john-doe-cameras';
 const routeSourceId = 'john-doe-route';
 const zoneSourceId = 'john-doe-zones';
 const zoneLabelSourceId = 'john-doe-zone-labels';
 
 const mapContainer = ref(null);
+const summary = ref(null);
+const legend = ref(null);
 const mapMessage = ref('');
 
 let map = null;
 let mapLoaded = false;
 let mapColors = null;
 let resizeObserver = null;
-let resizeTimeoutId = null;
+let mapWidth = 0;
+let mapHeight = 0;
 
-const nodeMap = computed(() =>
-    Object.fromEntries(props.nodes.map((node) => [node.id, node])),
-);
-
-const activeCameraCount = computed(
-    () => new Set(props.activePattern.route).size,
-);
-
+const activeCameraCount = computed(() => props.activePattern.readerIds.length);
 const activeZoneCount = computed(() => props.activePattern.zones.length);
 
 watch(
     () => props.activePattern.id,
     () => {
+        if (!mapLoaded) {
+            return;
+        }
+
+        // The expanded card can change the map height. Resize before starting
+        // the camera move so the observer won't snap it to the final bounds.
+        resizeMap();
         syncMapData();
-        fitActivePattern();
+        fitActivePattern(720);
     },
+    { flush: 'post' },
 );
 
 onMounted(() => {
@@ -158,6 +165,9 @@ onMounted(() => {
         accessToken,
         attributionControl: false,
         center: [-122.314, 37.808],
+        config: {
+            basemap: { lightPreset: 'night' },
+        },
         container: mapContainer.value,
         interactive: false,
         logoPosition: 'bottom-right',
@@ -165,8 +175,6 @@ onMounted(() => {
         style: mapStyle,
         zoom: 10.4,
     });
-
-    observeMapContainer();
 
     map.addControl(
         new mapboxgl.AttributionControl({
@@ -180,9 +188,21 @@ onMounted(() => {
         mapColors = getMapColors();
         addMapSources();
         addMapLayers();
+        resizeMap();
         syncMapData();
-        fitActivePattern(0);
-        queueMapResize();
+        fitActivePattern();
+        observeMapContainer();
+
+        // Warm the wider Bay Area view before the first trip across the bay.
+        map.once('idle', () => {
+            if (!map || prefersReducedMotion()) {
+                return;
+            }
+
+            const bounds = new mapboxgl.LngLatBounds();
+            props.nodes.forEach((node) => bounds.extend(node.coordinates));
+            map.fitBounds(bounds, { padding: 48, preloadOnly: true });
+        });
     });
 
     map.once('error', () => {
@@ -196,11 +216,6 @@ onBeforeUnmount(() => {
     if (resizeObserver) {
         resizeObserver.disconnect();
         resizeObserver = null;
-    }
-
-    if (resizeTimeoutId !== null) {
-        window.clearTimeout(resizeTimeoutId);
-        resizeTimeoutId = null;
     }
 
     if (map) {
@@ -226,6 +241,7 @@ function addMapLayers() {
         source: zoneSourceId,
         paint: {
             'fill-color': ['get', 'fill'],
+            'fill-emissive-strength': MAP_LAYER_EMISSIVE_STRENGTH,
             'fill-opacity': 1,
         },
     });
@@ -236,6 +252,7 @@ function addMapLayers() {
         source: zoneSourceId,
         paint: {
             'line-color': ['get', 'line'],
+            'line-emissive-strength': MAP_LAYER_EMISSIVE_STRENGTH,
             'line-opacity': 0.95,
             'line-width': 2,
         },
@@ -251,6 +268,7 @@ function addMapLayers() {
         },
         paint: {
             'line-color': colors.routeCasing,
+            'line-emissive-strength': MAP_LAYER_EMISSIVE_STRENGTH,
             'line-opacity': 0.96,
             'line-width': 8,
         },
@@ -266,6 +284,7 @@ function addMapLayers() {
         },
         paint: {
             'line-color': colors.routePrivate,
+            'line-emissive-strength': MAP_LAYER_EMISSIVE_STRENGTH,
             'line-opacity': 1,
             'line-width': 4.5,
         },
@@ -279,6 +298,7 @@ function addMapLayers() {
         paint: {
             'circle-blur': 0.45,
             'circle-color': colors.alertGlow,
+            'circle-emissive-strength': MAP_LAYER_EMISSIVE_STRENGTH,
             'circle-opacity': 0.86,
             'circle-radius': 19,
         },
@@ -288,6 +308,9 @@ function addMapLayers() {
         id: `${cameraSourceId}-points`,
         type: 'circle',
         source: cameraSourceId,
+        layout: {
+            'circle-sort-key': ['case', ['get', 'active'], 1, 0],
+        },
         paint: {
             'circle-color': [
                 'case',
@@ -295,6 +318,7 @@ function addMapLayers() {
                 colors.alert,
                 colors.mapInk,
             ],
+            'circle-emissive-strength': MAP_LAYER_EMISSIVE_STRENGTH,
             'circle-opacity': [
                 'case',
                 ['boolean', ['get', 'active'], false],
@@ -337,6 +361,7 @@ function addMapLayers() {
         },
         paint: {
             'text-color': colors.textPrimary,
+            'text-emissive-strength': MAP_LAYER_EMISSIVE_STRENGTH,
             'text-halo-blur': 0.5,
             'text-halo-color': colors.surfaceCard,
             'text-halo-width': 1.2,
@@ -348,22 +373,16 @@ function addMapLayers() {
         type: 'symbol',
         source: zoneLabelSourceId,
         layout: {
-            'text-anchor': 'center',
-            'text-field': [
-                'format',
-                ['get', 'label'],
-                { 'font-scale': 1 },
-                '\n',
-                {},
-                ['get', 'detail'],
-                { 'font-scale': 0.72 },
-            ],
+            'text-anchor': 'bottom',
+            'text-offset': [0, -1.5],
+            'text-field': ['get', 'label'],
             'text-font': ['Arial Unicode MS Bold'],
             'text-line-height': 1.1,
             'text-size': 12,
         },
         paint: {
             'text-color': colors.textPrimary,
+            'text-emissive-strength': MAP_LAYER_EMISSIVE_STRENGTH,
             'text-halo-blur': 0.7,
             'text-halo-color': colors.surfaceCard,
             'text-halo-width': 1.6,
@@ -383,7 +402,7 @@ function syncMapData() {
 }
 
 function cameraFeatureCollection() {
-    const activeNodeIds = new Set(props.activePattern.route);
+    const activeNodeIds = new Set(props.activePattern.readerIds);
 
     return {
         type: 'FeatureCollection',
@@ -405,7 +424,7 @@ function cameraFeatureCollection() {
 }
 
 function routeFeatureCollection() {
-    const coordinates = patternCoordinates();
+    const coordinates = props.activePattern.coordinates;
 
     return {
         type: 'FeatureCollection',
@@ -438,7 +457,6 @@ function zoneFeatureCollection() {
                 return {
                     type: 'Feature',
                     properties: {
-                        detail: zone.detail,
                         fill: paint.fill,
                         id: zone.id,
                         label: zone.label,
@@ -466,7 +484,6 @@ function zoneLabelFeatureCollection() {
             .map((zone) => ({
                 type: 'Feature',
                 properties: {
-                    detail: zone.detail,
                     id: zone.id,
                     label: zone.label,
                 },
@@ -478,18 +495,12 @@ function zoneLabelFeatureCollection() {
     };
 }
 
-function patternCoordinates() {
-    return props.activePattern.route
-        .map((id) => nodeMap.value[id]?.coordinates)
-        .filter(isCoordinate);
-}
-
-function fitActivePattern(duration = 720) {
+function fitActivePattern(duration = 0) {
     if (!mapLoaded || !map) {
         return;
     }
 
-    const coordinates = patternCoordinates();
+    const coordinates = props.activePattern.coordinates;
 
     if (coordinates.length === 0) {
         return;
@@ -509,14 +520,29 @@ function fitActivePattern(duration = 720) {
 
     map.fitBounds(bounds, {
         duration: prefersReducedMotion() ? 0 : duration,
+        retainPadding: false,
         maxZoom: 13.35,
         padding: {
-            bottom: 88,
-            left: 64,
-            right: 64,
-            top: 120,
+            bottom: legend.value.offsetHeight + 54,
+            left: 48,
+            right: 48,
+            top: summary.value.offsetHeight + 30,
         },
     });
+}
+
+function resizeMap() {
+    const { clientWidth, clientHeight } = mapContainer.value;
+
+    if (clientWidth === mapWidth && clientHeight === mapHeight) {
+        return false;
+    }
+
+    mapWidth = clientWidth;
+    mapHeight = clientHeight;
+    map.resize();
+
+    return true;
 }
 
 function observeMapContainer() {
@@ -525,35 +551,12 @@ function observeMapContainer() {
     }
 
     resizeObserver = new ResizeObserver(() => {
-        if (!map) {
-            return;
+        if (map && resizeMap()) {
+            fitActivePattern();
         }
-
-        map.resize();
-        fitActivePattern(0);
     });
 
     resizeObserver.observe(mapContainer.value);
-}
-
-function queueMapResize() {
-    window.requestAnimationFrame(() => {
-        if (!map) {
-            return;
-        }
-
-        map.resize();
-        fitActivePattern(0);
-
-        resizeTimeoutId = window.setTimeout(() => {
-            if (map) {
-                map.resize();
-                fitActivePattern(0);
-            }
-
-            resizeTimeoutId = null;
-        }, 250);
-    });
 }
 
 function setSourceData(sourceId, data) {
@@ -645,7 +648,7 @@ function cssVariable(name, fallback) {
     const element = document.createElement('span');
     element.style.color = `var(${name}, ${fallback})`;
     element.style.display = 'none';
-    document.body.appendChild(element);
+    mapContainer.value.parentElement.appendChild(element);
 
     const value = window.getComputedStyle(element).color;
     element.remove();

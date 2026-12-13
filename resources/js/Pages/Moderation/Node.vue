@@ -223,11 +223,11 @@ const dismissFlag = (flag) =>
             >
                 ←
                 {{
-                    from === 'rules'
-                        ? 'Rule'
-                        : from === 'flagged'
-                          ? 'Flagged nodes'
-                          : 'ALPR nodes'
+                    {
+                        rules: 'Rule',
+                        flagged: 'Flagged nodes',
+                        reports: 'Not there reports',
+                    }[from] || 'ALPR nodes'
                 }}
             </Link>
 

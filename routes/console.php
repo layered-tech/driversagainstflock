@@ -4,7 +4,11 @@ use App\Console\Commands\RefreshMarkerFileCommand;
 use App\Jobs\CheckAreaPushReceipts;
 use App\Jobs\ProcessAreaAlerts;
 use App\Jobs\ReconcileAlprPresenceReports;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
+
+Schedule::call(fn () => Cache::put('operations:scheduler', now()->timestamp, now()->addDay()))
+    ->name('operations:heartbeat')->everyMinute();
 
 Schedule::command(RefreshMarkerFileCommand::class)
     ->daily()

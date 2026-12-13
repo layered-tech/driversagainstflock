@@ -1,3 +1,13 @@
+export const platformLabel = (platform) =>
+    ({ android_auto: 'Android Auto', carplay: 'CarPlay' })[platform] ||
+    platform ||
+    'Unknown';
+
+export const stateLabel = (flag) =>
+    ({ open: 'Open', dismissed: 'Dismissed', resolved: 'Resolved' })[
+        flag.status
+    ] || 'Unavailable';
+
 export function flagRelatedNodeId(flag, nodeId) {
     if (flag.evidence?.radius_meters == null || !flag.related_node_id)
         return null;

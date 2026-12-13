@@ -22,6 +22,7 @@ class ModerationIndexRequest extends FormRequest
             'area_scope' => ['nullable', Rule::in(['all', 'my'])],
             'report_state' => ['nullable', Rule::in(['open', 'dismissed', 'all'])],
             'report_window' => ['nullable', Rule::in(['24h', '7d', '30d'])],
+            'platform' => ['nullable', Rule::in(['android_auto', 'carplay'])],
             'reviews_page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
             'reports_page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
             'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],

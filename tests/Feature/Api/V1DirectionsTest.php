@@ -1,9 +1,11 @@
 <?php
 
 use App\Models\OsmNode;
+use App\Services\Operations\RoutingMetrics;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Laravel\Pulse\Pulse;
 use MatanYadaev\EloquentSpatial\Objects\Point;
 
 function directionsRequestPayload(array $overrides = []): array
@@ -230,6 +232,8 @@ it('returns normalized directions with maneuvers and optional exclusion zone', f
 });
 
 it('uses GraphHopper as primary without changing the public directions payload', function () {
+    config(['pulse.enabled' => true]);
+    app(Pulse::class)->startRecording();
     config(['directions.provider' => 'graphhopper']);
 
     Http::fake([
@@ -266,9 +270,13 @@ it('uses GraphHopper as primary without changing the public directions payload',
         ->toHaveCount(0)
         ->and($requests->filter(fn (array $record) => str_contains($record[0]->url(), 'overpass.test')))
         ->toHaveCount(1);
+    app(Pulse::class)->ingest();
+    expect(app(RoutingMetrics::class)->read())->toMatchArray(['requests' => 1, 'failures' => 0, 'bypasses' => 0]);
 });
 
 it('restarts the complete calculation through ORS after a GraphHopper failure', function () {
+    config(['pulse.enabled' => true]);
+    app(Pulse::class)->startRecording();
     config(['directions.provider' => 'graphhopper']);
 
     Http::fake([
@@ -314,9 +322,13 @@ it('restarts the complete calculation through ORS after a GraphHopper failure', 
         ->toBeGreaterThan(1)
         ->and($requests->filter(fn (array $record) => str_contains($record[0]->url(), 'openrouteservice')))
         ->toHaveCount(2);
+    app(Pulse::class)->ingest();
+    expect(app(RoutingMetrics::class)->read())->toMatchArray(['requests' => 1, 'failures' => 1, 'bypasses' => 0]);
 });
 
 it('uses ORS without probing GraphHopper while the circuit breaker is open', function () {
+    config(['pulse.enabled' => true]);
+    app(Pulse::class)->startRecording();
     config([
         'directions.provider' => 'graphhopper',
         'directions.graphhopper.circuit_breaker.failure_threshold' => 1,
@@ -340,6 +352,8 @@ it('uses ORS without probing GraphHopper while the circuit breaker is open', fun
         ->toHaveCount(3)
         ->and($requests->filter(fn (array $record) => str_contains($record[0]->url(), 'openrouteservice')))
         ->toHaveCount(2);
+    app(Pulse::class)->ingest();
+    expect(app(RoutingMetrics::class)->read())->toMatchArray(['requests' => 2, 'failures' => 1, 'bypasses' => 1]);
 });
 
 it('hides the exclusion zone unless requested', function () {
@@ -601,6 +615,37 @@ it('accumulates newly encountered database POIs across reroutes', function () {
         ->and(data_get($graphHopperRequests[0][0]->data(), 'custom_model'))->toBeNull()
         ->and(data_get($graphHopperRequests[1][0]->data(), 'custom_model.areas.features'))->toHaveCount(1)
         ->and(data_get($graphHopperRequests[2][0]->data(), 'custom_model.areas.features'))->toHaveCount(2);
+});
+
+it('checks the seventh detour for new cameras on the eighth avoidance pass by default', function () {
+    config([
+        'directions.provider' => 'graphhopper',
+        'directions.poi_backend' => 'database',
+    ]);
+
+    $responses = Http::sequence();
+    foreach ([45.500, 45.505, 45.510, 45.515, 45.520, 45.525, 45.530] as $index => $latitude) {
+        createDirectionsOsmNode(500 + $index, $latitude, -122.667);
+        $responses->push(graphHopperDirectionsResponse([
+            [-122.676, 45.523],
+            [-122.667, $latitude],
+            [-122.658, 45.512],
+        ]));
+    }
+
+    $responses->push(graphHopperDirectionsResponse([
+        [-122.676, 45.523],
+        [-122.667, 45.535],
+        [-122.658, 45.512],
+    ]));
+    Http::fake(['http://graphhopper.test:8080/route' => $responses]);
+
+    $this->postJson('/api/v1/directions', directionsRequestPayload(['avoid_buffer' => 50]))
+        ->assertOk()
+        ->assertJsonPath('result.route.coordinates.1.1', 45.535)
+        ->assertJsonPath('result.avoidance_search_complete', true);
+
+    Http::assertSentCount(8);
 });
 
 it('loads camera inventory for the final route when avoidance attempts are exhausted', function () {

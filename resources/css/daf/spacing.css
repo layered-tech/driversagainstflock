@@ -26,6 +26,8 @@
   --hit-comfy:  46px;
   --hit-large:  52px;
 
+  --internal-header-height: 69px;
+
   /* Map-overlay rhythm — tightened */
   --gutter-screen: 12px;   /* edge inset for floating controls */
   --gap-stack:     8px;    /* between stacked floating controls */

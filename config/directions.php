@@ -5,7 +5,7 @@ return [
     'poi_backend' => env('DIRECTIONS_POI_BACKEND', 'database'),
     'avoid_buffer_meters' => (int) env('DIRECTIONS_AVOID_BUFFER_METERS', 50),
     'max_distance_meters' => (int) env('DIRECTIONS_MAX_DISTANCE_METERS', 150000),
-    'expansion_attempts' => (int) env('DIRECTIONS_EXPANSION_ATTEMPTS', 3),
+    'expansion_attempts' => (int) env('DIRECTIONS_EXPANSION_ATTEMPTS', 7),
     'cone_angle_degrees' => (float) env('DIRECTIONS_CONE_ANGLE_DEGREES', 45),
     'cone_segments' => (int) env('DIRECTIONS_CONE_SEGMENTS', 2),
     'scorecard_camera_range_meters' => 50,

@@ -6,8 +6,10 @@ import {
     flagFacts,
     flagRelatedNodeId,
     flagSummary,
+    platformLabel,
     reportEvidence,
     severityClass,
+    stateLabel,
 } from '@/moderationFlags';
 import { Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
@@ -28,10 +30,6 @@ const rules = computed(() =>
 const reportFlag = computed(() =>
     props.flags.find((flag) => flag.source === 'alpr_presence'),
 );
-const stateLabel = (flag) =>
-    ({ open: 'Open', dismissed: 'Dismissed', resolved: 'Resolved' })[
-        flag.status
-    ] || 'Unavailable';
 const rawReports = ref([]);
 const rawRules = ref([]);
 function toggleRule(id) {
@@ -56,10 +54,6 @@ function toggleReport(id) {
         ? rawReports.value.filter((value) => value !== id)
         : [...rawReports.value, id];
 }
-const platformLabel = (platform) =>
-    ({ android_auto: 'Android Auto', carplay: 'CarPlay' })[platform] ||
-    platform ||
-    'Unknown';
 </script>
 
 <template>

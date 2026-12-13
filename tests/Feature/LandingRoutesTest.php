@@ -257,6 +257,18 @@ test('landing hero map runtime layers stay emissive in night mode', function () 
         ->toBeGreaterThanOrEqual(5);
 });
 
+test('John Doe uses Mapbox Standard at night with illuminated overlays', function () {
+    $map = file_get_contents(resource_path('js/Components/Daf/Marketing/JohnDoeMapStub.vue'));
+
+    expect($map)
+        ->toContain('mapbox://styles/mapbox/standard')
+        ->toContain("lightPreset: 'night'")
+        ->toContain("'fill-emissive-strength': MAP_LAYER_EMISSIVE_STRENGTH")
+        ->toContain("'line-emissive-strength': MAP_LAYER_EMISSIVE_STRENGTH")
+        ->toContain("'circle-emissive-strength': MAP_LAYER_EMISSIVE_STRENGTH")
+        ->toContain("'text-emissive-strength': MAP_LAYER_EMISSIVE_STRENGTH");
+});
+
 test('map page remains available at the map route', function () {
     $this->get('/map')
         ->assertOk()

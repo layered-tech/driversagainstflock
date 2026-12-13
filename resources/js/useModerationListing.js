@@ -114,6 +114,7 @@ export function useModerationListing(props, view) {
                 changesets: 'Changesets',
                 nodes: 'ALPR nodes',
                 flagged: 'Flagged nodes',
+                reports: 'Not there reports',
                 editors: 'Editors',
                 areas: 'Areas',
                 audit: 'Audit log',
@@ -126,6 +127,8 @@ export function useModerationListing(props, view) {
         nodes: 'Every ALPR node on the map, as OpenStreetMap has it. Open a node for its full history.',
         flagged:
             'Nodes tripped by the active moderation rules or reported “Not there” by drivers, waiting for review. Dismiss the flag, or adjust the node upstream.',
+        reports:
+            'Unverified reports from Android Auto and CarPlay, including cameras outside watched areas. Open a node to review its history.',
         editors:
             'The people editing the surveillance map, and the edits they leave behind.',
         areas: 'Shared boundaries. Subscribe to keep the places you care about close.',
@@ -221,14 +224,16 @@ export function useModerationListing(props, view) {
                     area: '',
                     window: '',
                     sort:
-                        view === 'flagged'
-                            ? props.filters?.flag_source === 'alpr_presence'
-                                ? 'reported_at'
-                                : 'detected_at'
-                            : view === 'editors'
-                              ? 'changesets_count'
-                              : 'changed_at',
-                    order: 'desc',
+                        view === 'reports'
+                            ? ''
+                            : view === 'flagged'
+                              ? props.filters?.flag_source === 'alpr_presence'
+                                  ? 'reported_at'
+                                  : 'detected_at'
+                              : view === 'editors'
+                                ? 'changesets_count'
+                                : 'changed_at',
+                    order: view === 'reports' ? '' : 'desc',
                 },
                 props.filters,
             );

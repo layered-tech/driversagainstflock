@@ -12,6 +12,14 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 const assets = resolve(root, 'bootstrap/ssr/assets');
 const files = await readdir(assets);
 const components = {
+    Operations: await import(
+        pathToFileURL(
+            resolve(
+                assets,
+                files.find((file) => /^Operations-.*\.js$/.test(file)),
+            ),
+        )
+    ),
     'Auth/Login': await import(
         pathToFileURL(
             resolve(
@@ -27,6 +35,7 @@ for (const name of [
     'RuleForm',
     'Nodes',
     'Flagged',
+    'Reports',
     'Changesets',
     'Editors',
     'Areas',
@@ -59,6 +68,10 @@ const base = {
     osmUrl: 'https://www.openstreetmap.org',
 };
 function route(name, args = {}) {
+    if (name === 'home') return '/';
+    if (name === 'profile.edit') return '/profile';
+    if (name === 'moderation.index') return '/moderation';
+    if (name === 'operations.index') return '/operations';
     if (name === 'moderation.nodes.show' && typeof args === 'object')
         return `/moderation/nodes/show/${args.node}?${new URLSearchParams(Object.entries(args).filter(([key]) => key !== 'node'))}`;
     if (name === 'logout') return '/logout';
@@ -69,7 +82,7 @@ function route(name, args = {}) {
         return `/moderation/editors/${uid}${search ? `?${search}` : ''}`;
     }
     if (
-        /^moderation\.(nodes|flagged|changesets|editors|areas|audit)\.index$/.test(
+        /^moderation\.(nodes|flagged|reports|changesets|editors|areas|audit)\.index$/.test(
             name,
         )
     ) {
@@ -129,9 +142,66 @@ test('compiled login preserves the supplied design copy and all failure states',
         assert.ok(output.body.includes(expected));
         assert.ok(output.body.includes('max-w-[400px]'));
         assert.ok(!output.body.includes('type="password"'));
+        assert.doesNotMatch(
+            output.body,
+            /Internal tools|Your profile|Sign out/,
+        );
         await preview(`login-${state}`, output);
         if (state === 'idle') await preview('login-idle', output, 'dark');
     }
+});
+test('moderation and operations share the internal header and authorized links', async () => {
+    const tools = { Pulse: '/pulse', Horizon: null };
+    const listing = await renderListing({ ...base, tools });
+    const panel = await render('Operations', {
+        auth: base.auth,
+        environment: 'testing',
+        tools,
+    });
+    for (const [output, section, destination] of [
+        [listing, 'Moderation', '/operations'],
+        [panel, 'Operations', '/moderation'],
+    ]) {
+        const header = output.body.match(/<header\b.*?<\/header>/s)[0];
+        assert.match(header, /data-theme="dark"/);
+        assert.match(header, /Drivers Against Flock/);
+        assert.ok(header.includes(section));
+        assert.ok(header.includes(`href="${destination}"`));
+        assert.match(header, /href="\/profile"/);
+        assert.match(header, />MO<\/a>/);
+        assert.match(header, /href="\/pulse"/);
+        assert.doesNotMatch(header, /href="\/horizon"|>\s*Horizon/);
+    }
+    assert.match(listing.body, /aria-label="Sign out"/);
+    assert.match(panel.body, /Stack overview/);
+    assert.match(panel.body, /Connecting/);
+});
+test('operations offers four refresh intervals and defaults to ten seconds', async () => {
+    const panel = await render('Operations', {
+        auth: base.auth,
+        environment: 'testing',
+        tools: {},
+    });
+    const selector = panel.body.match(
+        /<select[^>]*aria-label="Refresh interval".*?<\/select>/s,
+    )[0];
+    assert.deepEqual(
+        [
+            ...selector.matchAll(
+                /<option value="(\d+)"( selected)?>(.*?)<\/option>/g,
+            ),
+        ].map(([, value, selected, label]) => [
+            value,
+            !!selected,
+            label.trim(),
+        ]),
+        [
+            ['5', false, '5s'],
+            ['10', true, '10s'],
+            ['30', false, '30s'],
+            ['60', false, '1 min'],
+        ],
+    );
 });
 test('compiled moderation renders source-backed rows and escapes upstream text', async () => {
     const nodes = Array.from({ length: 8 }, (_, index) => ({
@@ -761,6 +831,7 @@ test('each moderation page renders canonical navigation without view selectors',
     for (const view of [
         'nodes',
         'flagged',
+        'reports',
         'changesets',
         'editors',
         'areas',
@@ -775,6 +846,7 @@ test('each moderation page renders canonical navigation without view selectors',
         for (const target of [
             'nodes',
             'flagged',
+            'reports',
             'changesets',
             'editors',
             'areas',
@@ -792,6 +864,63 @@ test('each moderation page renders canonical navigation without view selectors',
             new RegExp(`aria-current="page"[^>]*href="/moderation/${active}"`),
         );
     }
+});
+
+test('Not there reports link to node history and back without requiring an area', async () => {
+    const report = {
+        id: 71,
+        osm_node_id: 987654321,
+        platform: 'carplay',
+        occurred_at: '2026-09-18T12:00:00Z',
+        received_at: '2026-09-19T12:01:00Z',
+        server_latitude: 30.5,
+        server_longitude: -97.5,
+        flag: null,
+    };
+    const filters = { report_window: '7d', page: 2 };
+    const output = await renderListing({
+        ...base,
+        view: 'reports',
+        source: { state: 'ready' },
+        filters,
+        records: {
+            data: [
+                report,
+                {
+                    ...report,
+                    id: 70,
+                    platform: 'android_auto',
+                    flag: { status: 'dismissed' },
+                },
+            ],
+        },
+    });
+    const rows = output.body.match(/<tbody>.*?<\/tbody>/s)[0];
+    assert.match(rows, /CarPlay.*No flag.*Android Auto.*Dismissed/s);
+    assert.match(rows, /30\.5000, -97\.5000/);
+    assert.match(
+        rows,
+        /nodes\/show\/987654321\?from=reports&amp;report_window=7d&amp;page=2/,
+    );
+    assert.ok(
+        rows.includes(report.received_at) && rows.includes(report.occurred_at),
+    );
+    assert.doesNotMatch(output.body, /My Areas|Changeset ID|User or UID/);
+    await preview('reports', output);
+    await preview('reports', output, 'dark');
+
+    const node = await render('Moderation/Node', {
+        ...base,
+        node: { id: report.osm_node_id },
+        versions: [],
+        flags: [],
+        from: 'reports',
+        listingFilters: filters,
+    });
+    assert.match(
+        node.body,
+        /href="\/moderation\/reports\?report_window=7d&amp;page=2"[^>]*>\s*←\s*Not there reports/,
+    );
 });
 
 test('driver report queues render source, review filters and evidence without a rule link or severity', async () => {
@@ -989,7 +1118,7 @@ test('Rules groups and editor show real state scope counts and shared navigation
     assert.match(list.body, /aria-checked="true"/);
     assert.match(list.body, /Austin metro/);
     assert.match(list.body, /1 rules · 1 enabled/);
-    const nav = list.body.split('<nav')[1].split('</nav>')[0];
+    const nav = list.body.match(/<nav aria-label="Moderation".*?<\/nav>/s)[0];
     for (const count of ['1,400', '493', '4', '7'])
         assert.ok(nav.includes(`>${count}</span>`));
     assert.match(nav, /Configure/);

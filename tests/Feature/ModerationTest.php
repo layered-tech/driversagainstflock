@@ -5,6 +5,7 @@ use App\Services\OpenStreetMap\ModerationReader;
 use App\Services\OpenStreetMap\ModerationSummaries;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\CreatesModerationSource;
 
@@ -26,6 +27,18 @@ test('moderation requires an authenticated approved OSM user on every endpoint',
     $this->post('/moderation/areas')->assertForbidden();
     $this->get('/moderation/areas/search')->assertForbidden();
     $this->get('/moderation/audit')->assertForbidden();
+});
+test('moderation and operations share permission checked monitoring links', function () {
+    $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->missing('tools'));
+    $this->moderator();
+    Gate::define('viewPulse', fn (User $user): bool => true);
+    Gate::define('viewHorizon', fn (User $user): bool => false);
+
+    foreach (['moderation.nodes.index', 'operations.index'] as $route) {
+        $this->get(route($route))->assertInertia(fn (Assert $page) => $page
+            ->where('tools.Pulse', route('pulse'))
+            ->where('tools.Horizon', null));
+    }
 });
 test('approved moderators can filter and paginate live changesets', function () {
     $this->moderator();

@@ -63,9 +63,11 @@
                 </div>
             </section>
 
+            <RoadsideTracking />
+
             <section
                 id="johndoe"
-                class="daf-band border-b border-daf-border bg-daf-surface-page text-daf-text-primary"
+                class="daf-band scroll-mt-16 border-b border-daf-border bg-daf-surface-page text-daf-text-primary"
             >
                 <div class="mx-auto max-w-[var(--width-wide)] px-6 py-[88px]">
                     <div class="mb-9 max-w-[84ch]">
@@ -83,14 +85,16 @@
                         <p
                             class="mt-4 text-daf-body-lg text-daf-text-secondary"
                         >
-                            No GPS. No phone. Just the plate reads left behind
-                            on public roads. Each pattern below lights up only
-                            the cameras that caught it — and traces the route he
-                            drove between them.
+                            John Doe and his plate reads are fictional. The dots
+                            are real Bay Area readers mapped in OpenStreetMap.
+                            The green line shows one possible drive between
+                            sightings. The cameras alone can’t tell us which
+                            roads he took.
                         </p>
                     </div>
 
                     <div
+                        ref="week"
                         class="grid items-stretch gap-6 lg:grid-cols-[1.45fr_1fr]"
                     >
                         <JohnDoeMapStub
@@ -144,6 +148,7 @@
                                 v-for="(pattern, index) in johnDoePatterns"
                                 :key="pattern.id"
                                 :class="patternCardClasses(index)"
+                                :aria-pressed="index === activePatternIndex"
                                 type="button"
                                 @click="selectPattern(index)"
                             >
@@ -584,6 +589,8 @@ import DafSiteHeader from '@/Components/Daf/DafSiteHeader.vue';
 import AndroidAutoScreenStub from '@/Components/Daf/Marketing/AndroidAutoScreenStub.vue';
 import HeroMapboxPreview from '@/Components/Daf/Marketing/HeroMapboxPreview.vue';
 import JohnDoeMapStub from '@/Components/Daf/Marketing/JohnDoeMapStub.vue';
+import RoadsideTracking from '@/Components/Daf/Marketing/RoadsideTracking.vue';
+import johnDoeData from '@/Components/Daf/Marketing/john-doe-routes.json';
 import { router } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
@@ -598,7 +605,11 @@ const step = 100;
 const zipCode = ref('');
 const activePatternIndex = ref(0);
 const faqOpenIndex = ref(0);
+const week = ref(null);
 const playing = ref(true);
+let weekVisible = false;
+let weekObserver;
+let motion;
 const progress = ref(0);
 let intervalId = null;
 
@@ -620,48 +631,11 @@ const footerLinks = [
     { label: 'Help', href: '/help' },
 ];
 
-const johnDoeNodes = [
-    { id: 'home1', coordinates: [-122.286, 37.8049], label: 'Cypress Ave' },
-    { id: 'home2', coordinates: [-122.2798, 37.8073], label: '3rd & Elm' },
-    {
-        id: 'ramp',
-        coordinates: [-122.3025, 37.8135],
-        label: 'Bay Bridge ramp',
-    },
-    {
-        id: 'dt1',
-        coordinates: [-122.4009, 37.7892],
-        label: '2nd & Mission',
-    },
-    {
-        id: 'dt2',
-        coordinates: [-122.4142, 37.7776],
-        label: 'Market & 9th',
-    },
-    {
-        id: 'mid',
-        coordinates: [-122.2594, 37.8116],
-        label: 'Midtown transit',
-    },
-    {
-        id: 'school',
-        coordinates: [-122.2217, 37.8026],
-        label: 'Glenview Elem.',
-    },
-    {
-        id: 'grocery',
-        coordinates: [-122.2686, 37.8562],
-        label: 'Berkeley Bowl',
-    },
-    { id: 'lake', coordinates: [-122.2578, 37.807], label: 'Lakeside Dr' },
-    {
-        id: 'foothill',
-        coordinates: [-122.2392, 37.7864],
-        label: 'Foothill Blvd',
-    },
-];
-
-const johnDoeNodeLabels = Object.fromEntries(
+// Snapshot of OpenStreetMap ALPR node IDs and locations from /markers, 2026-12-13.
+// Each path is routes.direct.coordinates from /api/v1/directions. Routing once
+// keeps per-visitor requests out of the demo. Only the reads and zones are fictional.
+const johnDoeNodes = johnDoeData.readers;
+const johnDoeNodeLabels = new Map(
     johnDoeNodes.map((node) => [node.id, node.label]),
 );
 
@@ -669,23 +643,20 @@ const johnDoeZones = {
     home: {
         id: 'home',
         label: 'Home',
-        detail: 'Overnight cluster',
-        coordinates: [-122.2833, 37.8062],
-        radiusMeters: 520,
+        coordinates: [-122.2885, 37.8071],
+        radiusMeters: 690,
         tone: 'home',
     },
     work: {
         id: 'work',
         label: 'Work',
-        detail: 'Weekday dwell',
-        coordinates: [-122.4076, 37.7838],
-        radiusMeters: 760,
+        coordinates: [-122.4045, 37.7843],
+        radiusMeters: 670,
         tone: 'work',
     },
     school: {
         id: 'school',
         label: 'School',
-        detail: '3:14p pickup',
         coordinates: [-122.2217, 37.8026],
         radiusMeters: 420,
         tone: 'school',
@@ -693,17 +664,15 @@ const johnDoeZones = {
     grocery: {
         id: 'grocery',
         label: 'Grocery',
-        detail: 'Saturday stop',
         coordinates: [-122.2686, 37.8562],
         radiusMeters: 500,
         tone: 'routine',
     },
     lake: {
         id: 'lake',
-        label: 'Lake loop',
-        detail: 'Sunday route',
-        coordinates: [-122.2578, 37.807],
-        radiusMeters: 900,
+        label: 'Lake Merritt',
+        coordinates: [-122.2584, 37.8093],
+        radiusMeters: 530,
         tone: 'routine',
     },
 };
@@ -713,14 +682,13 @@ const johnDoePatterns = [
         id: 'home',
         num: '01',
         tag: 'Where he sleeps',
-        title: 'The home block',
+        title: 'The home neighborhood',
         icon: 'home',
         when: 'Every day · ~6:00a & ~11:00p',
-        route: ['home2', 'home1'],
-        zoneIds: ['home'],
+        zones: [johnDoeZones.home],
         inference:
-            'The likely home zone is the block between the first morning read and the last late-night read.',
-        desc: 'The first read of the morning and the last read of the night land on the same two residential cameras, three blocks apart, all week long. A reader that sees your plate leaving at dawn and returning after dark is, in effect, photographing your driveway.',
+            'The first and last sightings of the day suggest a home neighborhood in West Oakland.',
+        desc: 'All week, the same plate appears on 7th Street, Mandela Parkway and 14th Street. These are the first cameras to see John in the morning and the last to see him at night.',
     },
     {
         id: 'work',
@@ -728,12 +696,11 @@ const johnDoePatterns = [
         tag: 'Where he works',
         title: 'The weekday commute',
         icon: 'briefcase',
-        when: 'Mon–Fri · 7:58a out, 6:12p back',
-        route: ['home1', 'home2', 'ramp', 'dt1', 'dt2'],
-        zoneIds: ['home', 'work'],
+        when: 'Mon–Fri · 7:58a out',
+        zones: [johnDoeZones.home, johnDoeZones.work],
         inference:
-            'The pattern points to an 8a–6p weekday job: the same plate leaves the home zone, crosses the bridge, and dwells near the work zone.',
-        desc: 'Twice every weekday the same chain of readers fires in order — outbound in the morning, reversed at night. Direction plus timing is what separates “lives here” from “works there,” and pins both ends of the trip to an address.',
+            'Repeated weekday trips to the same part of San Francisco suggest a workplace near Mission Street.',
+        desc: 'Each weekday morning, readers pick up John’s plate in Oakland, at the Bay Bridge toll plaza and near Mission Street. The next sighting in San Francisco comes hours later.',
     },
     {
         id: 'family',
@@ -742,11 +709,10 @@ const johnDoePatterns = [
         title: 'School pickup',
         icon: 'map-pin',
         when: 'Mon–Fri · 3:14p',
-        route: ['dt2', 'mid', 'school'],
-        zoneIds: ['work', 'school'],
+        zones: [johnDoeZones.work, johnDoeZones.school],
         inference:
-            'A weekday departure from the work zone followed by the same school-side read suggests a recurring child pickup.',
-        desc: 'Every weekday afternoon a single camera outside Glenview Elementary catches the plate four minutes before the bell. A recurring stop at a school, at the same minute each day, quietly attaches a child to a person, a place, and a schedule.',
+            'A recurring afternoon stop near a school could suggest a pickup routine.',
+        desc: 'On school days, John’s plate appears on the east span of the Bay Bridge, along I-580 and near Ardley Avenue in Oakland just before dismissal. No single sighting explains the trip.',
     },
     {
         id: 'weekend',
@@ -754,20 +720,22 @@ const johnDoePatterns = [
         tag: 'His routine',
         title: 'The Sunday loop',
         icon: 'clock',
-        when: 'Sat 10:31a · Sun 8:47a',
-        route: ['home1', 'grocery', 'lake', 'home1'],
-        zoneIds: ['home', 'grocery', 'lake'],
+        when: 'Sun · 8:47a',
+        zones: [johnDoeZones.home, johnDoeZones.grocery, johnDoeZones.lake],
         inference:
-            'Weekend reads infer a predictable grocery stop and a Sunday morning lake loop before returning home.',
-        desc: 'Saturdays cluster at the grocery; Sunday mornings trace the same loop around the lake and back home. The cadence is weekly and predictable — enough to know, with confidence, where he’ll be next Sunday at 8:47 in the morning.',
+            'The timing suggests a regular Sunday trip through Berkeley and back past Lake Merritt.',
+        desc: 'The plate appears in West Oakland, then near a grocery store on Ashby Avenue. Later, a reader on Grand Avenue sees it near the lake before it turns up back in West Oakland.',
     },
-].map((pattern) => ({
-    ...pattern,
-    zones: pattern.zoneIds.map((id) => johnDoeZones[id]).filter(Boolean),
-    cameraLabels: [...new Set(pattern.route)].map(
-        (id) => johnDoeNodeLabels[id],
-    ),
-}));
+].map((pattern) => {
+    const { readerIds, coordinates } = johnDoeData.trips[pattern.id];
+
+    return {
+        ...pattern,
+        readerIds,
+        coordinates,
+        cameraLabels: readerIds.map((id) => johnDoeNodeLabels.get(id)),
+    };
+});
 
 const steps = [
     {
@@ -877,9 +845,23 @@ const playHint = computed(() =>
         : 'Paused — tap a pattern, or press Play to resume.',
 );
 
+function respectReducedMotion() {
+    if (motion.matches) {
+        playing.value = false;
+    }
+}
+
 onMounted(() => {
+    motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    respectReducedMotion();
+    motion.addEventListener('change', respectReducedMotion);
+    weekObserver = new IntersectionObserver(([entry]) => {
+        weekVisible = entry.isIntersecting;
+    });
+    weekObserver.observe(week.value);
+
     intervalId = window.setInterval(() => {
-        if (!playing.value) {
+        if (!weekVisible || !playing.value || document.hidden) {
             return;
         }
 
@@ -898,6 +880,8 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+    weekObserver?.disconnect();
+    motion?.removeEventListener('change', respectReducedMotion);
     if (intervalId !== null) {
         window.clearInterval(intervalId);
     }
@@ -920,6 +904,7 @@ function normalizeLandingZipCode(value) {
 }
 
 function selectPattern(index) {
+    playing.value = false;
     activePatternIndex.value = index;
     progress.value = 0;
 }

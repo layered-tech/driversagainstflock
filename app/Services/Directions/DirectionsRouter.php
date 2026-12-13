@@ -2,6 +2,7 @@
 
 namespace App\Services\Directions;
 
+use App\Services\Operations\RoutingMetrics;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -13,6 +14,7 @@ class DirectionsRouter
         private readonly OpenRouteServiceClient $openRouteService,
         private readonly GraphHopperClient $graphHopper,
         private readonly GraphHopperCircuitBreaker $graphHopperCircuitBreaker,
+        private readonly RoutingMetrics $metrics,
     ) {}
 
     /**
@@ -26,18 +28,24 @@ class DirectionsRouter
         }
 
         if (! $this->graphHopperCircuitBreaker->allowsRequest()) {
+            $this->metrics->selection('circuit');
             Log::warning('GraphHopper circuit breaker is open; using OpenRouteService.');
 
             return $this->calculate($payload, $this->openRouteService);
         }
 
+        $outcome = 'graphhopper';
         try {
             $result = $this->calculate($payload, $this->graphHopper);
             $this->graphHopperCircuitBreaker->recordSuccess();
 
             return $result;
         } catch (GraphHopperException $exception) {
+            $outcome = 'failure';
+
             return $this->fallBackToOpenRouteService($payload, $exception);
+        } finally {
+            $this->metrics->selection($outcome);
         }
     }
 

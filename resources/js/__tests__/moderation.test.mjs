@@ -317,6 +317,7 @@ test('localized dates wait for mounting and reactively replace the SSR placehold
 for (const view of [
     'nodes',
     'flagged',
+    'reports',
     'changesets',
     'editors',
     'areas',

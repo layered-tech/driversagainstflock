@@ -45,6 +45,12 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
             ],
             'seo' => $this->searchMetadata->forRequest($request),
+            ...($request->routeIs('operations.index', 'moderation.*') && $request->user() ? [
+                'tools' => fn (): array => [
+                    'Pulse' => $request->user()->can('viewPulse') ? route('pulse') : null,
+                    'Horizon' => app()->isLocal() || $request->user()->can('viewHorizon') ? route('horizon.index') : null,
+                ],
+            ] : []),
             ...($request->routeIs('moderation.*') ? [
                 'moderationNavigation' => Inertia::always(fn (): array => $this->moderationCounts()),
             ] : []),

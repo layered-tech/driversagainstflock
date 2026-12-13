@@ -416,9 +416,59 @@ test('expanded node details return individual reports with pagination and no pri
     $this->getJson($response->json('reports.next_page_url'))->assertOk()->assertJsonCount(1, 'reports.data');
 });
 
+test('moderators see individual Not there reports without watched areas or flags', function () {
+    $this->postJson('/api/v1/alpr-presence-reports', $this->payload)->assertCreated();
+    $this->postJson('/api/v1/alpr-presence-reports', [
+        ...$this->payload, 'platform' => 'carplay', 'event_key' => 'carplay-0123456789abcdef',
+        'passed_at' => now()->subDays(3)->toISOString(), 'occurred_at' => now()->subDays(2)->toISOString(),
+    ])->assertCreated();
+    $this->moderator();
+    $this->get('/moderation/reports?report_window=24h')->assertInertia(fn ($page) => $page
+        ->component('Moderation/Reports')
+        ->has('records.data', 2)
+        ->where('records.data.0.platform', 'carplay')
+        ->where('records.data.0.osm_node_id', 987654321)
+        ->where('records.data.0.flag', null)
+        ->missing('records.data.0.event_key')
+        ->missing('records.data.0.payload_hash')
+        ->where('records.data.1.platform', 'android_auto'));
+    expect(ModerationFlag::count())->toBe(0);
+
+    $this->get('/moderation/nodes/987654321?from=reports&platform=carplay&page=2')
+        ->assertInertia(fn ($page) => $page->where('from', 'reports')
+            ->where('listingFilters.platform', 'carplay')->where('listingFilters.page', '2'));
+});
+
+test('the Not there list retains dismissed reports and filters by node, platform and receipt time', function () {
+    WatchedArea::factory()->create();
+    $this->postJson('/api/v1/alpr-presence-reports', $this->payload)->assertCreated();
+    $this->moderator();
+    $flag = ModerationFlag::firstOrFail();
+    $this->patch('/moderation/flags/'.$flag->id.'/dismiss', ['evidence_hash' => $flag->evidence_hash])->assertRedirect();
+    AlprPresenceReport::factory()->create(['osm_node_id' => 100]);
+    AlprPresenceReport::factory()->create(['osm_node_id' => 987654321, 'platform' => 'carplay']);
+    AlprPresenceReport::factory()->create(['osm_node_id' => 987654321, 'received_at' => now()->subDays(8)]);
+
+    $this->get('/moderation/reports?osm_id=987654321&platform=android_auto&report_window=7d')
+        ->assertInertia(fn ($page) => $page->has('records.data', 1)->where('records.data.0.flag.status', 'dismissed'));
+    $this->get('/moderation/reports?platform=invalid')->assertSessionHasErrors('platform');
+});
+
+test('the Not there list paginates reports with matching receipt times consistently', function () {
+    $this->moderator();
+    $reports = AlprPresenceReport::factory()->count(201)->create(['received_at' => now(), 'platform' => 'carplay']);
+    $this->get('/moderation/reports?platform=carplay')->assertInertia(fn ($page) => $page
+        ->has('records.data', 200)->where('records.data.0.id', $reports->last()->id)
+        ->where('records.next_page_url', fn ($url) => str_contains($url, 'platform=carplay')));
+    $this->get('/moderation/reports?platform=carplay&page=2')->assertInertia(fn ($page) => $page
+        ->has('records.data', 1)->where('records.data.0.id', $reports->first()->id));
+});
+
 test('individual report details require moderator access', function () {
+    $this->getJson('/moderation/reports')->assertUnauthorized();
     $this->getJson('/moderation/nodes/987654321')->assertUnauthorized();
     $this->actingAs(User::factory()->create())->getJson('/moderation/nodes/987654321')->assertForbidden();
+    $this->getJson('/moderation/reports')->assertForbidden();
 });
 
 test('source filters retain both kinds of evidence for mixed nodes and dismiss reports independently', function () {

@@ -1,0 +1,34 @@
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "ReadOperationsAlarms",
+            "Effect": "Allow",
+            "Action": [
+                "cloudwatch:DescribeAlarms",
+                "cloudwatch:DescribeAlarmHistory"
+            ],
+            "Resource": "*",
+            "Condition": {
+                "StringEquals": {
+                    "aws:RequestedRegion": "us-east-1"
+                }
+            }
+        },
+        {
+            "Sid": "ReadGraphBuildStatus",
+            "Effect": "Allow",
+            "Action": "s3:GetObject",
+            "Resource": [
+                "arn:aws:s3:::daf-routing-graphs-326364278889-us-east-1/operations/active-build.json",
+                "arn:aws:s3:::daf-routing-graphs-326364278889-us-east-1/operations/builds/*/status.json"
+            ]
+        },
+        {
+            "Sid": "ReadDeployedGraphVersion",
+            "Effect": "Allow",
+            "Action": "ssm:GetParameter",
+            "Resource": "arn:aws:ssm:us-east-1:326364278889:parameter/daf-routing/graph-artifact-prefix"
+        }
+    ]
+}
