@@ -129,7 +129,7 @@ const segments = computed(() => {
                             >· {{ entry.errors }} 5xx</span
                         ></span
                     >
-                    <div class="h-1.5 rounded-sm bg-daf-border">
+                    <div class="bar h-1.5 rounded-sm bg-daf-border">
                         <div
                             :style="{
                                 width:
@@ -175,7 +175,7 @@ const segments = computed(() => {
             </p>
         </section>
 
-        <section class="panel p-5 sm:p-6">
+        <section class="panel subscriptions p-5 sm:p-6">
             <div class="panel-title">
                 <BellAlertIcon class="amber" />
                 <h2>Area subscriptions</h2>

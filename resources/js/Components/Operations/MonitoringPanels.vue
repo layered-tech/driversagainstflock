@@ -594,16 +594,4 @@ code {
 .event > :first-child {
     @apply break-words first-letter:uppercase;
 }
-@media (min-width: 1024px) {
-    :fullscreen .monitors {
-        gap: 12px;
-    }
-    :fullscreen .monitor {
-        padding: 8px 16px;
-        gap: 2px;
-    }
-    :fullscreen .result {
-        margin: 0;
-    }
-}
 </style>

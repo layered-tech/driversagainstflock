@@ -5,6 +5,7 @@ import ApiTraffic from '@/Components/Operations/ApiTraffic.vue';
 import DataPanels from '@/Components/Operations/DataPanels.vue';
 import MonitoringPanels from '@/Components/Operations/MonitoringPanels.vue';
 import ServiceMap from '@/Components/Operations/ServiceMap.vue';
+import { displayScale } from '@/Components/Operations/display';
 import { time } from '@/Components/Operations/format';
 import {
     ArrowPathIcon,
@@ -36,6 +37,7 @@ const error = ref('');
 const expired = ref(false);
 const fullscreen = ref(false);
 const expandable = ref(false);
+const scale = ref(null);
 const live = computed(
     () => snapshot.value !== null && !paused.value && !error.value,
 );
@@ -116,6 +118,11 @@ function toggle() {
 }
 function onFullscreen() {
     fullscreen.value = Boolean(document.fullscreenElement);
+    scale.value = displayScale(
+        window,
+        fullscreen.value ||
+            window.matchMedia('(display-mode: fullscreen)').matches,
+    );
 }
 async function expand() {
     try {
@@ -133,6 +140,8 @@ onMounted(() => {
         // Use the default when storage is unavailable.
     }
     expandable.value = document.fullscreenEnabled;
+    onFullscreen();
+    window.addEventListener('resize', onFullscreen);
     document.addEventListener('fullscreenchange', onFullscreen);
     document.addEventListener('visibilitychange', onVisibilityChange);
     scheduleUpdates(true);
@@ -140,6 +149,7 @@ onMounted(() => {
 onUnmounted(() => {
     for (const request of pending.values()) request.abort();
     clearInterval(timer);
+    window.removeEventListener('resize', onFullscreen);
     document.removeEventListener('fullscreenchange', onFullscreen);
     document.removeEventListener('visibilitychange', onVisibilityChange);
 });
@@ -147,12 +157,14 @@ onUnmounted(() => {
 
 <template>
     <div
+        :class="{ wall: scale }"
         class="operations min-h-screen bg-daf-surface-page font-ui text-daf-text-primary antialiased"
         data-theme="dark"
     >
         <Head title="Operations" />
         <DafInternalHeader navigation />
         <main
+            :style="{ zoom: scale }"
             class="shell flex w-full flex-col gap-5 px-4 pb-10 sm:px-6 2xl:px-12"
         >
             <div
@@ -229,7 +241,7 @@ onUnmounted(() => {
                         />
                     </button>
                     <button
-                        v-if="expandable"
+                        v-if="expandable && (!scale || fullscreen)"
                         :aria-label="
                             fullscreen ? 'Exit full screen' : 'Full screen'
                         "
@@ -357,7 +369,8 @@ onUnmounted(() => {
 .operations .control:hover {
     background-color: var(--surface-card-alt);
 }
-:fullscreen .operations header {
+:fullscreen .operations header,
+.operations.wall header {
     display: none;
 }
 :fullscreen .operations .shell {
@@ -425,104 +438,6 @@ onUnmounted(() => {
 .operations .readings dd {
     @apply font-mono text-[13px] font-medium;
 }
-@media (min-width: 1024px) {
-    :fullscreen .operations .toolbar h1 {
-        font-size: 24px;
-    }
-    :fullscreen .operations .shell {
-        padding: 12px 16px;
-        gap: 10px;
-    }
-    :fullscreen .operations .activity,
-    :fullscreen .operations .data-panels,
-    :fullscreen .operations .data-summary {
-        gap: 12px;
-    }
-    :fullscreen .operations section.panel:not(.service-map) {
-        padding: 12px 18px;
-    }
-    :fullscreen .operations .panel-title {
-        gap: 8px;
-    }
-    :fullscreen .operations h2 {
-        font-size: 16px;
-    }
-    :fullscreen .operations .diagram {
-        min-height: 215px;
-        margin-block: 6px 12px;
-    }
-    :fullscreen .operations .service {
-        min-height: 58px;
-        padding-block: 6px;
-    }
-    :fullscreen .operations .plot {
-        min-height: 85px;
-        margin-bottom: 32px;
-    }
-    :fullscreen .operations .request-count {
-        margin-block: 4px 12px;
-    }
-    :fullscreen .operations .traffic dl {
-        padding-top: 8px;
-    }
-    :fullscreen .operations .activity dl {
-        margin: 8px 0 0;
-        padding-bottom: 8px;
-    }
-    :fullscreen .operations .alerts,
-    :fullscreen .operations .endpoints {
-        margin-top: 12px;
-    }
-    :fullscreen .operations .endpoints {
-        gap: 7px;
-    }
-    :fullscreen .operations .host-metrics {
-        margin-top: 10px;
-    }
-    :fullscreen .operations .app-host {
-        padding-top: 8px;
-        margin-top: 10px;
-    }
-    :fullscreen .operations .jobs {
-        margin-top: 4px;
-    }
-    :fullscreen .operations .job {
-        padding-block: 4px;
-    }
-}
-@media (min-width: 1280px) and (max-height: 980px) {
-    :fullscreen .operations .shell {
-        padding: 8px 14px;
-        gap: 8px;
-    }
-    :fullscreen .operations section.panel:not(.service-map) {
-        padding-block: 9px;
-    }
-    :fullscreen .operations .request-count strong {
-        font-size: 26px;
-    }
-    :fullscreen .operations .traffic dl {
-        padding-top: 5px;
-    }
-    :fullscreen .operations .diagram {
-        min-height: 195px;
-    }
-    :fullscreen .operations .alerts > div:first-child {
-        max-width: 125px;
-    }
-    :fullscreen .operations .alerts > div:last-child {
-        gap: 9px;
-    }
-    :fullscreen .operations .endpoints {
-        gap: 4px;
-    }
-    :fullscreen .operations .queue-row {
-        padding-top: 6px;
-    }
-    :fullscreen .operations .job {
-        padding-block: 3px;
-    }
-}
 @media (min-width: 1280px) {
     .operations .shell {
         @apply gap-4 pb-4;
@@ -556,20 +471,20 @@ onUnmounted(() => {
     .operations .diagram {
         min-height: 250px;
     }
-    .operations .request-count {
+    .operations:not(.wall) .request-count {
         @apply mb-4 mt-2;
     }
-    .operations .plot {
+    .operations:not(.wall) .plot {
         @apply mb-8 min-h-24;
     }
-    .operations .inventory {
+    .operations:not(.wall) .inventory {
         grid-column: 4;
         grid-row: 1;
     }
-    .operations .inventory .readings {
+    .operations:not(.wall) .inventory .readings {
         @apply flex justify-between gap-2;
     }
-    .operations .inventory .readings > div {
+    .operations:not(.wall) .inventory .readings > div {
         @apply flex-col items-start gap-1 border-0 py-0 text-xs;
     }
 }
@@ -590,5 +505,167 @@ onUnmounted(() => {
     .operations .moderation-jobs {
         grid-column: span 2;
     }
+}
+
+/* Keep the overview on one screen. Only panels with extra records scroll. */
+.operations.wall {
+    height: 100dvh;
+    min-height: 0;
+}
+.operations.wall .shell {
+    height: 100%;
+    padding: 16px;
+    gap: 14px;
+}
+.operations.wall .toolbar {
+    padding: 0;
+}
+.operations.wall .toolbar h1 {
+    font-size: 26px;
+}
+.operations.wall .panel-grid {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+.operations.wall .panel-grid .hero-grid,
+.operations.wall .activity,
+.operations.wall .data-panels,
+.operations.wall .data-summary {
+    display: contents;
+}
+.operations.wall .monitors,
+.operations.wall section.panel {
+    grid-column: span 2;
+    min-height: 0;
+}
+.operations.wall .monitors {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+.operations.wall .monitor {
+    justify-content: center;
+    padding: 10px 16px;
+    min-height: 0;
+}
+.operations.wall section.service-map,
+.operations.wall section.moderation-jobs {
+    grid-column: span 4;
+}
+.operations.wall section.subscriptions,
+.operations.wall section.infrastructure {
+    grid-column: span 3;
+}
+.operations.wall section.panel:not(.service-map) {
+    display: flex;
+    flex-direction: column;
+    padding: 18px;
+    overflow: auto;
+}
+.operations.wall .panel-title {
+    flex-shrink: 0;
+}
+.operations.wall h2,
+.operations.wall .monitor .name {
+    font-size: 19px;
+}
+.operations.wall .monitor .result {
+    font-size: 16px;
+}
+.operations.wall .panel .hint,
+.operations.wall .activity dt,
+.operations.wall .alerts > div:last-child > div {
+    font-size: 14px;
+}
+.operations.wall .service {
+    min-height: 84px;
+}
+.operations.wall .service .subtitle {
+    font-size: 12px;
+}
+.operations.wall .diagram {
+    min-height: 0;
+    margin-block: 10px 16px;
+}
+.operations.wall .activity dd {
+    font-size: 30px;
+}
+.operations.wall .queue-row {
+    flex: 1;
+    max-height: 96px;
+    padding: 0;
+    min-height: 42px;
+}
+.operations.wall .queue-row + .queue-row {
+    border-top: 1px solid var(--border);
+}
+.operations.wall .queue-row span {
+    font-size: 15px;
+}
+.operations.wall .endpoints {
+    min-height: min-content;
+    flex: 1;
+    justify-content: space-evenly;
+}
+.operations.wall .endpoints > div {
+    grid-template-columns: 1fr auto;
+    gap: 9px;
+    font-size: 16px;
+}
+.operations.wall .endpoints .bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: 8px;
+}
+.operations.wall .endpoints .bar + span {
+    font-size: 15px;
+}
+.operations.wall .alerts {
+    flex: 1;
+}
+.operations.wall .inventory .readings {
+    display: grid;
+    flex: 1;
+    grid-auto-rows: 1fr;
+    gap: 0;
+}
+.operations.wall .inventory .readings > div {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 6px;
+    padding: 0;
+    font-size: 15px;
+}
+.operations.wall .inventory dd {
+    @apply font-display text-2xl font-semibold;
+}
+.operations.wall .host-metrics {
+    flex: 1;
+    margin-block: 12px;
+}
+.operations.wall .host-metrics > dl {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+}
+.operations.wall .host-metrics dd {
+    font-size: 16px;
+}
+.operations.wall .infrastructure .app-host {
+    margin: 0;
+}
+.operations.wall .jobs {
+    display: grid;
+    flex: 1;
+    grid-auto-rows: minmax(min-content, 1fr);
+}
+.operations.wall .job {
+    align-items: center;
+    overflow-wrap: anywhere;
+    padding-block: 4px;
+    font-size: 14px;
 }
 </style>
