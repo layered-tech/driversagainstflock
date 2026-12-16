@@ -60,36 +60,14 @@ test('small and portrait screens retain the scrolling layout', () => {
     assert.equal(displayScale(viewport(1080, 1920), true), null);
 });
 
-test('TV panels stay distinct from the background and secondary text stays readable', async () => {
+test('fullscreen inherits the dashboard palette', async () => {
     const source = await readFile(
         new URL('../Pages/Operations.vue', import.meta.url),
         'utf8',
     );
-    const palette = source.match(/\.operations\.wall\s*\{([^}]+)\}/)[1];
-    const colors = Object.fromEntries(
-        Array.from(
-            palette.matchAll(/--([\w-]+):\s*#([\da-f]{6});/gi),
-            ([, name, hex]) => [name, hex],
-        ),
+    const wall = source.match(/\.operations\.wall\s*\{([^}]+)\}/)[1];
+    assert.doesNotMatch(
+        wall,
+        /--(?:surface-page|panel|border|text-secondary):/,
     );
-
-    function luminance(hex) {
-        const [r, g, b] = hex.match(/../g).map((channel) => {
-            const value = parseInt(channel, 16) / 255;
-            return value <= 0.04045
-                ? value / 12.92
-                : ((value + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    }
-
-    function contrast(lighter, darker) {
-        return (
-            (luminance(colors[lighter]) + 0.05) /
-            (luminance(colors[darker]) + 0.05)
-        );
-    }
-    assert.ok(contrast('panel', 'surface-page') >= 1.2);
-    assert.ok(contrast('border-strong', 'surface-page') >= 3);
-    assert.ok(contrast('text-secondary', 'panel') >= 7);
 });

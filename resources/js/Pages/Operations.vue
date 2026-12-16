@@ -509,23 +509,8 @@ onUnmounted(() => {
 
 /* Keep the overview on one screen. Only panels with extra records scroll. */
 .operations.wall {
-    --surface-page: #070a0e;
-    --panel: #19222e;
-    --surface-card: #222f40;
-    --surface-card-alt: #2d3e51;
-    --border: #344659;
-    --border-strong: #495f75;
-    --text-secondary: #c4d2e1;
-    --text-tertiary: #a9bcd0;
-    --muted: #a9bcd0;
-    --sky: #83c1fa;
-    --purple: #bca6ff;
-    --rose: #ff939a;
     height: 100dvh;
     min-height: 0;
-}
-.operations.wall .panel {
-    border-color: var(--border-strong);
 }
 .operations.wall .shell {
     container: dashboard / size;
@@ -602,11 +587,6 @@ onUnmounted(() => {
 }
 .operations.wall .service {
     min-height: 84px;
-    background: #0e151e;
-    border-color: var(--border-strong);
-}
-.operations.wall .service:hover {
-    border-color: var(--status);
 }
 .operations.wall .service .subtitle {
     font-size: 12px;
