@@ -10,6 +10,9 @@ export function displayScale(viewport, fullscreen) {
     if (!fullscreen && !fillsScreen) return null;
     if (width < 1024 || height < 540 || width < height) return null;
 
-    // Keep six columns legible and leave room for both rows on wide displays.
-    return Math.min(width / 1920, height / 960);
+    // Scale for the display, not the zoomed viewport. Recomputing from innerWidth
+    // would cancel the user's browser zoom on every resize.
+    const scale = Math.min(screen.width / 1920, screen.height / 960);
+    // Allow normal page reflow at high magnification rather than hiding data.
+    return width / scale >= 1280 && height / scale >= 720 ? scale : null;
 }

@@ -509,10 +509,26 @@ onUnmounted(() => {
 
 /* Keep the overview on one screen. Only panels with extra records scroll. */
 .operations.wall {
+    --surface-page: #070a0e;
+    --panel: #19222e;
+    --surface-card: #222f40;
+    --surface-card-alt: #2d3e51;
+    --border: #344659;
+    --border-strong: #495f75;
+    --text-secondary: #c4d2e1;
+    --text-tertiary: #a9bcd0;
+    --muted: #a9bcd0;
+    --sky: #83c1fa;
+    --purple: #bca6ff;
+    --rose: #ff939a;
     height: 100dvh;
     min-height: 0;
 }
+.operations.wall .panel {
+    border-color: var(--border-strong);
+}
 .operations.wall .shell {
+    container: dashboard / size;
     height: 100%;
     padding: 16px;
     gap: 14px;
@@ -580,8 +596,17 @@ onUnmounted(() => {
 .operations.wall .alerts > div:last-child > div {
     font-size: 14px;
 }
+/* Keep the wired map even when zoom narrows it below the mobile breakpoint. */
+.operations.wall .service-map {
+    container-name: none;
+}
 .operations.wall .service {
     min-height: 84px;
+    background: #0e151e;
+    border-color: var(--border-strong);
+}
+.operations.wall .service:hover {
+    border-color: var(--status);
 }
 .operations.wall .service .subtitle {
     font-size: 12px;
@@ -667,5 +692,139 @@ onUnmounted(() => {
     overflow-wrap: anywhere;
     padding-block: 4px;
     font-size: 14px;
+}
+@container dashboard (width < 1800px) {
+    .operations.wall .panel-grid,
+    .operations.wall .monitors {
+        gap: 10px;
+    }
+    .operations.wall section.panel:not(.service-map),
+    .operations.wall .monitor {
+        padding: 12px;
+    }
+    .operations.wall .monitor .panel-title {
+        gap: 5px;
+    }
+    .operations.wall .monitor .name {
+        white-space: nowrap;
+        font-size: 16px;
+    }
+    .operations.wall .monitor {
+        gap: 2px;
+    }
+    .operations.wall h2 {
+        font-size: 17px;
+    }
+    .operations.wall .monitor .result {
+        font-size: 14px;
+    }
+    .operations.wall .service {
+        min-height: 62px;
+        padding: 6px;
+        gap: 4px;
+    }
+    .operations.wall .core {
+        width: 76px;
+    }
+    .operations.wall .service .icon-box {
+        display: none;
+    }
+    .operations.wall .traffic .plot {
+        min-height: 80px;
+        margin-bottom: 30px;
+    }
+    .operations.wall .request-count {
+        margin-block: 4px 12px;
+    }
+    .operations.wall .job {
+        font-size: 12px;
+    }
+}
+@container dashboard (width < 1450px) {
+    .operations.wall section.panel:not(.service-map) {
+        padding: 8px;
+    }
+    .operations.wall .monitor {
+        padding: 5px 8px;
+    }
+    .operations.wall .monitor .panel-title svg,
+    .operations.wall .time-ticks span:not(:first-child, :last-child) {
+        display: none;
+    }
+    .operations.wall .monitor .result {
+        gap: 4px;
+        font-size: 13px;
+        margin: 0;
+    }
+    .operations.wall .monitor .hint {
+        line-height: 1.2;
+        font-size: 12px;
+    }
+    .operations.wall .traffic .plot {
+        min-height: 40px;
+    }
+    .operations.wall .infrastructure .panel-title span {
+        font-size: 12px;
+    }
+    .operations.wall .host-metrics > div > div {
+        gap: 4px;
+    }
+    .operations.wall .host-metrics > dl {
+        padding-top: 5px;
+    }
+    .operations.wall .host-metrics dt,
+    .operations.wall .host-metrics dd {
+        line-height: 1.15;
+        margin-bottom: 0;
+    }
+    .operations.wall .infrastructure .app-host {
+        gap: 2px 10px;
+        line-height: 1.15;
+    }
+    .operations.wall .infrastructure .panel-title {
+        row-gap: 2px;
+    }
+    .operations.wall .queue-row span {
+        font-size: 13px;
+    }
+    .operations.wall .activity dl,
+    .operations.wall .endpoints,
+    .operations.wall .jobs {
+        margin-top: 6px;
+    }
+    .operations.wall .endpoints {
+        gap: 5px;
+    }
+    .operations.wall .endpoints > div {
+        gap: 3px;
+    }
+    .operations.wall .host-metrics,
+    .operations.wall .host-metrics > div,
+    .operations.wall .host-metrics > dl {
+        gap: 5px;
+        margin-block: 3px;
+    }
+    .operations.wall .subscriptions dl,
+    .operations.wall .subscriptions dl + div,
+    .operations.wall .alerts,
+    .operations.wall .traffic dl,
+    .operations.wall .app-host {
+        padding-top: 4px;
+        margin-top: 4px;
+    }
+    .operations.wall .alerts > div:last-child {
+        gap: 6px;
+    }
+    .operations.wall .job-label {
+        display: none;
+    }
+    .operations.wall .job > span {
+        grid-column: auto;
+    }
+    .operations.wall .job {
+        display: grid;
+        grid-template-columns: 1.35fr 1.2fr 1fr 0.8fr 1.1fr;
+        padding-block: 2px;
+    }
 }
 </style>

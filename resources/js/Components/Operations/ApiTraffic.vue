@@ -181,7 +181,9 @@ function move(delta) {
                         >No requests logged</span
                     >
                 </div>
-                <div class="absolute -bottom-6 flex w-full justify-between">
+                <div
+                    class="time-ticks absolute -bottom-6 flex w-full justify-between"
+                >
                     <span v-for="tick in [0, 1, 2, 3]" :key="tick">{{
                         stamp(Math.round(((range - 1) * tick) / 3))
                     }}</span>

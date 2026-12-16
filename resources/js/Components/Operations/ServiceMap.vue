@@ -262,7 +262,7 @@ async function inspect(id) {
 
 <style scoped>
 .service-map {
-    container-type: inline-size;
+    container: service-map / inline-size;
     background:
         radial-gradient(ellipse at 50% 55%, #13312a70, transparent 56%),
         var(--panel);
@@ -416,7 +416,7 @@ async function inspect(id) {
         width: 90px;
     }
 }
-@container (max-width: 585px) {
+@container service-map (max-width: 585px) {
     .diagram {
         grid-template-columns: 1fr 1fr;
         grid-template-rows: auto;
