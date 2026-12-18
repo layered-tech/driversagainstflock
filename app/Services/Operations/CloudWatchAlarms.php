@@ -11,11 +11,11 @@ class CloudWatchAlarms
     public function __construct(private OperationsAws $aws) {}
 
     /** @return array{current: array<string, mixed>, history: array<string, mixed>, at: int} */
-    public function read(): array
+    public function read(Timeframe $timeframe = Timeframe::OneHour): array
     {
-        return Cache::remember('operations:alarms:v1', 30, fn (): array => [
+        return Cache::remember("operations:alarms:v2:{$timeframe->value}", 30, fn (): array => [
             'current' => $this->aws->capture($this->current(...)),
-            'history' => $this->aws->capture($this->history(...)),
+            'history' => $this->aws->capture(fn () => $this->history($timeframe)),
             'at' => now()->timestamp,
         ]);
     }
@@ -49,12 +49,12 @@ class CloudWatchAlarms
     }
 
     /** @return array{items: list<array{name: string, at: int, from: string, to: string}>, truncated: bool} */
-    private function history(): array
+    private function history(Timeframe $timeframe): array
     {
         $client = $this->aws->cloudWatch();
         $params = [
             'HistoryItemType' => 'StateUpdate',
-            'StartDate' => now()->subDays(7),
+            'StartDate' => now()->subMinutes($timeframe->value),
             'ScanBy' => 'TimestampDescending',
             'MaxRecords' => 100,
         ];

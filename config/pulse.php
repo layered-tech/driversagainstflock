@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\Operations\RoutingMetrics;
+use App\Services\Operations\ServiceActivity;
 use Laravel\Pulse\Http\Middleware\Authorize;
 use Laravel\Pulse\Pulse;
 use Laravel\Pulse\Recorders;
@@ -139,6 +140,7 @@ return [
 
     'recorders' => [
         RoutingMetrics::class => true,
+        ServiceActivity::class => true,
         Recorders\CacheInteractions::class => [
             'enabled' => env('PULSE_CACHE_INTERACTIONS_ENABLED', true),
             'sample_rate' => env('PULSE_CACHE_INTERACTIONS_SAMPLE_RATE', 1),

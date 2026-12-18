@@ -10,7 +10,8 @@ import {
     XMarkIcon,
 } from '@heroicons/vue/24/outline';
 import { computed, nextTick, ref } from 'vue';
-import { age, number, time } from './format';
+import { pulseSeconds } from './display';
+import { age, number, time, timeframeLabel } from './format';
 
 const props = defineProps({
     snapshot: { type: Object, required: true },
@@ -21,6 +22,26 @@ const selectedId = ref(null);
 const selected = computed(() =>
     nodes.value.find((node) => node.id === selectedId.value),
 );
+const units = {
+    database: 'queries',
+    redis: 'commands',
+    horizon: 'jobs',
+    routing: 'calls',
+    osm: 'queries',
+    scheduler: 'tasks',
+};
+function activity(id) {
+    const count = props.snapshot.serviceActivity?.[id];
+    const rate = count == null ? null : count / props.snapshot.timeframe;
+    return {
+        count,
+        period: pulseSeconds(rate),
+        label:
+            rate == null
+                ? '—/min'
+                : (rate > 0 && rate < 0.1 ? '<0.1' : number(rate)) + '/min',
+    };
+}
 const nodes = computed(() => {
     const { database, redis, horizon, scheduler, routing, osm, at } =
         props.snapshot;
@@ -92,6 +113,7 @@ const nodes = computed(() => {
                 : subtitle,
         status:
             probe?.ok == null ? 'Unknown' : probe.ok ? 'Healthy' : 'Attention',
+        activity: activity(id),
         path: [
             'M0 50 H44 Q60 50 60 66 V110 Q60 126 76 126 H150',
             'M0 150 H150',
@@ -155,9 +177,11 @@ async function inspect(id) {
                 >
                     <path :d="node.path" class="wire" />
                     <path
-                        v-if="node.probe?.ok"
+                        v-if="node.activity.period"
                         :d="node.path"
-                        :style="{ animationDelay: -i * 0.59 + 's' }"
+                        :style="{
+                            animationDuration: node.activity.period + 's',
+                        }"
                         class="flow"
                     />
                 </g>
@@ -166,7 +190,7 @@ async function inspect(id) {
                 <Square3Stack3DIcon class="size-8" />
                 <span
                     class="font-display text-sm font-semibold text-daf-text-primary"
-                    >Laravel</span
+                    >DAF</span
                 >
             </div>
             <button
@@ -181,10 +205,16 @@ async function inspect(id) {
                 <span :class="node.tint" class="icon-box"
                     ><component :is="node.icon" class="size-[21px]"
                 /></span>
-                <span class="flex min-w-0 flex-col gap-1 text-left">
+                <span
+                    class="service-info flex min-w-0 flex-col gap-1 text-left"
+                >
                     <span class="font-display text-[14px] font-semibold">{{
                         node.name
                     }}</span>
+                    <span class="rate font-mono text-sm font-semibold"
+                        ><span class="sr-only">{{ units[node.id] }} </span
+                        >{{ node.activity.label }}</span
+                    >
                     <span class="subtitle"
                         >{{ node.subtitle
                         }}<template
@@ -238,6 +268,15 @@ async function inspect(id) {
                     {{ selected.description }}
                 </p>
                 <dl v-if="selected.probe" class="readings">
+                    <div>
+                        <dt>
+                            Activity · {{ timeframeLabel(snapshot.timeframe) }}
+                        </dt>
+                        <dd>
+                            {{ number(selected.activity.count) }}
+                            {{ units[selected.id] }}
+                        </dd>
+                    </div>
                     <div>
                         <dt>Last check</dt>
                         <dd>{{ time(selected.probe.at) }}</dd>
@@ -309,21 +348,24 @@ async function inspect(id) {
     stroke-dasharray: 4 5;
 }
 .flow {
-    display: none;
+    visibility: hidden;
 }
 @media (prefers-reduced-motion: no-preference) {
     .moving .flow {
-        display: block;
-        stroke-width: 2.5;
+        visibility: visible;
+        stroke-width: 3;
         stroke-linecap: round;
-        stroke-dasharray: 6 260;
+        stroke-dasharray: 12 388;
         filter: drop-shadow(0 0 4px var(--status));
-        animation: flow 3.6s linear infinite;
+        animation: flow linear infinite;
     }
 }
 @keyframes flow {
+    from {
+        stroke-dashoffset: 14;
+    }
     to {
-        stroke-dashoffset: -266;
+        stroke-dashoffset: -386;
     }
 }
 .core {
@@ -416,7 +458,23 @@ async function inspect(id) {
         width: 90px;
     }
 }
-@container service-map (max-width: 585px) {
+@container (390px <= width < 586px) {
+    .core {
+        width: 76px;
+    }
+    .service {
+        padding: 6px;
+        gap: 4px;
+    }
+    .service .icon-box {
+        display: none;
+    }
+    .service .rate,
+    .service .font-display {
+        font-size: 13px;
+    }
+}
+@container service-map (width < 390px) {
     .diagram {
         grid-template-columns: 1fr 1fr;
         grid-template-rows: auto;

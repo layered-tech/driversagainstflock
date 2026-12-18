@@ -2,9 +2,6 @@
 
 namespace App\Services\Operations;
 
-use App\Models\AreaAlertDelivery;
-use App\Models\AreaSubscription;
-use App\Models\ModerationProcess;
 use App\Models\OsmNode;
 use App\Services\MarkerFileCache;
 use Closure;
@@ -15,10 +12,10 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
-use Laravel\Horizon\Contracts\JobRepository;
 use Laravel\Horizon\Contracts\MasterSupervisorRepository;
 use Laravel\Horizon\Contracts\SupervisorRepository;
 use Laravel\Pulse\Contracts\Storage;
+use Laravel\Pulse\Recorders\Queues;
 use Laravel\Pulse\Recorders\Servers;
 use PDO;
 use Throwable;
@@ -27,13 +24,15 @@ class StackSnapshot
 {
     public function __construct(
         private ApiTraffic $traffic,
+        private UnmatchedTraffic $unmatched,
         private SharedHostMetrics $host,
         private MarkerFileCache $markers,
         private RoutingMetrics $routingMetrics,
+        private ServiceActivity $activity,
     ) {}
 
     /** @return array<string, mixed> */
-    public function read(): array
+    public function read(Timeframe $timeframe): array
     {
         $database = $this->probe(fn (): array => ['ok' => (bool) DB::selectOne('select 1 as alive')->alive]);
         $redis = $this->probe(fn (): array => ['ok' => (bool) Redis::connection()->ping()]);
@@ -41,10 +40,13 @@ class StackSnapshot
         $markerPath = $this->markers->path();
 
         return [
+            'timeframe' => $timeframe->value,
+            'bucketMinutes' => $timeframe->bucketMinutes(),
+            'serviceActivity' => $this->attempt(fn () => $this->activity->read($timeframe)),
             'database' => $database,
             'redis' => $redis,
-            'appHost' => $this->attempt($this->appHost(...)),
-            'horizon' => $this->probe($this->horizon(...)),
+            'appHost' => $this->attempt(fn () => $this->appHost($timeframe)),
+            'horizon' => $this->probe(fn () => $this->horizon($timeframe)),
             'scheduler' => $this->probe(function (): array {
                 $beat = Cache::get('operations:scheduler');
 
@@ -52,17 +54,12 @@ class StackSnapshot
             }),
             'osm' => $this->attempt(fn () => Cache::remember('operations:osm:v1', 60, fn () => $this->probe($this->osm(...)))),
             'routing' => $this->probe($this->routing(...)),
-            'openRouteService' => $this->attempt($this->routingMetrics->read(...)),
-            'traffic' => $this->attempt($this->traffic->read(...)),
+            'openRouteService' => $this->attempt(fn () => $this->routingMetrics->read($timeframe)),
+            'traffic' => $this->attempt(fn () => $this->traffic->read($timeframe)),
+            'unmatched' => $this->attempt(fn () => $this->unmatched->read($timeframe)),
             'markerAt' => is_file($markerPath) ? filemtime($markerPath) : null,
-            'areaSubscriptions' => $this->attempt(fn () => Cache::remember('operations:area-subscriptions:v1', 60, $this->areaSubscriptions(...))),
-            'alerts' => $this->attempt(fn () => Cache::remember('operations:alerts:v1', 60, fn () => AreaAlertDelivery::query()
-                ->where('created_at', '>=', now()->subDay())->groupBy('status')
-                ->selectRaw('status, count(*) as total')->pluck('total', 'status')->all())),
-            'moderation' => $this->attempt(fn () => ModerationProcess::query()
-                ->orderBy('name')->get(['name', 'state', 'pending_jobs', 'failed_jobs', 'last_success_at'])),
             'hostConfigured' => $hostConfigured,
-            'host' => $hostConfigured ? $this->attempt($this->host->read(...)) : null,
+            'host' => $hostConfigured ? $this->attempt(fn () => $this->host->read($timeframe)) : null,
             'at' => now()->timestamp,
         ];
     }
@@ -90,33 +87,15 @@ class StackSnapshot
         }
     }
 
-    /** @return array{total: int, byMode: array<string, int>} */
-    private function areaSubscriptions(): array
-    {
-        $counts = AreaSubscription::query()
-            ->selectRaw('alert_mode, count(*) as total')
-            ->groupBy('alert_mode')
-            ->pluck('total', 'alert_mode');
-
-        return [
-            'total' => $counts->sum(),
-            'byMode' => [
-                'instant' => $counts->get('instant', 0),
-                'daily' => $counts->get('daily', 0),
-                'weekly' => $counts->get('weekly', 0),
-                'off' => $counts->get('off', 0),
-            ],
-        ];
-    }
-
-    /** @return array{at: int, cpu: int, memory: ?float, disk: ?float}|null */
-    private function appHost(): ?array
+    /** @return array{at: int, cpu: int, memory: ?float, disk: ?float, memoryTotal: int, diskUsed: ?int, diskTotal: ?int, series: ?array}|null */
+    private function appHost(Timeframe $timeframe): ?array
     {
         if (! config('pulse.enabled')) {
             return null;
         }
         $key = Str::slug(config('pulse.recorders.'.Servers::class.'.server_name'));
-        $sample = app(Storage::class)->values('system', [$key])->first();
+        $storage = app(Storage::class);
+        $sample = $storage->values('system', [$key])->first();
         if (! $sample || $sample->timestamp < now()->subMinute()->timestamp) {
             return null;
         }
@@ -128,18 +107,34 @@ class StackSnapshot
             'cpu' => $server['cpu'],
             'memory' => $server['memory_total'] > 0 ? round(100 * $server['memory_used'] / $server['memory_total'], 1) : null,
             'disk' => ($disk['total'] ?? 0) > 0 ? round(100 * $disk['used'] / $disk['total'], 1) : null,
+            'memoryTotal' => $server['memory_total'],
+            'diskUsed' => $disk['used'] ?? null,
+            'diskTotal' => $disk['total'] ?? null,
+            'series' => $this->attempt(function () use ($storage, $key, $server, $timeframe): array {
+                $history = $storage->graph(['cpu', 'memory'], 'avg', $timeframe->pulseInterval())->get($key);
+
+                return [
+                    'cpu' => $history?->get('cpu')?->take(-$timeframe->buckets())->values()
+                        ->map(fn (?float $value) => $value === null ? null : round($value, 1))->all() ?? [],
+                    'memory' => $history?->get('memory')?->take(-$timeframe->buckets())->values()
+                        ->map(fn (?float $used) => $used !== null && $server['memory_total'] > 0 ? round(100 * $used / $server['memory_total'], 1) : null)
+                        ->all() ?? [],
+                ];
+            }),
         ];
     }
 
-    /** @return array{ok: bool, state: string, workers: int, queues: array<string, int>, failed: int, retention: int} */
-    private function horizon(): array
+    /** @return array{ok: bool, state: string, workers: int, queues: array<string, int>, failed: ?int, activity: ?array<string, array{queued: int, processed: int}>} */
+    private function horizon(Timeframe $timeframe): array
     {
         $masters = collect(app(MasterSupervisorRepository::class)->all());
         $workers = collect(app(SupervisorRepository::class)->all())->sum(fn ($supervisor) => array_sum((array) $supervisor->processes));
         $queues = [];
+        $keys = [];
         foreach (config('horizon.defaults') as $supervisor) {
             foreach ($supervisor['queue'] as $queue) {
                 $queues[$queue] = Queue::connection($supervisor['connection'])->pendingSize($queue);
+                $keys[$queue] = $supervisor['connection'].':'.$queue;
             }
         }
         $state = match (true) {
@@ -155,9 +150,34 @@ class StackSnapshot
             'state' => $state,
             'workers' => $workers,
             'queues' => $queues,
-            'failed' => app(JobRepository::class)->countRecentlyFailed(),
-            'retention' => config('horizon.trim.recent_failed'),
+            'activity' => $this->attempt(fn () => $this->queueActivity($keys, $timeframe)),
+            // Horizon stores failure times as negative Unix scores. Its public count uses the entire retention period.
+            'failed' => $this->attempt(fn () => Redis::connection('horizon')->zcount(
+                'recent_failed_jobs', '-inf', -now()->subMinutes($timeframe->value)->timestamp
+            )),
         ];
+    }
+
+    /**
+     * @param  array<string, string>  $keys
+     * @return array<string, array{queued: int, processed: int}>|null
+     */
+    private function queueActivity(array $keys, Timeframe $timeframe): ?array
+    {
+        $recorder = config('pulse.recorders.'.Queues::class);
+        if (! config('pulse.enabled') || ! $recorder['enabled'] || $recorder['sample_rate'] < 1) {
+            return null;
+        }
+
+        $history = app(Storage::class)->graph(['queued', 'processed'], 'count', $timeframe->pulseInterval());
+        $activity = [];
+        foreach ($keys as $queue => $key) {
+            foreach (['queued', 'processed'] as $type) {
+                $activity[$queue][$type] = (int) $history->get($key)?->get($type)?->take(-$timeframe->buckets())->sum();
+            }
+        }
+
+        return $activity;
     }
 
     /** @return array{ok: bool, nodes: int, syncedAt: ?int} */

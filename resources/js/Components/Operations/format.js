@@ -31,3 +31,6 @@ export function duration(seconds) {
 export function age(timestamp, at) {
     return timestamp ? duration(Math.max(at - timestamp, 0)) + ' ago' : '—';
 }
+
+export const timeframeLabel = (minutes) =>
+    minutes < 60 ? minutes + 'm' : minutes / 60 + 'h';

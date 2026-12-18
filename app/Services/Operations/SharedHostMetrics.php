@@ -20,10 +20,10 @@ class SharedHostMetrics
 
     public function __construct(private OperationsAws $aws) {}
 
-    /** @return array<string, array{value: float, at: int}> */
-    public function read(): array
+    /** @return array<string, array{value: float, at: int, series?: list<?float>}> */
+    public function read(Timeframe $timeframe = Timeframe::OneHour): array
     {
-        return Cache::remember('operations:host:v1', 60, function (): array {
+        return Cache::remember("operations:host:v2:{$timeframe->value}", 60, function () use ($timeframe): array {
             $queries = [];
             foreach (self::METRICS as $id => [$namespace, $name]) {
                 $queries[] = [
@@ -40,9 +40,12 @@ class SharedHostMetrics
                 ];
             }
 
+            $end = now();
+            $step = $timeframe->bucketMinutes() * 60;
+            $start = $end->copy()->setTimestamp((intdiv($end->timestamp, $step) - $timeframe->buckets() + 1) * $step);
             $result = $this->aws->cloudWatch()->getMetricData([
-                'StartTime' => now()->subMinutes(10),
-                'EndTime' => now(),
+                'StartTime' => $start,
+                'EndTime' => $end,
                 'MetricDataQueries' => $queries,
                 'ScanBy' => 'TimestampDescending',
             ]);
@@ -53,6 +56,17 @@ class SharedHostMetrics
                         'value' => round($series['Values'][0], 1),
                         'at' => $series['Timestamps'][0]->getTimestamp(),
                     ];
+                    if (in_array($series['Id'], ['cpu', 'memory'], true)) {
+                        $buckets = array_fill(0, $timeframe->buckets(), []);
+                        foreach ($series['Timestamps'] as $index => $stamp) {
+                            $bucket = intdiv($stamp->getTimestamp() - $start->timestamp, $step);
+                            $buckets[$bucket][] = $series['Values'][$index];
+                        }
+                        $metrics[$series['Id']]['series'] = array_map(
+                            fn (array $samples) => $samples ? round(array_sum($samples) / count($samples), 1) : null,
+                            $buckets
+                        );
+                    }
                 }
             }
 

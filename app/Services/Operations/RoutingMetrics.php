@@ -2,7 +2,6 @@
 
 namespace App\Services\Operations;
 
-use Carbon\CarbonInterval;
 use Illuminate\Http\Client\Events\ConnectionFailed;
 use Illuminate\Http\Client\Events\ResponseReceived;
 use Illuminate\Support\Collection;
@@ -42,16 +41,16 @@ class RoutingMetrics
         }
     }
 
-    /** @return array{requests: int, failures: int, rejections: int, available: int, unavailable: int, minutes: list<?int>}|null */
-    public function read(): ?array
+    /** @return array{requests: int, failures: int, rejections: int, available: int, unavailable: int, buckets: list<?float>}|null */
+    public function read(Timeframe $timeframe = Timeframe::OneHour): ?array
     {
         if (! config('pulse.enabled')) {
             return null;
         }
 
-        $series = app(Storage::class)->graph([self::TYPE], 'count', CarbonInterval::hour())
-            ->map(fn (Collection $types) => $types->get(self::TYPE)->values());
-        $counts = $series->map(fn (Collection $minutes) => (int) $minutes->sum());
+        $series = app(Storage::class)->graph([self::TYPE], 'count', $timeframe->pulseInterval())
+            ->map(fn (Collection $types) => $types->get(self::TYPE)->take(-$timeframe->buckets())->values());
+        $counts = $series->map(fn (Collection $values) => (int) $values->sum());
         $failures = $counts->get('failure', 0);
         $rejections = $counts->get('rejected', 0);
 
@@ -61,12 +60,12 @@ class RoutingMetrics
             'rejections' => $rejections,
             'available' => $counts->get('available', 0),
             'unavailable' => $counts->get('unavailable', 0),
-            'minutes' => array_map(static function (int $index) use ($series): ?int {
+            'buckets' => array_map(static function (int $index) use ($series): ?float {
                 $ok = (int) ($series['available'][$index] ?? 0);
                 $failed = (int) ($series['unavailable'][$index] ?? 0);
 
-                return $ok + $failed > 0 ? (int) round(100 * $ok / ($ok + $failed)) : null;
-            }, range(0, 59)),
+                return $ok + $failed > 0 ? 100 * $ok / ($ok + $failed) : null;
+            }, range(0, $timeframe->buckets() - 1)),
         ];
     }
 }

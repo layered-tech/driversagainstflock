@@ -2,7 +2,20 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { URL } from 'node:url';
-import { displayScale } from '../Components/Operations/display.js';
+import {
+    displayScale,
+    pulseSeconds,
+} from '../Components/Operations/display.js';
+
+test('service flow speeds up with demand and stops without activity', () => {
+    for (const rate of [null, undefined, 0, -1, NaN]) {
+        assert.equal(pulseSeconds(rate), null);
+    }
+    const periods = [0.1, 1, 10, 100, 1000].map(pulseSeconds);
+    assert.ok(periods.every((period, i) => !i || period < periods[i - 1]));
+    assert.equal(pulseSeconds(1 / 1440), 24);
+    assert.equal(pulseSeconds(1000000), 0.55);
+});
 
 function viewport(innerWidth, innerHeight) {
     return { innerWidth, innerHeight, screen: { width: 1920, height: 1080 } };

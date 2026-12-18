@@ -7,7 +7,7 @@ import {
     XMarkIcon,
 } from '@heroicons/vue/24/outline';
 import { computed, nextTick, ref } from 'vue';
-import { age, duration, number } from './format';
+import { age, duration, number, timeframeLabel } from './format';
 
 const props = defineProps({
     alarms: { type: Object, default: null },
@@ -15,6 +15,8 @@ const props = defineProps({
     routing: { type: Object, default: null },
     at: { type: Number, required: true },
     busy: Boolean,
+    timeframe: { type: Number, required: true },
+    bucketMinutes: { type: Number, required: true },
 });
 defineEmits(['retry']);
 const modal = ref(null);
@@ -29,6 +31,7 @@ const history = computed(() => props.alarms?.history);
 const build = computed(() => props.builder?.build);
 const graph = computed(() => props.builder?.deployed);
 const progress = computed(() => build.value?.progress);
+const windowLabel = computed(() => timeframeLabel(props.timeframe));
 const count = computed(() => current.value?.active?.length);
 const fallback = computed(() => props.routing?.failures ?? null);
 const samples = computed(() =>
@@ -130,14 +133,33 @@ async function show(name) {
                         >{{ current.total }} monitored</span
                     >
                 </span>
-                <span class="hint truncate">{{
-                    count
-                        ? label(current.active[0].name)
-                        : history?.error
-                          ? 'History · ' + unavailable(history.error)
-                          : history?.items?.length
-                            ? 'Last change ' + age(history.items[0].at, at)
-                            : 'View alarm history'
+                <template v-if="count">
+                    <span
+                        v-for="incident in current.active.slice(0, 2)"
+                        :key="incident.name"
+                        class="hint alarm-name"
+                        >{{ label(incident.name) }}</span
+                    >
+                </template>
+                <span v-else-if="history?.error" class="hint amber"
+                    >History · {{ unavailable(history.error) }}</span
+                >
+                <template v-else-if="history?.items?.length">
+                    <span class="hint">
+                        {{ history.items.length
+                        }}{{ history.truncated ? '+' : '' }}
+                        {{ history.items.length === 1 ? 'change' : 'changes' }}
+                        · {{ age(history.items[0].at, at) }}
+                    </span>
+                    <span class="hint alarm-name"
+                        >{{ label(history.items[0].name) }} ·
+                        {{ label(history.items[0].to) }}</span
+                    >
+                </template>
+                <span v-else class="hint">{{
+                    history?.truncated
+                        ? 'History incomplete'
+                        : 'No changes in ' + windowLabel
                 }}</span>
             </template>
             <template v-else>
@@ -148,8 +170,8 @@ async function show(name) {
                 }}</span>
                 <span class="hint">{{
                     history?.items?.length
-                        ? 'View recent changes'
-                        : 'View alarm details'
+                        ? 'Last change ' + age(history.items[0].at, at)
+                        : 'No alarm data'
                 }}</span>
             </template>
         </button>
@@ -208,7 +230,7 @@ async function show(name) {
                         old</template
                     >
                     <template v-else-if="build?.error"
-                        >View build and release details</template
+                        >Build status unavailable</template
                     >
                     <template v-else
                         >Live graph · {{ unavailable(graph?.error) }}</template
@@ -230,7 +252,7 @@ async function show(name) {
             <template v-if="routing">
                 <span class="result">
                     <strong>{{ number(fallback) }}</strong>
-                    {{ fallback === 1 ? 'fallback' : 'fallbacks' }} · 1h
+                    {{ fallback === 1 ? 'fallback' : 'fallbacks' }}
                     <span
                         :class="
                             !samples
@@ -252,6 +274,12 @@ async function show(name) {
                           ' routing requests'
                         : 'No GraphHopper requests'
                 }}</span>
+                <span
+                    v-if="routing.unavailable || routing.rejections"
+                    class="hint amber"
+                    >{{ number(routing.unavailable) }} ORS failed ·
+                    {{ number(routing.rejections) }} GH 4xx</span
+                >
             </template>
             <template v-else
                 ><span class="result amber">Metrics unavailable</span
@@ -306,12 +334,12 @@ async function show(name) {
                         ><time>{{ date(alarm.at) }}</time>
                     </div>
                 </template>
-                <h3>Alarm history · Last 7 days</h3>
+                <h3>Alarm history · {{ windowLabel }}</h3>
                 <p v-if="!history?.items">
                     {{ unavailable(history?.error) }} · CloudWatch alarm history
                 </p>
                 <p v-else-if="!history.items.length && !history.truncated">
-                    No state changes in the last seven days.
+                    No state changes in this window.
                 </p>
                 <div
                     v-for="(event, index) in history?.items"
@@ -429,7 +457,7 @@ async function show(name) {
             </div>
             <div v-if="detail === 'ors'" class="detail">
                 <template v-if="routing">
-                    <h3>Observed availability · Last hour</h3>
+                    <h3>Observed availability · {{ windowLabel }}</h3>
                     <div class="flex items-baseline gap-3">
                         <strong class="text-2xl text-daf-text-primary">{{
                             availability
@@ -438,7 +466,7 @@ async function show(name) {
                     </div>
                     <div aria-hidden="true" class="mt-4 flex h-7 gap-0.5">
                         <i
-                            v-for="(percent, i) in routing.minutes"
+                            v-for="(percent, i) in routing.buckets"
                             :key="i"
                             :style="{
                                 background:
@@ -454,15 +482,15 @@ async function show(name) {
                         ></i>
                     </div>
                     <div class="mb-3 mt-1 flex justify-between text-xs">
-                        <span>60 minutes ago</span><span>Now</span>
+                        <span>{{ windowLabel }} ago</span><span>Now</span>
                     </div>
                     <p>
                         {{ number(routing.available) }} successful,
                         {{ number(routing.unavailable) }} failed. Each bar
-                        represents a minute. Gray means no samples, amber means
-                        mixed results.
+                        represents {{ bucketMinutes }} min. Gray means no
+                        samples, amber means mixed results.
                     </p>
-                    <h3>GraphHopper fallbacks · Last hour</h3>
+                    <h3>GraphHopper fallbacks · {{ windowLabel }}</h3>
                     <dl class="readings">
                         <div>
                             <dt>Fallback rate</dt>
@@ -569,6 +597,15 @@ code {
 }
 .hint {
     @apply max-w-full text-[13px] text-daf-text-secondary first-letter:uppercase;
+}
+.alarm-name {
+    @apply truncate;
+}
+@container dashboard (width < 1450px) {
+    .alarm-name + .alarm-name,
+    .hint + .alarm-name {
+        display: none;
+    }
 }
 .loading {
     @apply mt-2 text-sm text-daf-text-secondary motion-safe:animate-pulse;

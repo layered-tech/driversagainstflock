@@ -2,10 +2,13 @@
 import { computed, ref } from 'vue';
 import { number, time } from './format';
 
-const props = defineProps({ traffic: { type: Object, default: null } });
-const range = ref(60);
+const props = defineProps({
+    traffic: { type: Object, default: null },
+    bucketMinutes: { type: Number, required: true },
+});
 const cursor = ref(null);
-const points = computed(() => props.traffic?.minutes.slice(-range.value) ?? []);
+const points = computed(() => props.traffic?.buckets ?? []);
+const range = computed(() => points.value.length);
 const sum = (key) =>
     points.value.reduce((total, point) => total + point[key], 0);
 const requests = computed(() => sum('requests'));
@@ -22,7 +25,9 @@ const line = computed(() =>
         .join(' '),
 );
 const stamp = (index) =>
-    time(props.traffic.at - 60 * (range.value - 1 - index)).slice(0, 5);
+    time(
+        props.traffic.at - 60 * props.bucketMinutes * (range.value - 1 - index),
+    ).slice(0, 5);
 const point = computed(() => points.value[cursor.value]);
 function track(event) {
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -46,24 +51,9 @@ function move(delta) {
     >
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 id="traffic-heading">API traffic</h2>
-            <div
-                aria-label="Time range"
-                class="flex rounded-lg border border-daf-border bg-daf-surface-page p-0.5"
-                role="group"
+            <span class="text-sm text-daf-text-secondary"
+                >Requests / {{ bucketMinutes }}m</span
             >
-                <button
-                    v-for="minutes in [15, 30, 60]"
-                    :key="minutes"
-                    :aria-pressed="range === minutes"
-                    class="rounded-md px-2.5 py-1.5 font-mono text-[11px] text-daf-text-secondary hover:text-white aria-pressed:bg-daf-border aria-pressed:text-white"
-                    @click="
-                        range = minutes;
-                        cursor = null;
-                    "
-                >
-                    {{ minutes === 60 ? '1h' : minutes + 'm' }}
-                </button>
-            </div>
         </div>
         <div
             v-if="!traffic"
@@ -78,6 +68,10 @@ function move(delta) {
                     >{{ number(requests) }}</strong
                 >
                 <span class="text-sm text-daf-text-secondary">requests</span>
+                <span class="ml-auto text-sm text-daf-text-secondary"
+                    >{{ number(requests / (range * bucketMinutes)) }} /
+                    min</span
+                >
             </div>
             <div
                 :aria-valuemax="range - 1"
@@ -90,7 +84,7 @@ function move(delta) {
                 "
                 :role="requests ? 'slider' : undefined"
                 :tabindex="requests ? 0 : undefined"
-                aria-label="Requests per minute"
+                :aria-label="'Requests per ' + bucketMinutes + ' min'"
                 aria-valuemin="0"
                 class="plot relative mb-11 ml-10 min-h-[126px] flex-1"
                 @blur="cursor = null"
@@ -153,12 +147,23 @@ function move(delta) {
                             vector-effect="non-scaling-stroke"
                         />
                     </svg>
+                    <template v-for="(bucket, index) in points" :key="index">
+                        <i
+                            v-if="bucket.serverErrors"
+                            :style="{
+                                left: x(index) + '%',
+                                top: y(index) + '%',
+                            }"
+                            class="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-sm bg-[var(--rose)] ring-2 ring-[var(--panel)]"
+                        ></i>
+                    </template>
                     <div
                         :class="{ 'border-l border-white/40': point }"
                         :style="{ left: x(cursor ?? range - 1) + '%' }"
                         class="pointer-events-none absolute h-full"
                     >
                         <i
+                            v-if="!points[cursor ?? range - 1].serverErrors"
                             :style="{ top: y(cursor ?? range - 1) + '%' }"
                             class="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--mint)] ring-4 ring-emerald-400/20"
                         ></i>
@@ -169,6 +174,19 @@ function move(delta) {
                         >
                             {{ stamp(cursor) }} ·
                             {{ number(point.requests) }} req
+                            <div v-if="point.requests">
+                                {{
+                                    number(
+                                        Math.round(
+                                            point.duration / point.requests,
+                                        ),
+                                    )
+                                }}
+                                ms avg
+                            </div>
+                            <div v-if="point.serverErrors" class="rose">
+                                {{ number(point.serverErrors) }} 5xx
+                            </div>
                         </div>
                     </div>
                 </template>
@@ -189,28 +207,35 @@ function move(delta) {
                     }}</span>
                 </div>
             </div>
-            <dl
-                class="grid grid-cols-[1.35fr_1fr_1fr] gap-2 border-t border-daf-border pt-4"
-            >
+            <dl class="grid grid-cols-4 gap-2 border-t border-daf-border pt-4">
                 <div>
-                    <dt>Avg. response</dt>
+                    <dt>Avg. ms</dt>
                     <dd>
                         {{
                             requests
                                 ? number(Math.round(sum('duration') / requests))
                                 : '—'
                         }}
-                        <small v-if="requests">ms</small>
                     </dd>
                 </div>
                 <div>
-                    <dt>4xx errors</dt>
+                    <dt>P95 ms</dt>
+                    <dd>{{ number(traffic.p95) }}</dd>
+                </div>
+                <div>
+                    <dt>4xx</dt>
                     <dd :class="{ amber: sum('clientErrors') }">
                         {{ number(sum('clientErrors')) }}
                     </dd>
                 </div>
                 <div>
-                    <dt>5xx errors</dt>
+                    <dt>
+                        <i
+                            v-if="sum('serverErrors')"
+                            class="mr-1 inline-block size-2 rounded-sm bg-[var(--rose)]"
+                        ></i
+                        >5xx
+                    </dt>
                     <dd :class="{ rose: sum('serverErrors') }">
                         {{ number(sum('serverErrors')) }}
                     </dd>
@@ -232,7 +257,15 @@ dt {
 dd {
     @apply font-display text-[21px] font-semibold;
 }
-small {
-    @apply text-sm font-medium text-daf-text-secondary;
+@container dashboard (width >= 1800px) {
+    dt {
+        font-size: 15px;
+    }
+    dd {
+        font-size: 28px;
+    }
+    .plot {
+        font-size: 13px;
+    }
 }
 </style>

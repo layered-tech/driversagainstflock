@@ -4,6 +4,26 @@ use App\Models\ApiLog;
 use Database\Seeders\ApiLogSeeder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schedule;
+
+it('prunes only API logs older than 14 days each day', function () {
+    $this->freezeSecond();
+    $cutoff = now()->subDays(14);
+    $expired = ApiLog::factory()->create(['created_at' => $cutoff->copy()->subSecond()]);
+    $boundary = ApiLog::factory()->create(['created_at' => $cutoff]);
+    $recent = ApiLog::factory()->create(['created_at' => now()]);
+
+    $event = collect(Schedule::events())->sole(fn ($event): bool => str_contains($event->command ?? '', 'model:prune')
+        && str_contains($event->command, ApiLog::class));
+
+    expect($event->expression)->toBe('15 3 * * *');
+
+    $this->artisan('model:prune', ['--model' => [ApiLog::class]])->assertSuccessful();
+
+    $this->assertModelMissing($expired);
+    $this->assertModelExists($boundary);
+    $this->assertModelExists($recent);
+});
 
 it('logs each API request with its request and response details', function () {
     Route::post('/api/test-api-request-log', function (Request $request) {

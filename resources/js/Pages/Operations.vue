@@ -5,8 +5,9 @@ import ApiTraffic from '@/Components/Operations/ApiTraffic.vue';
 import DataPanels from '@/Components/Operations/DataPanels.vue';
 import MonitoringPanels from '@/Components/Operations/MonitoringPanels.vue';
 import ServiceMap from '@/Components/Operations/ServiceMap.vue';
+import UnmatchedTraffic from '@/Components/Operations/UnmatchedTraffic.vue';
 import { displayScale } from '@/Components/Operations/display';
-import { time } from '@/Components/Operations/format';
+import { time, timeframeLabel } from '@/Components/Operations/format';
 import {
     ArrowPathIcon,
     ArrowsPointingInIcon,
@@ -22,6 +23,7 @@ import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
 const props = defineProps({
     environment: { type: String, required: true },
     tools: { type: Object, required: true },
+    timeframes: { type: Array, required: true },
 });
 const route = inject('route');
 const links = computed(() =>
@@ -33,6 +35,8 @@ const paused = ref(false);
 const intervals = [5, 10, 30, 60];
 const intervalKey = 'daf-operations-refresh-seconds';
 const refreshSeconds = ref(10);
+const timeframeKey = 'daf-operations-timeframe-minutes';
+const timeframe = ref(60);
 const error = ref('');
 const expired = ref(false);
 const fullscreen = ref(false);
@@ -44,19 +48,17 @@ const live = computed(
 let timer;
 const alarms = ref(null);
 const builder = ref(null);
-const pending = new Map();
+let refreshController;
 
-async function read(name, target) {
-    if (pending.has(name) || expired.value) return;
-    const request = new AbortController();
-    pending.set(name, request);
-    const timeout = setTimeout(() => request.abort(), 12000);
+async function read(name, target, signal) {
+    const params = name === 'builder' ? {} : { timeframe: timeframe.value };
     try {
-        const response = await fetch(route('operations.' + name), {
+        const response = await fetch(route('operations.' + name, params), {
             headers: { Accept: 'application/json' },
             cache: 'no-store',
-            signal: request.signal,
+            signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
         });
+        if (signal.aborted) return;
         if ([401, 403].includes(response.status) || response.redirected) {
             expired.value = true;
             snapshot.value = alarms.value = builder.value = null;
@@ -66,11 +68,11 @@ async function read(name, target) {
         if (!response.ok) throw new Error();
         const data = await response.json();
         if (!data?.at) throw new Error();
-        if (expired.value) return;
+        if (signal.aborted || expired.value) return;
         target.value = data;
         if (name === 'snapshot') error.value = '';
     } catch {
-        if (expired.value) return;
+        if (signal.aborted || expired.value) return;
         if (name === 'snapshot') {
             error.value = snapshot.value
                 ? 'Refresh failed. Showing the last readings.'
@@ -78,21 +80,35 @@ async function read(name, target) {
         } else {
             target.value = { error: 'unavailable' };
         }
-    } finally {
-        clearTimeout(timeout);
-        pending.delete(name);
     }
 }
 
 async function refresh() {
     if (busy.value || expired.value) return;
+    const controller = new AbortController();
+    refreshController = controller;
     busy.value = true;
     await Promise.all([
-        read('alarms', alarms),
-        read('builder', builder),
-        read('snapshot', snapshot),
+        read('alarms', alarms, controller.signal),
+        read('builder', builder, controller.signal),
+        read('snapshot', snapshot, controller.signal),
     ]);
+    if (!controller.signal.aborted) busy.value = false;
+}
+
+function selectTimeframe(minutes) {
+    if (timeframe.value === minutes) return;
+    timeframe.value = minutes;
+    refreshController?.abort();
     busy.value = false;
+    snapshot.value = alarms.value = null;
+    error.value = '';
+    refresh();
+    try {
+        window.localStorage.setItem(timeframeKey, String(minutes));
+    } catch {
+        // Keep the selection for this page when storage is unavailable.
+    }
 }
 
 function scheduleUpdates(immediate = false) {
@@ -134,6 +150,11 @@ async function expand() {
 }
 onMounted(() => {
     try {
+        const savedTimeframe = Number(
+            window.localStorage.getItem(timeframeKey),
+        );
+        if (props.timeframes.includes(savedTimeframe))
+            timeframe.value = savedTimeframe;
         const saved = Number(window.localStorage.getItem(intervalKey));
         if (intervals.includes(saved)) refreshSeconds.value = saved;
     } catch {
@@ -147,7 +168,7 @@ onMounted(() => {
     scheduleUpdates(true);
 });
 onUnmounted(() => {
-    for (const request of pending.values()) request.abort();
+    refreshController?.abort();
     clearInterval(timer);
     window.removeEventListener('resize', onFullscreen);
     document.removeEventListener('fullscreenchange', onFullscreen);
@@ -178,7 +199,30 @@ onUnmounted(() => {
                     </h1>
                     <span class="tag uppercase">{{ environment }}</span>
                 </div>
+                <div
+                    v-if="!expired"
+                    aria-label="Dashboard timeframe"
+                    class="timeframes grid grid-cols-6 rounded-lg border border-daf-border-strong bg-[var(--panel)] p-0.5 max-sm:w-full"
+                    role="group"
+                >
+                    <button
+                        v-for="minutes in timeframes"
+                        :key="minutes"
+                        :aria-pressed="minutes === timeframe"
+                        class="h-8 min-w-0 rounded-md px-2 font-mono text-sm font-semibold text-daf-text-secondary hover:text-white aria-pressed:bg-[var(--mint)] aria-pressed:text-[#0a1813] sm:min-w-12"
+                        type="button"
+                        @click="selectTimeframe(minutes)"
+                    >
+                        {{ timeframeLabel(minutes) }}
+                    </button>
+                </div>
                 <div v-if="!expired" class="flex flex-wrap items-center gap-2">
+                    <UnmatchedTraffic
+                        v-if="snapshot"
+                        :bucket-minutes="snapshot.bucketMinutes"
+                        :timeframe="snapshot.timeframe"
+                        :traffic="snapshot.unmatched"
+                    />
                     <span
                         v-if="snapshot"
                         class="mr-1 text-[13px] text-daf-text-secondary max-[379px]:w-full"
@@ -291,11 +335,16 @@ onUnmounted(() => {
                     :builder="builder"
                     :busy="busy"
                     :routing="snapshot.openRouteService"
+                    :bucket-minutes="snapshot.bucketMinutes"
+                    :timeframe="timeframe"
                     @retry="refresh"
                 />
                 <div class="hero-grid">
                     <ServiceMap :live="live" :snapshot="snapshot" />
-                    <ApiTraffic :traffic="snapshot.traffic" />
+                    <ApiTraffic
+                        :bucket-minutes="snapshot.bucketMinutes"
+                        :traffic="snapshot.traffic"
+                    />
                 </div>
                 <ActivityPanels :snapshot="snapshot" />
                 <DataPanels :snapshot="snapshot" />
@@ -438,6 +487,32 @@ onUnmounted(() => {
 .operations .readings dd {
     @apply font-mono text-[13px] font-medium;
 }
+.operations .panel-grid .inventory {
+    grid-area: inv;
+}
+.operations .panel-grid .queues {
+    grid-area: queues;
+}
+.operations .panel-grid .infrastructure {
+    grid-area: infra;
+}
+.operations .panel-grid .services {
+    grid-area: api;
+}
+.operations .panel-grid .traffic {
+    grid-area: traffic;
+}
+.operations .panel-grid .service-map {
+    grid-area: map;
+}
+.operations .panel-grid .monitors {
+    grid-area: mon;
+}
+@media (width < 1280px) {
+    .operations:not(.wall) .panel-grid :is(.panel, .monitors) {
+        grid-area: auto;
+    }
+}
 @media (min-width: 1280px) {
     .operations .shell {
         @apply gap-4 pb-4;
@@ -446,68 +521,40 @@ onUnmounted(() => {
         @apply pt-4;
     }
     .operations .panel-grid {
-        @apply grid-cols-4 gap-4;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        grid-template-areas:
+            'mon mon mon mon mon mon mon mon mon mon mon mon'
+            'map map map map traffic traffic traffic traffic api api api api'
+            'infra infra infra infra infra infra infra queues queues queues inv inv';
+        gap: 16px;
     }
     .operations .monitors {
         @apply gap-4;
     }
+    .operations .inventory .readings > div {
+        flex-wrap: wrap;
+        gap: 4px;
+    }
     .operations .panel-grid .hero-grid,
     .operations .activity,
-    .operations .data-panels,
-    .operations .data-summary {
+    .operations .data-panels {
         display: contents;
-    }
-    .operations .service-map {
-        grid-column: span 2;
     }
     .operations section.panel:not(.service-map) {
         @apply p-4;
     }
 }
-@media (1280px <= width < 1800px) {
-    .operations .monitors {
-        grid-column: span 3;
-    }
-    .operations .diagram {
-        min-height: 250px;
-    }
-    .operations:not(.wall) .request-count {
-        @apply mb-4 mt-2;
-    }
-    .operations:not(.wall) .plot {
-        @apply mb-8 min-h-24;
-    }
-    .operations:not(.wall) .inventory {
-        grid-column: 4;
-        grid-row: 1;
-    }
-    .operations:not(.wall) .inventory .readings {
-        @apply flex justify-between gap-2;
-    }
-    .operations:not(.wall) .inventory .readings > div {
-        @apply flex-col items-start gap-1 border-0 py-0 text-xs;
-    }
-}
 @media (min-width: 1800px) {
     .operations .panel-grid {
-        @apply grid-cols-5;
+        grid-template-areas:
+            'mon mon map map map map traffic traffic traffic api api api'
+            'infra infra infra infra infra infra infra queues queues queues inv inv';
     }
     .operations .monitors {
-        @apply grid-cols-1;
-    }
-}
-@media (min-width: 2160px) {
-    .operations .panel-grid {
-        grid-template-columns: repeat(6, minmax(0, 475px));
-        justify-content: center;
-    }
-    .operations .infrastructure,
-    .operations .moderation-jobs {
-        grid-column: span 2;
+        grid-template-columns: 1fr;
     }
 }
 
-/* Keep the overview on one screen. Only panels with extra records scroll. */
 .operations.wall {
     height: 100dvh;
     min-height: 0;
@@ -528,19 +575,16 @@ onUnmounted(() => {
     flex: 1;
     min-height: 0;
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-areas:
+        'mon mon map map map map traffic traffic traffic api api api'
+        'infra infra infra infra infra infra infra queues queues queues inv inv';
     gap: 14px;
 }
 .operations.wall .panel-grid .hero-grid,
 .operations.wall .activity,
-.operations.wall .data-panels,
-.operations.wall .data-summary {
+.operations.wall .data-panels {
     display: contents;
-}
-.operations.wall .monitors,
-.operations.wall section.panel {
-    grid-column: span 2;
-    min-height: 0;
 }
 .operations.wall .monitors {
     grid-template-columns: 1fr;
@@ -552,19 +596,13 @@ onUnmounted(() => {
     padding: 10px 16px;
     min-height: 0;
 }
-.operations.wall section.service-map,
-.operations.wall section.moderation-jobs {
-    grid-column: span 4;
-}
-.operations.wall section.subscriptions,
-.operations.wall section.infrastructure {
-    grid-column: span 3;
+.operations.wall section.panel {
+    min-height: 0;
 }
 .operations.wall section.panel:not(.service-map) {
     display: flex;
     flex-direction: column;
     padding: 18px;
-    overflow: auto;
 }
 .operations.wall .panel-title {
     flex-shrink: 0;
@@ -577,11 +615,9 @@ onUnmounted(() => {
     font-size: 16px;
 }
 .operations.wall .panel .hint,
-.operations.wall .activity dt,
-.operations.wall .alerts > div:last-child > div {
+.operations.wall .activity dt {
     font-size: 14px;
 }
-/* Keep the wired map even when zoom narrows it below the mobile breakpoint. */
 .operations.wall .service-map {
     container-name: none;
 }
@@ -598,44 +634,10 @@ onUnmounted(() => {
 .operations.wall .activity dd {
     font-size: 30px;
 }
-.operations.wall .queue-row {
-    flex: 1;
-    max-height: 96px;
-    padding: 0;
-    min-height: 42px;
-}
-.operations.wall .queue-row + .queue-row {
-    border-top: 1px solid var(--border);
-}
-.operations.wall .queue-row span {
-    font-size: 15px;
-}
-.operations.wall .endpoints {
-    min-height: min-content;
-    flex: 1;
-    justify-content: space-evenly;
-}
-.operations.wall .endpoints > div {
-    grid-template-columns: 1fr auto;
-    gap: 9px;
-    font-size: 16px;
-}
-.operations.wall .endpoints .bar {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    height: 8px;
-}
-.operations.wall .endpoints .bar + span {
-    font-size: 15px;
-}
-.operations.wall .alerts {
-    flex: 1;
-}
 .operations.wall .inventory .readings {
-    display: grid;
     flex: 1;
+    display: grid;
     grid-auto-rows: 1fr;
-    gap: 0;
 }
 .operations.wall .inventory .readings > div {
     flex-direction: column;
@@ -643,35 +645,10 @@ onUnmounted(() => {
     justify-content: center;
     gap: 6px;
     padding: 0;
-    font-size: 15px;
-}
-.operations.wall .inventory dd {
-    @apply font-display text-2xl font-semibold;
-}
-.operations.wall .host-metrics {
-    flex: 1;
-    margin-block: 12px;
-}
-.operations.wall .host-metrics > dl {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-}
-.operations.wall .host-metrics dd {
     font-size: 16px;
 }
-.operations.wall .infrastructure .app-host {
-    margin: 0;
-}
-.operations.wall .jobs {
-    display: grid;
-    flex: 1;
-    grid-auto-rows: minmax(min-content, 1fr);
-}
-.operations.wall .job {
-    align-items: center;
-    overflow-wrap: anywhere;
-    padding-block: 4px;
-    font-size: 14px;
+.operations.wall .inventory dd {
+    @apply font-display text-[28px] font-semibold;
 }
 @container dashboard (width < 1800px) {
     .operations.wall .panel-grid,
@@ -716,18 +693,43 @@ onUnmounted(() => {
     .operations.wall .request-count {
         margin-block: 4px 12px;
     }
-    .operations.wall .job {
-        font-size: 12px;
+    .operations.wall .activity dd,
+    .operations.wall .inventory dd {
+        font-size: 19px;
     }
 }
 @container dashboard (width < 1450px) {
+    .operations.wall .service-map > div:first-child {
+        padding: 10px 10px 0;
+        gap: 4px;
+    }
+    .operations.wall .service-map > div:first-child > div {
+        font-size: 12px;
+        gap: 10px;
+    }
+    .operations.wall .service > .service-info {
+        gap: 1px;
+    }
+    .operations.wall .service .subtitle {
+        font-size: 10.5px;
+    }
+    .operations.wall .service .rate {
+        font-size: 12px;
+    }
+    .operations.wall .queue-activity th,
+    .operations.wall .queue-activity td {
+        padding-block: 4px;
+    }
+    .operations.wall .queues p {
+        margin-top: 6px;
+    }
     .operations.wall section.panel:not(.service-map) {
         padding: 8px;
     }
     .operations.wall .monitor {
         padding: 5px 8px;
     }
-    .operations.wall .monitor .panel-title svg,
+    .operations.wall .panel-title svg,
     .operations.wall .time-ticks span:not(:first-child, :last-child) {
         display: none;
     }
@@ -743,68 +745,26 @@ onUnmounted(() => {
     .operations.wall .traffic .plot {
         min-height: 40px;
     }
-    .operations.wall .infrastructure .panel-title span {
+    .operations.wall .traffic dt {
         font-size: 12px;
     }
-    .operations.wall .host-metrics > div > div {
-        gap: 4px;
+    .operations.wall .inventory .readings > div {
+        font-size: 14px;
+        line-height: 1.2;
     }
-    .operations.wall .host-metrics > dl {
-        padding-top: 5px;
+    .operations.wall .inventory dd {
+        font-size: 20px;
     }
-    .operations.wall .host-metrics dt,
-    .operations.wall .host-metrics dd {
-        line-height: 1.15;
-        margin-bottom: 0;
-    }
-    .operations.wall .infrastructure .app-host {
-        gap: 2px 10px;
-        line-height: 1.15;
-    }
-    .operations.wall .infrastructure .panel-title {
-        row-gap: 2px;
-    }
-    .operations.wall .queue-row span {
-        font-size: 13px;
+    .operations.wall .activity dt {
+        font-size: 12px;
     }
     .operations.wall .activity dl,
-    .operations.wall .endpoints,
-    .operations.wall .jobs {
+    .operations.wall .inventory dl {
         margin-top: 6px;
     }
-    .operations.wall .endpoints {
-        gap: 5px;
-    }
-    .operations.wall .endpoints > div {
-        gap: 3px;
-    }
-    .operations.wall .host-metrics,
-    .operations.wall .host-metrics > div,
-    .operations.wall .host-metrics > dl {
-        gap: 5px;
-        margin-block: 3px;
-    }
-    .operations.wall .subscriptions dl,
-    .operations.wall .subscriptions dl + div,
-    .operations.wall .alerts,
-    .operations.wall .traffic dl,
-    .operations.wall .app-host {
+    .operations.wall .traffic dl {
         padding-top: 4px;
         margin-top: 4px;
-    }
-    .operations.wall .alerts > div:last-child {
-        gap: 6px;
-    }
-    .operations.wall .job-label {
-        display: none;
-    }
-    .operations.wall .job > span {
-        grid-column: auto;
-    }
-    .operations.wall .job {
-        display: grid;
-        grid-template-columns: 1.35fr 1.2fr 1fr 0.8fr 1.1fr;
-        padding-block: 2px;
     }
 }
 </style>

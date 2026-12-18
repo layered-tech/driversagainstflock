@@ -1,3 +1,9 @@
+// Compress the range from occasional scheduled tasks to thousands of queries.
+export function pulseSeconds(perMinute) {
+    if (!Number.isFinite(perMinute) || perMinute <= 0) return null;
+    return Math.max(0.55, Math.min(24, 6 / perMinute ** 0.35));
+}
+
 // Chromium kiosk windows can fill the screen without using the Fullscreen API.
 export function displayScale(viewport, fullscreen) {
     const { innerWidth: width, innerHeight: height, screen } = viewport;
