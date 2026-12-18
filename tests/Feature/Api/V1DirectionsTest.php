@@ -5,6 +5,7 @@ use App\Services\Operations\RoutingMetrics;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Sleep;
 use Laravel\Pulse\Pulse;
 use MatanYadaev\EloquentSpatial\Objects\Point;
 
@@ -127,17 +128,14 @@ function createDirectionsOsmNode(
 
 beforeEach(function () {
     $this->withoutMiddleware();
+    Sleep::fake();
+    Http::preventStrayRequests();
 
     config([
         'directions.avoid_buffer_meters' => 50,
-        'directions.provider' => 'openrouteservice',
         'directions.poi_backend' => 'overpass',
         'directions.scorecard_camera_range_meters' => 50,
         'directions.overpass_url' => 'https://overpass.test/api/interpreter',
-        'directions.graphhopper.circuit_breaker.store' => 'array',
-        'directions.graphhopper.circuit_breaker.failure_threshold' => 3,
-        'directions.graphhopper.circuit_breaker.failure_window_seconds' => 60,
-        'directions.graphhopper.circuit_breaker.cooldown_seconds' => 60,
         'services.graphhopper.url' => 'http://graphhopper.test:8080',
         'services.graphhopper.token' => 'test-graphhopper-token',
         'services.graphhopper.profile' => 'car',
@@ -150,6 +148,7 @@ beforeEach(function () {
 
 it('returns normalized directions with maneuvers and optional exclusion zone', function () {
     Http::fake([
+        'http://graphhopper.test:8080/route' => Http::response([], 503),
         'https://overpass.test/api/interpreter' => Http::response([
             'elements' => [[
                 'id' => 100,
@@ -234,7 +233,6 @@ it('returns normalized directions with maneuvers and optional exclusion zone', f
 it('uses GraphHopper as primary without changing the public directions payload', function () {
     config(['pulse.enabled' => true]);
     app(Pulse::class)->startRecording();
-    config(['directions.provider' => 'graphhopper']);
 
     Http::fake([
         'https://overpass.test/api/interpreter' => Http::response(['elements' => []]),
@@ -271,13 +269,12 @@ it('uses GraphHopper as primary without changing the public directions payload',
         ->and($requests->filter(fn (array $record) => str_contains($record[0]->url(), 'overpass.test')))
         ->toHaveCount(1);
     app(Pulse::class)->ingest();
-    expect(app(RoutingMetrics::class)->read())->toMatchArray(['requests' => 1, 'failures' => 0, 'bypasses' => 0]);
+    expect(app(RoutingMetrics::class)->read())->toMatchArray(['requests' => 1, 'failures' => 0, 'rejections' => 0]);
 });
 
 it('restarts the complete calculation through ORS after a GraphHopper failure', function () {
     config(['pulse.enabled' => true]);
     app(Pulse::class)->startRecording();
-    config(['directions.provider' => 'graphhopper']);
 
     Http::fake([
         'https://overpass.test/api/interpreter' => Http::response([
@@ -323,41 +320,113 @@ it('restarts the complete calculation through ORS after a GraphHopper failure', 
         ->and($requests->filter(fn (array $record) => str_contains($record[0]->url(), 'openrouteservice')))
         ->toHaveCount(2);
     app(Pulse::class)->ingest();
-    expect(app(RoutingMetrics::class)->read())->toMatchArray(['requests' => 1, 'failures' => 1, 'bypasses' => 0]);
+    expect(app(RoutingMetrics::class)->read())->toMatchArray(['requests' => 1, 'failures' => 1, 'rejections' => 0]);
 });
 
-it('uses ORS without probing GraphHopper while the circuit breaker is open', function () {
+it('tries GraphHopper on every request after repeated server failures', function () {
     config(['pulse.enabled' => true]);
     app(Pulse::class)->startRecording();
-    config([
-        'directions.provider' => 'graphhopper',
-        'directions.graphhopper.circuit_breaker.failure_threshold' => 1,
-    ]);
+    $coordinates = [[-122.676, 45.523], [-122.658, 45.512]];
+    $responses = Http::sequence();
+    foreach (range(1, 9) as $attempt) {
+        $responses->push([], 503);
+    }
+    $responses->push(graphHopperDirectionsResponse($coordinates));
 
     Http::fake([
         'https://overpass.test/api/interpreter' => Http::response(['elements' => []]),
-        'http://graphhopper.test:8080/route' => Http::response(['message' => 'Unavailable'], 503),
-        'https://api.heigit.org/*' => Http::response(orsDirectionsResponse([
-            [-122.676, 45.523],
-            [-122.658, 45.512],
-        ])),
+        'http://graphhopper.test:8080/route' => $responses,
+        'https://api.heigit.org/*' => Http::response(orsDirectionsResponse($coordinates)),
+    ]);
+
+    foreach (range(1, 4) as $request) {
+        $this->postJson('/api/v1/directions', directionsRequestPayload())->assertOk();
+    }
+
+    expect(Http::recorded(fn ($request) => str_contains($request->url(), 'graphhopper.test')))->toHaveCount(10)
+        ->and(Http::recorded(fn ($request) => str_contains($request->url(), 'openrouteservice')))->toHaveCount(3);
+    app(Pulse::class)->ingest();
+    expect(app(RoutingMetrics::class)->read())->toMatchArray(['requests' => 4, 'failures' => 3, 'rejections' => 0]);
+});
+
+it('returns GraphHopper client errors without retries or fallback', function (int $status) {
+    config(['pulse.enabled' => true]);
+    app(Pulse::class)->startRecording();
+    Http::fake(['http://graphhopper.test:8080/route' => Http::response(['message' => 'private details'], $status)]);
+
+    $this->postJson('/api/v1/directions', directionsRequestPayload())
+        ->assertStatus($status)->assertJsonPath('ok', false)->assertDontSee('private details');
+
+    Http::assertSentCount(1);
+    app(Pulse::class)->ingest();
+    expect(app(RoutingMetrics::class)->read())->toMatchArray(['requests' => 1, 'failures' => 0, 'rejections' => 1]);
+})->with([400, 401, 403, 404, 408, 422, 429, 499]);
+
+it('returns GraphHopper client errors during avoidance without restarting or returning the direct route', function () {
+    Http::fake([
+        'http://graphhopper.test:8080/route' => Http::sequence()
+            ->push(graphHopperDirectionsResponse([[-122.676, 45.523], [-122.66, 45.52], [-122.658, 45.512]]))
+            ->push([], 400),
+        'https://overpass.test/api/interpreter' => Http::response(['elements' => [[
+            'id' => 120, 'lat' => 45.52, 'lon' => -122.66,
+            'tags' => ['surveillance:type' => 'ALPR', 'camera:direction' => 'E'],
+        ]]]),
+    ]);
+
+    $this->postJson('/api/v1/directions', directionsRequestPayload())->assertBadRequest()->assertJsonPath('ok', false);
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'openrouteservice'));
+});
+
+it('falls back for unreachable or malformed GraphHopper responses', function (string $failure) {
+    Http::fake([
+        'http://graphhopper.test:8080/route' => $failure === 'connection' ? Http::failedConnection() : Http::response([]),
+        'https://overpass.test/api/interpreter' => Http::response(['elements' => []]),
+        'https://api.heigit.org/*' => Http::response(orsDirectionsResponse([[-122.676, 45.523], [-122.658, 45.512]])),
     ]);
 
     $this->postJson('/api/v1/directions', directionsRequestPayload())->assertOk();
-    $this->postJson('/api/v1/directions', directionsRequestPayload())->assertOk();
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'openrouteservice'));
+})->with(['connection', 'malformed']);
 
-    $requests = collect(Http::recorded());
+it('applies GraphHopper first to legacy GeoJSON directions', function (int $status) {
+    $coordinates = [[-122.676, 45.523], [-122.658, 45.512]];
+    Http::fake([
+        'http://graphhopper.test:8080/route' => Http::response(graphHopperDirectionsResponse($coordinates), $status),
+        'https://api.heigit.org/*' => Http::response(orsDirectionsResponse($coordinates)),
+    ]);
 
-    expect($requests->filter(fn (array $record) => str_contains($record[0]->url(), 'graphhopper.test')))
-        ->toHaveCount(3)
-        ->and($requests->filter(fn (array $record) => str_contains($record[0]->url(), 'openrouteservice')))
-        ->toHaveCount(2);
-    app(Pulse::class)->ingest();
-    expect(app(RoutingMetrics::class)->read())->toMatchArray(['requests' => 2, 'failures' => 1, 'bypasses' => 1]);
+    $response = $this->postJson('/api/directions', ['currentPosition' => $coordinates[0], 'resultPosition' => $coordinates[1]]);
+    expect(Http::recorded()->first()[0]->url())->toBe('http://graphhopper.test:8080/route');
+    if ($status === 400) {
+        $response->assertBadRequest()->assertJsonPath('ok', false);
+    } else {
+        $response->assertOk()->assertJsonPath('direct.features.0.geometry.coordinates', $coordinates)
+            ->assertJsonPath('bounds', [[-122.676, 45.512], [-122.658, 45.523]])->assertJsonPath('ideal', null);
+    }
+    expect(Http::recorded(fn ($request) => str_contains($request->url(), 'openrouteservice')))->toHaveCount($status === 503 ? 1 : 0);
+})->with([200, 400, 503]);
+
+it('preserves legacy avoidance geometry and identifiers with GraphHopper', function () {
+    createDirectionsOsmNode(501, 45.52, -122.66);
+    $coordinates = [[-122.676, 45.523], [-122.658, 45.512]];
+    Http::fake([
+        'http://graphhopper.test:8080/route' => Http::sequence()
+            ->push(graphHopperDirectionsResponse($coordinates))
+            ->push(graphHopperDirectionsResponse([$coordinates[0], [-122.67, 45.515], $coordinates[1]])),
+    ]);
+
+    $this->postJson('/api/directions', ['currentPosition' => $coordinates[0], 'resultPosition' => $coordinates[1]])
+        ->assertOk()
+        ->assertJsonPath('direct.features.0.geometry.coordinates', $coordinates)
+        ->assertJsonPath('ideal.features.0.geometry.coordinates.1', [-122.67, 45.515])
+        ->assertJsonPath('avoidedMarkerIds', [501])
+        ->assertJsonPath('avoidedNodeIds', [501]);
+    Http::assertSent(fn ($request) => data_get($request->data(), 'custom_model.areas.features.0.geometry.type') === 'Polygon');
 });
 
 it('hides the exclusion zone unless requested', function () {
     Http::fake([
+        'http://graphhopper.test:8080/route' => Http::response([], 503),
         'https://overpass.test/api/interpreter' => Http::response(['elements' => []]),
         'https://api.heigit.org/*' => Http::response(orsDirectionsResponse([
             [-122.676, 45.523],
@@ -375,6 +444,7 @@ it('hides the exclusion zone unless requested', function () {
 
 it('scores the full fifty meter camera cone independently of the routing buffer', function () {
     Http::fake([
+        'http://graphhopper.test:8080/route' => Http::response([], 503),
         'https://overpass.test/api/interpreter' => Http::response([
             'elements' => [[
                 'id' => 105,
@@ -404,6 +474,7 @@ it('scores the full fifty meter camera cone independently of the routing buffer'
 
 it('allows alpr near start and destination by default', function () {
     Http::fake([
+        'http://graphhopper.test:8080/route' => Http::response([], 503),
         'https://overpass.test/api/interpreter' => Http::response([
             'elements' => [[
                 'id' => 110,
@@ -445,6 +516,7 @@ it('allows alpr near start and destination by default', function () {
 
 it('can keep start and destination alpr inside the exclusion zone', function () {
     Http::fake([
+        'http://graphhopper.test:8080/route' => Http::response([], 503),
         'https://overpass.test/api/interpreter' => Http::response([
             'elements' => [[
                 'id' => 111,
@@ -490,6 +562,7 @@ it('can keep start and destination alpr inside the exclusion zone', function () 
 
 it('passes ordered waypoints through to openrouteservice', function () {
     Http::fake([
+        'http://graphhopper.test:8080/route' => Http::response([], 503),
         'https://overpass.test/api/interpreter' => Http::response(['elements' => []]),
         'https://api.heigit.org/*' => Http::response(orsDirectionsResponse([
             [-122.676, 45.523],
@@ -523,6 +596,7 @@ it('uses canonical database nodes for route intersection counts', function () {
     createDirectionsOsmNode(301, 45.54, -122.66);
 
     Http::fake([
+        'http://graphhopper.test:8080/route' => Http::response([], 503),
         'https://api.heigit.org/*' => Http::response(orsDirectionsResponse([
             [-122.676, 45.523],
             [-122.66, 45.52],
@@ -559,6 +633,7 @@ it('uses published geometry and its coordinate projection for route intersection
     config(['osm.reader.table' => 'testing_directions_published_nodes']);
 
     Http::fake([
+        'http://graphhopper.test:8080/route' => Http::response([], 503),
         'https://api.heigit.org/*' => Http::response(orsDirectionsResponse([
             [-122.676, 45.523],
             [-122.66, 45.52],
@@ -575,7 +650,6 @@ it('uses published geometry and its coordinate projection for route intersection
 
 it('accumulates newly encountered database POIs across reroutes', function () {
     config([
-        'directions.provider' => 'graphhopper',
         'directions.poi_backend' => 'database',
         'directions.expansion_attempts' => 3,
     ]);
@@ -619,7 +693,6 @@ it('accumulates newly encountered database POIs across reroutes', function () {
 
 it('checks the seventh detour for new cameras on the eighth avoidance pass by default', function () {
     config([
-        'directions.provider' => 'graphhopper',
         'directions.poi_backend' => 'database',
     ]);
 
@@ -650,7 +723,6 @@ it('checks the seventh detour for new cameras on the eighth avoidance pass by de
 
 it('loads camera inventory for the final route when avoidance attempts are exhausted', function () {
     config([
-        'directions.provider' => 'graphhopper',
         'directions.poi_backend' => 'database',
         'directions.expansion_attempts' => 1,
     ]);
@@ -690,7 +762,6 @@ it('loads camera inventory for the final route when avoidance attempts are exhau
 
 it('queries only the unresolved final private geometry after exhausting overpass avoidance attempts', function () {
     config([
-        'directions.provider' => 'graphhopper',
         'directions.poi_backend' => 'overpass',
         'directions.expansion_attempts' => 0,
     ]);
@@ -746,7 +817,6 @@ it('queries only the unresolved final private geometry after exhausting overpass
 
 it('retains known private candidates with incomplete coverage when its final refresh fails', function () {
     config([
-        'directions.provider' => 'graphhopper',
         'directions.poi_backend' => 'overpass',
         'directions.expansion_attempts' => 0,
     ]);
@@ -797,6 +867,7 @@ it('retains known private candidates with incomplete coverage when its final ref
 
 it('keeps id-less cameras monitoring-only and discloses incomplete scoring coverage', function () {
     Http::fake([
+        'http://graphhopper.test:8080/route' => Http::response([], 503),
         'https://overpass.test/api/interpreter' => Http::response([
             'elements' => [[
                 'lat' => 45.52,
@@ -822,6 +893,7 @@ it('keeps id-less cameras monitoring-only and discloses incomplete scoring cover
 
 it('returns routes with incomplete coverage when the final inventory refresh fails', function () {
     Http::fake([
+        'http://graphhopper.test:8080/route' => Http::response([], 503),
         'https://overpass.test/api/interpreter' => Http::sequence()
             ->push(['elements' => []])
             ->push(['error' => 'Unavailable'], 503),
@@ -843,6 +915,7 @@ it('returns routes with incomplete coverage when the final inventory refresh fai
 
 it('does not certify incomplete successful overpass responses', function (mixed $incompleteResponse) {
     Http::fake([
+        'http://graphhopper.test:8080/route' => Http::response([], 503),
         'https://overpass.test/api/interpreter' => Http::sequence()
             ->push(['elements' => []])
             ->push($incompleteResponse),
@@ -895,6 +968,7 @@ it('retains the direct route when the private route fails', function (int $statu
     ];
 
     Http::fake([
+        'http://graphhopper.test:8080/route' => Http::response([], 503),
         'https://overpass.test/api/interpreter' => Http::response([
             'elements' => [[
                 'id' => 120,
@@ -922,6 +996,7 @@ it('retains the direct route when the private route fails', function (int $statu
 
 it('maps ors route errors to client-safe failures', function () {
     Http::fake([
+        'http://graphhopper.test:8080/route' => Http::response([], 503),
         'https://overpass.test/api/interpreter' => Http::response(['elements' => []]),
         'https://api.heigit.org/*' => Http::response([
             'error' => [
@@ -939,6 +1014,7 @@ it('maps ors route errors to client-safe failures', function () {
 
 it('maps ors connection failures to client-safe upstream failures', function () {
     Http::fake([
+        'http://graphhopper.test:8080/route' => Http::response([], 503),
         'https://api.heigit.org/*' => Http::failedConnection('Connection timed out.'),
     ]);
 
@@ -954,6 +1030,7 @@ it('logs when directions returns an upstream failure', function () {
     Log::spy();
 
     Http::fake([
+        'http://graphhopper.test:8080/route' => Http::response([], 503),
         'https://api.heigit.org/*' => Http::response([
             'error' => [
                 'message' => 'OpenRouteService timed out.',
@@ -992,7 +1069,6 @@ it('rejects unsupported avoidance modes before contacting providers', function (
 })->with(['invalid' => ['triangle'], 'empty' => [''], 'null' => [null], 'array' => [[]]]);
 
 it('sends the selected avoidance geometry to the provider and debug output', function (?string $mode, string $provider) {
-    config(['directions.provider' => $provider]);
     $coordinates = [[-122.676, 45.523], [-122.66, 45.52], [-122.658, 45.512]];
     Http::fake([
         'https://overpass.test/api/interpreter' => Http::response([
@@ -1004,7 +1080,7 @@ it('sends the selected avoidance geometry to the provider and debug output', fun
             ]],
         ]),
         'https://api.heigit.org/*' => Http::response(orsDirectionsResponse($coordinates)),
-        'http://graphhopper.test:8080/route' => Http::response(graphHopperDirectionsResponse($coordinates)),
+        'http://graphhopper.test:8080/route' => $provider === 'graphhopper' ? Http::response(graphHopperDirectionsResponse($coordinates)) : Http::response([], 503),
     ]);
     $payload = directionsRequestPayload([
         'allow_alpr_near_start_destination' => false,
@@ -1051,6 +1127,7 @@ it('clears start destination and waypoint cameras in either avoidance mode', fun
         'tags' => ['surveillance:type' => 'ALPR', 'camera:direction' => 'E'],
     ], $coordinates, array_keys($coordinates));
     Http::fake([
+        'http://graphhopper.test:8080/route' => Http::response([], 503),
         'https://overpass.test/api/interpreter' => Http::response(['elements' => $elements]),
         'https://api.heigit.org/*' => Http::response(orsDirectionsResponse($coordinates)),
     ]);
@@ -1071,7 +1148,6 @@ it('clears start destination and waypoint cameras in either avoidance mode', fun
 })->with(['directional', 'circular']);
 
 it('passes the validated starting road hint to GraphHopper', function () {
-    config(['directions.provider' => 'graphhopper']);
     Http::fake([
         'https://overpass.test/api/interpreter' => Http::response(['elements' => []]),
         'http://graphhopper.test:8080/route' => Http::response(graphHopperDirectionsResponse([
@@ -1089,7 +1165,6 @@ it('passes the validated starting road hint to GraphHopper', function () {
 });
 
 it('sends only the departure heading for both direct and private GraphHopper routes', function (float $heading) {
-    config(['directions.provider' => 'graphhopper']);
     $coordinates = [[-122.676, 45.523], [-122.66, 45.52], [-122.658, 45.512]];
     Http::fake([
         'https://overpass.test/api/interpreter' => Http::response(['elements' => [[

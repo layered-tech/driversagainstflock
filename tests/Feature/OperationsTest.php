@@ -33,8 +33,6 @@ beforeEach(function (): void {
     config([
         'inertia.ssr.enabled' => false,
         'moderation.approved_osm_ids' => ['123'],
-        'directions.provider' => 'graphhopper',
-        'directions.graphhopper.circuit_breaker.store' => 'array',
         'services.graphhopper.token' => 'private-token',
         'services.graphhopper.url' => 'https://routing.test',
         'services.cloudwatch.shared_host' => null,
@@ -107,7 +105,7 @@ test('dependency failures leave independent checks visible and never leak errors
     Redis::shouldReceive('connection')->andThrow(new RuntimeException('sensitive connection details'));
     $this->mock(MasterSupervisorRepository::class)->shouldReceive('all')->andThrow(new RuntimeException('sensitive connection details'));
     Cache::put('operations:scheduler', now()->subMinutes(3)->timestamp);
-    Cache::put('directions:graphhopper:open', true);
+    Http::fake(['routing.test/info' => Http::response([], 503)]);
     config(['services.cloudwatch.shared_host' => 'sensitive-instance']);
     $this->mock(SharedHostMetrics::class)->shouldReceive('read')->andThrow(new RuntimeException('sensitive connection details'));
 
@@ -117,9 +115,9 @@ test('dependency failures leave independent checks visible and never leak errors
         ->assertJsonPath('scheduler.ok', false)->assertJsonPath('horizon.ok', null)
         ->assertJsonPath('areaSubscriptions.total', 0)
         ->assertJsonPath('areaSubscriptions.byMode', ['instant' => 0, 'daily' => 0, 'weekly' => 0, 'off' => 0])
-        ->assertJsonPath('routing.state', 'Fallback active')->assertJsonPath('host', null)
+        ->assertJsonPath('routing.state', 'Profile unavailable')->assertJsonPath('host', null)
         ->assertJsonPath('hostConfigured', true)->assertDontSee('sensitive');
-    Http::assertNothingSent();
+    Http::assertSentCount(1);
 });
 
 test('signing in from operations returns the moderator to the panel', function () {

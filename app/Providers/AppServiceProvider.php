@@ -57,12 +57,15 @@ class AppServiceProvider extends ServiceProvider
             return $user->email === 'pfeifer.christopher@gmail.com' ? true : null;
         });
 
-        RateLimiter::for('directions', function (Request $request) {
+        RateLimiter::for('directions', function (Request $request): Limit|array {
             if ($user = $request->user('sanctum') ?? $request->user()) {
                 return Limit::perDay(500)->by($user->id);
             }
 
-            return Limit::perHour(200)->perDay(500)->by($request->ip());
+            return [
+                Limit::perHour(60)->by('hour:'.$request->ip()),
+                Limit::perDay(500)->by($request->ip()),
+            ];
         });
 
         RateLimiter::for('gas-prices', function (Request $request) {
@@ -135,12 +138,15 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(10)->by($request->ip());
         });
 
-        RateLimiter::for('searches', function (Request $request) {
+        RateLimiter::for('searches', function (Request $request): Limit|array {
             if ($user = $request->user('sanctum') ?? $request->user()) {
                 return Limit::perMinute(100)->by($user->id);
             }
 
-            return Limit::perMinute(100)->perHour(300)->by($request->ip());
+            return [
+                Limit::perMinute(100)->by('minute:'.$request->ip()),
+                Limit::perHour(300)->by($request->ip()),
+            ];
         });
 
         RateLimiter::for('autocomplete', function (Request $request) {

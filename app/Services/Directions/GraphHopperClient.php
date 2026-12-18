@@ -99,7 +99,7 @@ class GraphHopperClient implements DirectionsProvider
 
         if (! $response->successful()) {
             $errorContext = array_merge($responseLogContext, [
-                'hint_count' => count(Arr::get($responseData, 'hints', [])),
+                'hint_count' => count(Arr::wrap($responseData['hints'] ?? null)),
             ]);
 
             if ($response->serverError()) {

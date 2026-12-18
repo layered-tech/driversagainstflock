@@ -4,9 +4,9 @@ namespace App\Services\Directions;
 
 class GraphHopperException extends DirectionsException
 {
-    public function __construct(string $message, public readonly string $diagnosticCode)
+    public function __construct(string $message, public readonly string $diagnosticCode, int $status = 502)
     {
-        parent::__construct($message, 502);
+        parent::__construct($message, $status);
     }
 
     public static function connection(): self
@@ -21,6 +21,10 @@ class GraphHopperException extends DirectionsException
 
     public static function response(int $status): self
     {
+        if ($status >= 400 && $status < 500) {
+            return new self('Could not calculate directions for this route.', 'http-'.$status, $status);
+        }
+
         return new self('GraphHopper could not load directions.', 'http-'.$status);
     }
 

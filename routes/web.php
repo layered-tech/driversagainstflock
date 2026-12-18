@@ -16,7 +16,6 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\WatchedAreaController;
 use App\Http\Middleware\EnsureOsmModerator;
 use App\Support\SearchMetadata;
-use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Laravel\Nightwatch\Http\Middleware\Sample;
@@ -81,10 +80,8 @@ Route::get('/terms-of-use', function () {
     ]);
 })->name('terms');
 
-Route::group(['middleware' => ['throttle:directions']], function (Router $route) {
-    Route::post('search', SearchController::class);
-    Route::post('directions', DirectionsController::class);
-});
+Route::post('search', SearchController::class)->middleware('throttle:searches');
+Route::post('directions', DirectionsController::class)->middleware('throttle:directions');
 
 Route::get('markers', MarkersController::class);
 

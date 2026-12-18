@@ -13,7 +13,6 @@ class DirectionsRouter
         private readonly PoiSourceFactory $poiSourceFactory,
         private readonly OpenRouteServiceClient $openRouteService,
         private readonly GraphHopperClient $graphHopper,
-        private readonly GraphHopperCircuitBreaker $graphHopperCircuitBreaker,
         private readonly RoutingMetrics $metrics,
     ) {}
 
@@ -23,30 +22,35 @@ class DirectionsRouter
      */
     public function route(array $payload): array
     {
-        if (config('directions.provider') !== $this->graphHopper->name()) {
-            return $this->calculate($payload, $this->openRouteService);
-        }
+        return $this->withFallback(fn (DirectionsProvider $provider): array => $this->calculate($payload, $provider));
+    }
 
-        if (! $this->graphHopperCircuitBreaker->allowsRequest()) {
-            $this->metrics->selection('circuit');
-            Log::warning('GraphHopper circuit breaker is open; using OpenRouteService.');
-
-            return $this->calculate($payload, $this->openRouteService);
-        }
-
-        $outcome = 'graphhopper';
+    /**
+     * @template T of array
+     *
+     * @param  callable(DirectionsProvider): T  $calculate
+     * @return T
+     */
+    public function withFallback(callable $calculate): array
+    {
         try {
-            $result = $this->calculate($payload, $this->graphHopper);
-            $this->graphHopperCircuitBreaker->recordSuccess();
-
-            return $result;
+            $result = $calculate($this->graphHopper);
         } catch (GraphHopperException $exception) {
-            $outcome = 'failure';
+            if ($exception->status < 500) {
+                $this->metrics->selection('rejected');
 
-            return $this->fallBackToOpenRouteService($payload, $exception);
-        } finally {
-            $this->metrics->selection($outcome);
+                throw $exception;
+            }
+
+            $this->metrics->selection('failure');
+            Log::warning('GraphHopper calculation failed; restarting with OpenRouteService.', $exception->context());
+
+            return $calculate($this->openRouteService);
         }
+
+        $this->metrics->selection('graphhopper');
+
+        return $result;
     }
 
     /**
@@ -426,21 +430,6 @@ class DirectionsRouter
             'node_count' => count($intersections),
             'scored_node_count' => count($cameraCandidates),
         ];
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     * @return array{ok: bool, result: array<string, mixed>}
-     */
-    private function fallBackToOpenRouteService(array $payload, GraphHopperException $exception): array
-    {
-        $this->graphHopperCircuitBreaker->recordFailure();
-
-        Log::warning('GraphHopper calculation failed; restarting with OpenRouteService.', [
-            'exception_type' => $exception::class,
-        ]);
-
-        return $this->calculate($payload, $this->openRouteService);
     }
 
     /**

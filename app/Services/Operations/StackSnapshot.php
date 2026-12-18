@@ -6,7 +6,6 @@ use App\Models\AreaAlertDelivery;
 use App\Models\AreaSubscription;
 use App\Models\ModerationProcess;
 use App\Models\OsmNode;
-use App\Services\Directions\GraphHopperCircuitBreaker;
 use App\Services\MarkerFileCache;
 use Closure;
 use Illuminate\Support\Carbon;
@@ -29,7 +28,6 @@ class StackSnapshot
     public function __construct(
         private ApiTraffic $traffic,
         private SharedHostMetrics $host,
-        private GraphHopperCircuitBreaker $breaker,
         private MarkerFileCache $markers,
         private RoutingMetrics $routingMetrics,
     ) {}
@@ -184,12 +182,6 @@ class StackSnapshot
     /** @return array{ok: ?bool, state: string} */
     private function routing(): array
     {
-        if (config('directions.provider') !== 'graphhopper') {
-            return ['ok' => null, 'state' => 'OpenRouteService selected'];
-        }
-        if (! $this->breaker->allowsRequest()) {
-            return ['ok' => false, 'state' => 'Fallback active'];
-        }
         if (blank(config('services.graphhopper.token'))) {
             return ['ok' => null, 'state' => 'No token'];
         }

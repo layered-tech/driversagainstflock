@@ -1,7 +1,7 @@
 <?php
 
-use App\Services\Directions\DirectionsException;
 use App\Services\Directions\GraphHopperClient;
+use App\Services\Directions\GraphHopperException;
 use App\Services\Directions\OpenRouteServiceClient;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -228,7 +228,11 @@ it('fails safely without exposing GraphHopper error details', function () {
         ['longitude' => -77.0365, 'latitude' => 38.8977],
         ['longitude' => -77.0091, 'latitude' => 38.8899],
     ], ['type' => 'MultiPolygon', 'coordinates' => []]))
-        ->toThrow(DirectionsException::class, 'GraphHopper could not load directions.');
+        ->toThrow(function (GraphHopperException $exception): void {
+            expect($exception->status)->toBe(400)
+                ->and($exception->diagnosticCode)->toBe('http-400')
+                ->and($exception->getMessage())->toBe('Could not calculate directions for this route.');
+        });
 });
 
 it('sends avoidance models without application-side size limits', function () {

@@ -42,7 +42,7 @@ class RoutingMetrics
         }
     }
 
-    /** @return array{primary: bool, requests: int, failures: int, bypasses: int, available: int, unavailable: int, minutes: list<?int>}|null */
+    /** @return array{requests: int, failures: int, rejections: int, available: int, unavailable: int, minutes: list<?int>}|null */
     public function read(): ?array
     {
         if (! config('pulse.enabled')) {
@@ -53,13 +53,12 @@ class RoutingMetrics
             ->map(fn (Collection $types) => $types->get(self::TYPE)->values());
         $counts = $series->map(fn (Collection $minutes) => (int) $minutes->sum());
         $failures = $counts->get('failure', 0);
-        $bypasses = $counts->get('circuit', 0);
+        $rejections = $counts->get('rejected', 0);
 
         return [
-            'primary' => config('directions.provider') !== 'graphhopper',
-            'requests' => $counts->get('graphhopper', 0) + $failures + $bypasses,
+            'requests' => $counts->get('graphhopper', 0) + $failures + $rejections,
             'failures' => $failures,
-            'bypasses' => $bypasses,
+            'rejections' => $rejections,
             'available' => $counts->get('available', 0),
             'unavailable' => $counts->get('unavailable', 0),
             'minutes' => array_map(static function (int $index) use ($series): ?int {

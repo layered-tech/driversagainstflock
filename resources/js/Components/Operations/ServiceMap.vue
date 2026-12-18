@@ -59,7 +59,7 @@ const nodes = computed(() => {
             'mint',
             routing,
             routing?.ok ? 'Profile' : routing?.state,
-            'Checks the configured profile on the private routing service. When the circuit breaker is open, directions use OpenRouteService instead. No route is calculated.',
+            'Checks the configured profile on the private routing service. No route is calculated.',
         ],
         [
             'osm',

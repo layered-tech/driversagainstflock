@@ -30,9 +30,7 @@ const build = computed(() => props.builder?.build);
 const graph = computed(() => props.builder?.deployed);
 const progress = computed(() => build.value?.progress);
 const count = computed(() => current.value?.active?.length);
-const fallback = computed(() =>
-    props.routing ? props.routing.failures + props.routing.bypasses : null,
-);
+const fallback = computed(() => props.routing?.failures ?? null);
 const samples = computed(() =>
     props.routing ? props.routing.available + props.routing.unavailable : 0,
 );
@@ -247,14 +245,12 @@ async function show(name) {
                     >
                 </span>
                 <span class="hint">{{
-                    routing.primary
-                        ? 'Primary provider'
-                        : routing.requests
-                          ? percent(fallback, routing.requests) +
-                            ' of ' +
-                            number(routing.requests) +
-                            ' routing requests'
-                          : 'No GraphHopper requests'
+                    routing.requests
+                        ? percent(fallback, routing.requests) +
+                          ' of ' +
+                          number(routing.requests) +
+                          ' routing requests'
+                        : 'No GraphHopper requests'
                 }}</span>
             </template>
             <template v-else
@@ -479,22 +475,23 @@ async function show(name) {
                             </dd>
                         </div>
                         <div>
-                            <dt>GraphHopper requests including bypasses</dt>
+                            <dt>Routing requests</dt>
                             <dd>{{ number(routing.requests) }}</dd>
                         </div>
                         <div>
-                            <dt>After a GraphHopper error</dt>
+                            <dt>Fallbacks to OpenRouteService</dt>
                             <dd>{{ number(routing.failures) }}</dd>
                         </div>
                         <div>
-                            <dt>Circuit breaker open</dt>
-                            <dd>{{ number(routing.bypasses) }}</dd>
+                            <dt>GraphHopper 4xx errors (no fallback)</dt>
+                            <dd>{{ number(routing.rejections) }}</dd>
                         </div>
                     </dl>
                     <p class="mt-4">
-                        Each v1 directions request counts once. Availability
-                        uses actual OpenRouteService directions calls, including
-                        retries. Invalid route inputs are excluded.
+                        Each directions request counts once. Availability uses
+                        actual OpenRouteService directions calls, including
+                        retries. GraphHopper 4xx errors count toward total
+                        requests.
                     </p>
                 </template>
                 <p v-else class="mt-5">
