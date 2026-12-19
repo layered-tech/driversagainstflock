@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ApiLog;
+use App\Models\OsmNode;
 use App\Models\User;
 use App\Services\Operations\CloudWatchAlarms;
 use App\Services\Operations\GraphBuild;
@@ -25,6 +26,7 @@ use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Redis\Connections\Connection as RedisConnection;
 use Illuminate\Redis\Events\CommandExecuted;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
@@ -35,6 +37,7 @@ use Laravel\Pulse\Contracts\Storage;
 use Laravel\Pulse\Pulse;
 use Laravel\Pulse\Recorders\Queues;
 use Laravel\Pulse\Recorders\Servers;
+use MatanYadaev\EloquentSpatial\Objects\Point;
 
 beforeEach(function (): void {
     config([
@@ -182,6 +185,34 @@ test('the map measures service work without retaining payloads or counting its o
     expect($activity->read(Timeframe::FifteenMinutes))->toBe($expected);
     $this->assertDatabaseMissing('pulse_entries', ['type' => 'daf_service_activity']);
 });
+
+test('camera inventory counts ALPR nodes and reports their latest sync', function (bool $published) {
+    $this->freezeTime();
+    config(['services.graphhopper.token' => null, 'pulse.enabled' => false]);
+    foreach (['ALPR', 'ALPR', 'CCTV'] as $index => $type) {
+        OsmNode::query()->create([
+            'osm_id' => 100 + $index,
+            'latitude' => 43,
+            'longitude' => -88,
+            'location' => new Point(43, -88),
+            'surveillance_type' => $type,
+            'last_synced_at' => now()->subMinutes(2 - $index),
+        ]);
+    }
+
+    if ($published) {
+        // Only expose the indexed column so a redundant surveillance_type filter fails the test.
+        DB::statement('CREATE SCHEMA IF NOT EXISTS osm_current');
+        DB::statement("CREATE VIEW osm_current.application_alpr_nodes AS SELECT last_synced_at FROM testing_osm_nodes WHERE surveillance_type = 'ALPR'");
+        config(['osm.reader.table' => 'osm_current.application_alpr_nodes']);
+    }
+
+    $this->actingAs(User::factory()->create(['osm_uid' => 123]))
+        ->getJson(route('operations.snapshot'))->assertOk()
+        ->assertJsonPath('osm.ok', true)
+        ->assertJsonPath('osm.nodes', 2)
+        ->assertJsonPath('osm.syncedAt', now()->subMinute()->timestamp);
+})->with(['published view' => true, 'mixed reader' => false]);
 
 test('service timestamps only advance when checks run', function () {
     $this->freezeTime();

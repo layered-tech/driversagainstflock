@@ -193,8 +193,14 @@ class StackSnapshot
             $connection = $model->getConnection();
         }
 
-        $data = $connection->table($model->getTable())->where('surveillance_type', 'ALPR')
-            ->selectRaw('count(*) as nodes, max(last_synced_at) as last_synced_at')->first();
+        $table = $model->getTable();
+        $inventory = $connection->table($table);
+        // The published view guarantees ALPR. Filtering it prevents an index-only scan on published_at.
+        if ($table !== 'osm_current.application_alpr_nodes') {
+            $inventory->where('surveillance_type', 'ALPR');
+        }
+
+        $data = $inventory->selectRaw('count(*) as nodes, max(last_synced_at) as last_synced_at')->first();
 
         return ['ok' => $data->nodes > 0, 'nodes' => (int) $data->nodes, 'syncedAt' => $data->last_synced_at ? Carbon::parse($data->last_synced_at)->timestamp : null];
     }
