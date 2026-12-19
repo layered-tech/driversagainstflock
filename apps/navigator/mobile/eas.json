@@ -1,5 +1,11 @@
 {
     "submit": {
+        "testing": {
+            "android": {
+                "releaseStatus": "draft",
+                "track": "internal"
+            }
+        },
         "staging": {
             "android": {
                 "releaseStatus": "draft",

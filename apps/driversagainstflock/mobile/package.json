@@ -17,8 +17,8 @@
         }
     },
     "scripts": {
-        "submit:android:staging": "APP_ENV=staging EXPO_NO_DOTENV=1 dotenv -c staging -- eas submit -p android --profile staging",
-        "submit:ios:staging": "APP_ENV=staging EXPO_NO_DOTENV=1 dotenv -c staging -- eas submit -p ios --profile staging",
+        "submit:android:staging": "APP_ENV=staging EXPO_NO_DOTENV=1 dotenv -c staging -- eas submit -p android --profile testing",
+        "submit:ios:staging": "APP_ENV=staging EXPO_NO_DOTENV=1 dotenv -c staging -- eas submit -p ios --profile testing",
         "submit:android:production": "APP_ENV=production EXPO_NO_DOTENV=1 dotenv -c production -- eas submit -p android --profile production",
         "submit:ios:production": "APP_ENV=production EXPO_NO_DOTENV=1 dotenv -c production -- eas submit -p ios --profile production",
         "start": "expo start",

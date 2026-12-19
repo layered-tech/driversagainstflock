@@ -67,7 +67,10 @@ test('every catalog path and Metro-aware variant resolves to an existing npm scr
     );
 });
 
-test('submission shortcuts target the correct workspace and store profile', () => {
+test('submission shortcuts target the correct workspace and store profile', (t) => {
+    const bin = mkdtempSync(join(tmpdir(), 'daf-submit-'));
+    t.after(() => rmSync(bin, { recursive: true, force: true }));
+    writeFileSync(join(bin, 'eas'), '#!/bin/sh\necho "$@"\n', { mode: 0o755 });
     const submissions = catalog.filter((action) =>
         action.path.includes('Submit'),
     );
@@ -78,24 +81,45 @@ test('submission shortcuts target the correct workspace and store profile', () =
         const workspace = navigator
             ? 'apps/navigator/mobile'
             : 'apps/driversagainstflock/mobile';
-        const profile = environment.toLowerCase();
+        const appEnv = environment.toLowerCase();
+        const profile = appEnv === 'staging' ? 'testing' : 'production';
         const target = platform.toLowerCase();
-        const script = `submit:${target}:${profile}`;
+        const script = `submit:${target}:${appEnv}`;
         assert.deepEqual(npmArgs(action), [
             'run',
-            navigator ? `submit:navigator:${target}:${profile}` : script,
+            navigator ? `submit:navigator:${target}:${appEnv}` : script,
         ]);
         assert.equal(
             scripts()[action.script],
             `npm run -w ${workspace} ${script} --`,
         );
-        assert.ok(scripts(workspace)[script].includes(`APP_ENV=${profile}`));
+        const command = scripts(workspace)[script];
+        assert.ok(command.includes(`APP_ENV=${appEnv}`));
+        const args = `submit -p ${target} --profile ${profile}`;
+        if (navigator) {
+            const output = execFileSync('/bin/bash', ['scripts/submit.sh'], {
+                cwd: join(repo, workspace),
+                env: {
+                    PATH: bin,
+                    APP_ENV: appEnv,
+                    NAVIGATOR_EAS_PROJECT_ID: 'test',
+                },
+                encoding: 'utf8',
+            });
+            assert.equal(output.trim(), args);
+        } else {
+            assert.ok(command.endsWith(`eas ${args}`), command);
+        }
         const config = JSON.parse(
             readFileSync(join(repo, workspace, 'eas.json')),
         );
         const store = config.submit[profile][target];
         if (target === 'android') {
             assert.equal(store.releaseStatus, 'draft');
+            assert.equal(
+                store.track,
+                appEnv === 'staging' ? 'internal' : 'production',
+            );
             assert.ok(action.note.includes(store.track));
         } else {
             assert.equal(product, 'DAF');

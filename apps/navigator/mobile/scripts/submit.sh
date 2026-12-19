@@ -9,4 +9,8 @@ if [[ -z "${NAVIGATOR_EAS_PROJECT_ID:-}" ]]; then
 fi
 
 : "${NAVIGATOR_EAS_PROJECT_ID:?Set NAVIGATOR_EAS_PROJECT_ID in apps/navigator/mobile/.env.local before submitting}"
-exec eas submit -p android --profile "$APP_ENV" "$@"
+profile="$APP_ENV"
+if [[ "$APP_ENV" == "staging" ]]; then
+    profile=testing
+fi
+exec eas submit -p android --profile "$profile" "$@"

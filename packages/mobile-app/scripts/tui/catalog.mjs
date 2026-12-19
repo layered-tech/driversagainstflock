@@ -38,7 +38,7 @@ for (const environment of ['Local', 'Staging', 'Production']) {
     );
     add(mobile('iOS', environment), `build:ios:${profile}`);
 
-    const track = profile === 'staging' ? 'alpha' : 'production';
+    const track = profile === 'staging' ? 'internal' : 'production';
     const play = {
         extensions: ['.aab', '.apk'],
         note: `Google Play · ${track} track · draft.`,
