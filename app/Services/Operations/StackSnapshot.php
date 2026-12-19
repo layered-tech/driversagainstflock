@@ -17,7 +17,6 @@ use Laravel\Horizon\Contracts\SupervisorRepository;
 use Laravel\Pulse\Contracts\Storage;
 use Laravel\Pulse\Recorders\Queues;
 use Laravel\Pulse\Recorders\Servers;
-use PDO;
 use Throwable;
 
 class StackSnapshot
@@ -184,17 +183,8 @@ class StackSnapshot
     private function osm(): array
     {
         $model = new OsmNode;
-        if ($model->getConnectionName() === 'osm') {
-            $config = config('database.connections.osm');
-            $config['options'][PDO::ATTR_TIMEOUT] = 2;
-            $config['server_options']['statement_timeout'] = 2000;
-            $connection = DB::build($config);
-        } else {
-            $connection = $model->getConnection();
-        }
-
         $table = $model->getTable();
-        $inventory = $connection->table($table);
+        $inventory = $model->getConnection()->table($table);
         // The published view guarantees ALPR. Filtering it prevents an index-only scan on published_at.
         if ($table !== 'osm_current.application_alpr_nodes') {
             $inventory->where('surveillance_type', 'ALPR');
@@ -213,7 +203,7 @@ class StackSnapshot
         }
 
         $response = Http::withToken(config('services.graphhopper.token'))
-            ->acceptJson()->withoutRedirecting()->connectTimeout(1)->timeout(2)
+            ->acceptJson()->withoutRedirecting()
             ->get(rtrim(config('services.graphhopper.url'), '/').'/info');
         $ready = $response->ok() && is_array($response->json('profiles'))
             && in_array(config('services.graphhopper.profile'), array_column($response->json('profiles'), 'name'), true);

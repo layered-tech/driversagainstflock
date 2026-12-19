@@ -64,7 +64,7 @@ async function read(name, target, signal) {
         const response = await fetch(route('operations.' + name, params), {
             headers: { Accept: 'application/json' },
             cache: 'no-store',
-            signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+            signal,
         });
         if (signal.aborted) return;
         if ([401, 403].includes(response.status) || response.redirected) {

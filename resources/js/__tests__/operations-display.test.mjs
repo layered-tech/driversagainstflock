@@ -73,6 +73,17 @@ test('small and portrait screens retain the scrolling layout', () => {
     assert.equal(displayScale(viewport(1080, 1920), true), null);
 });
 
+test('dashboard requests support cancellation without a timer', async () => {
+    for (const path of [
+        '../Pages/Operations.vue',
+        '../Components/Operations/MobileUsage.vue',
+    ]) {
+        const source = await readFile(new URL(path, import.meta.url), 'utf8');
+        assert.doesNotMatch(source, /AbortSignal\.timeout/);
+        assert.match(source, /\.abort\(\)/);
+    }
+});
+
 test('fullscreen inherits the dashboard palette', async () => {
     const source = await readFile(
         new URL('../Pages/Operations.vue', import.meta.url),

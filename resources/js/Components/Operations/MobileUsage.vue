@@ -49,10 +49,7 @@ async function load(keepResults = false) {
         const response = await fetch(url, {
             headers: { Accept: 'application/json' },
             cache: 'no-store',
-            signal: AbortSignal.any([
-                current.signal,
-                AbortSignal.timeout(12000),
-            ]),
+            signal: current.signal,
         });
         if (current.signal.aborted) return;
         if ([401, 403].includes(response.status) || response.redirected) {

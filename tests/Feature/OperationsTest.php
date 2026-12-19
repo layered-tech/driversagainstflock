@@ -16,12 +16,14 @@ use Aws\MockHandler;
 use Aws\Result;
 use Aws\S3\S3Client;
 use Aws\Ssm\SsmClient;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Console\Events\ScheduledTaskStarting;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Queue\Job;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Redis\Connections\Connection as RedisConnection;
 use Illuminate\Redis\Events\CommandExecuted;
@@ -204,7 +206,13 @@ test('camera inventory counts ALPR nodes and reports their latest sync', functio
         // Only expose the indexed column so a redundant surveillance_type filter fails the test.
         DB::statement('CREATE SCHEMA IF NOT EXISTS osm_current');
         DB::statement("CREATE VIEW osm_current.application_alpr_nodes AS SELECT last_synced_at FROM testing_osm_nodes WHERE surveillance_type = 'ALPR'");
-        config(['osm.reader.table' => 'osm_current.application_alpr_nodes']);
+        config([
+            'osm.reader.table' => 'osm_current.application_alpr_nodes',
+            'osm.reader.connection' => 'osm',
+            'database.connections.osm' => config('database.connections.pgsql'),
+        ]);
+        // The transaction's view is only visible through the configured reader's session.
+        DB::connection('osm')->setPdo(DB::connection('pgsql')->getPdo());
     }
 
     $this->actingAs(User::factory()->create(['osm_uid' => 123]))
@@ -213,6 +221,35 @@ test('camera inventory counts ALPR nodes and reports their latest sync', functio
         ->assertJsonPath('osm.nodes', 2)
         ->assertJsonPath('osm.syncedAt', now()->subMinute()->timestamp);
 })->with(['published view' => true, 'mixed reader' => false]);
+
+test('the routing check respects the application HTTP timeouts', function () {
+    Http::globalOptions(['connect_timeout' => 8, 'timeout' => 35]);
+    $sent = [];
+    Http::fake(function (Request $request, array $options) use (&$sent): PromiseInterface {
+        $sent = $options;
+
+        return Http::response(['profiles' => [['name' => config('services.graphhopper.profile')]]]);
+    });
+
+    $this->actingAs(User::factory()->create(['osm_uid' => 123]))
+        ->getJson(route('operations.snapshot'))->assertOk()->assertJsonPath('routing.ok', true);
+
+    expect($sent['connect_timeout'])->toBe(8)
+        ->and($sent['timeout'])->toBe(35);
+});
+
+test('operations AWS checks leave request timeouts to the SDK', function () {
+    $aws = app(OperationsAws::class);
+    $commands = [
+        $aws->cloudWatch()->getCommand('GetMetricData'),
+        $aws->parameters()->getCommand('GetParameter'),
+        $aws->artifacts()->getCommand('GetObject'),
+    ];
+
+    foreach ($commands as $command) {
+        expect($command['@http'])->not->toHaveKey('connect_timeout')->not->toHaveKey('timeout');
+    }
+});
 
 test('service timestamps only advance when checks run', function () {
     $this->freezeTime();
