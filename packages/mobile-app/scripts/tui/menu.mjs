@@ -55,10 +55,10 @@ export function choose(screen, view, reload) {
             offset = Math.max(0, Math.min(offset, info.length - height));
             const body = reading ? info.slice(offset, offset + height) : info;
             const hint = reading
-                ? '↑↓ Scroll   PgUp/PgDn   Esc Back'
+                ? '↑↓ Scroll   PgUp/PgDn   ←/Esc Back'
                 : searching
-                  ? 'Type to search   ↑↓ Select   Enter Open   Esc Back'
-                  : '↑↓ Select   Enter Open   Esc Back   / Search   q Quit';
+                  ? 'Type to search   ↑↓ Select   Enter Open   ←/Esc Back'
+                  : '↑↓ Select   Enter Open   ←/Esc Back   / Search   q Quit';
             const lines = [
                 ...heading.map((line) => '\x1b[1m' + line + '\x1b[0m'),
                 '',
@@ -88,7 +88,8 @@ export function choose(screen, view, reload) {
             resolve(event);
         }
         function onKey(text, key = {}) {
-            if (key.name === 'escape') return finish('back');
+            if (key.name === 'left' || key.name === 'escape')
+                return finish('back');
             if (key.ctrl && key.name === 'c') return finish('quit');
             if (key.name === 'return') {
                 if (reading) return finish('back');

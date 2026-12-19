@@ -350,9 +350,9 @@ test('tmux isolates checkouts, reuses both interactive services and saves comman
                 await waitFor('/ workspace navigator');
                 send('Enter');
                 await waitFor('$ npm run -w apps/navigator/mobile test');
-                send('Escape');
+                send('Left');
                 await waitFor('/ workspace navigator');
-                send('Escape');
+                send('Left');
                 await waitFor('› Commands');
                 send('Down', 'Enter');
                 await waitFor('Navigator Metro · Ready');
