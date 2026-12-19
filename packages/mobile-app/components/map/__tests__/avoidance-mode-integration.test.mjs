@@ -368,28 +368,25 @@ test('restores circular selection when reopening a saved route', () => {
 
 test('sends stored or explicit shape preferences through the actual directions API', async () => {
     const requests = [];
-    const { getDirections } = loadModule(
-        '../api.js',
-        {
-            '../../lib/crashlytics': { addCrashlyticsLog: () => {} },
-            './advanced-route-settings': advancedSettings,
-            './api-mocks': { mapApiMocksAreEnabled: () => false },
-            './config': { buildApiURL: (path) => path },
-            './directions': {
-                normalizeDirectionsRouteResponse: (route) => route,
-                normalizeDirectionsDebugFeatureCollection: (value) => value,
-            },
-            './geo': {},
-            './place-details-cache': {},
-            './place-formatters': {},
-            './shared-map-preferences-sync': {
-                getSharedMapPreferencesState: () => ({
-                    advancedRouteSettings: { avoidanceMode: 'circular' },
-                }),
-            },
+    const { getDirections } = loadModule('../api.js', {
+        '../../lib/crashlytics': { addCrashlyticsLog: () => {} },
+        './advanced-route-settings': advancedSettings,
+        './api-mocks': { mapApiMocksAreEnabled: () => false },
+        './config': { buildApiURL: (path) => path },
+        './directions': {
+            normalizeDirectionsRouteResponse: (route) => route,
+            normalizeDirectionsDebugFeatureCollection: (value) => value,
         },
-        {
-            fetch: async (_url, options) => {
+        './geo': {},
+        './place-details-cache': {},
+        './place-formatters': {},
+        './shared-map-preferences-sync': {
+            getSharedMapPreferencesState: () => ({
+                advancedRouteSettings: { avoidanceMode: 'circular' },
+            }),
+        },
+        '../../lib/mobile-user': {
+            fetchMobileApi: async (_url, options) => {
                 requests.push(JSON.parse(options.body));
                 return {
                     ok: true,
@@ -407,7 +404,7 @@ test('sends stored or explicit shape preferences through the actual directions A
                 };
             },
         },
-    );
+    });
     const args = {
         start: { longitude: 0, latitude: 0 },
         end: { longitude: 1, latitude: 1 },

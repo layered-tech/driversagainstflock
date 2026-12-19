@@ -1,4 +1,5 @@
 import { fetch as expoFetch } from 'expo/fetch';
+import { fetchMobileApi } from '../../lib/mobile-user';
 import { addCrashlyticsLog } from '../../lib/crashlytics';
 import { runAbortableOperation } from './abortable-operation';
 import { mapApiMocksAreEnabled } from './api-mocks';
@@ -114,7 +115,7 @@ export async function getElectronicHorizonAlprNodes({
 
     try {
         const result = await runAbortableOperation(async () => {
-            const response = await expoFetch(
+            const response = await fetchMobileApi(
                 buildApiURL('v1/electronic-horizon/alpr'),
                 {
                     body: JSON.stringify({
@@ -128,6 +129,7 @@ export async function getElectronicHorizonAlprNodes({
                     method: 'POST',
                     signal,
                 },
+                expoFetch,
             );
 
             recordMapPerformanceSignpost('alpr.response.received', {

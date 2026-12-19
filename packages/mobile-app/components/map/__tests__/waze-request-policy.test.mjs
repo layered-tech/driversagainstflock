@@ -12,6 +12,9 @@ function loadWazeModules(response) {
     const modules = new Map();
     let policy;
     const stubs = {
+        '../../lib/mobile-user': {
+            fetchMobileApi: (url, options, send) => send(url, options),
+        },
         'expo/fetch': { fetch: async () => response },
         '@react-native-async-storage/async-storage': {},
         './durable-alert-store.js': {

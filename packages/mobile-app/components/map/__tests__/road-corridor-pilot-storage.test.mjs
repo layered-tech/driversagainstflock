@@ -145,7 +145,42 @@ function harness({
         }
     }
     const httpRequests = [];
+    const send = async (url, options) => {
+        httpRequests.push({ url, headers: options?.headers });
+        if (url.startsWith('manifest:') && url.includes('v2/') && noV2)
+            return { ok: false, status: 404 };
+        if (url.startsWith('manifest:'))
+            return control
+                ? {
+                      ok: true,
+                      json: async () =>
+                          control({ schema_version: 1, ...catalog }),
+                  }
+                : { ok: false };
+        if (url.startsWith('sign-v2:') && signedGate) await signedGate;
+        if (options?.signal?.aborted)
+            throw Object.assign(new Error('aborted'), {
+                name: 'AbortError',
+            });
+        requests++;
+        if (offline) throw new Error('offline');
+        return {
+            ok: true,
+            json: async () => ({ url: 'https://tiles.test/tile' }),
+            arrayBuffer: async () => bytes,
+        };
+    };
     const deps = {
+        '../../lib/mobile-user': {
+            fetchMobileApi: (url, options) =>
+                send(url, {
+                    ...options,
+                    headers: {
+                        ...options.headers,
+                        Authorization: 'Bearer mobile',
+                    },
+                }),
+        },
         './road-corridor-diagnostics': {
             reportCorridorFailure: (stage) => events.push(`reported:${stage}`),
         },
@@ -205,31 +240,7 @@ function harness({
             (name) => deps[name],
             module,
             module.exports,
-            async (url, options) => {
-                httpRequests.push({ url, headers: options?.headers });
-                if (url.startsWith('manifest:') && url.includes('v2/') && noV2)
-                    return { ok: false, status: 404 };
-                if (url.startsWith('manifest:'))
-                    return control
-                        ? {
-                              ok: true,
-                              json: async () =>
-                                  control({ schema_version: 1, ...catalog }),
-                          }
-                        : { ok: false };
-                if (url.startsWith('sign-v2:') && signedGate) await signedGate;
-                if (options?.signal?.aborted)
-                    throw Object.assign(new Error('aborted'), {
-                        name: 'AbortError',
-                    });
-                requests++;
-                if (offline) throw new Error('offline');
-                return {
-                    ok: true,
-                    json: async () => ({ url: 'https://tiles.test/tile' }),
-                    arrayBuffer: async () => bytes,
-                };
-            },
+            send,
             (callback, delay) => {
                 const id = {};
                 timers.set(id, { callback, delay });
@@ -430,6 +441,12 @@ test('regional downloads sign v2 URLs and restore verified files and metadata of
         ),
     );
     assert.ok(!h.httpRequests.some(({ url }) => url.startsWith('sign:')));
+    for (const { url, headers } of h.httpRequests) {
+        assert.equal(
+            headers?.Authorization,
+            url.startsWith('https://tiles.test/') ? undefined : 'Bearer mobile',
+        );
+    }
     assert.ok(
         [...h.storage.keys()].some((key) =>
             key.endsWith('.catalog.national.-45_21'),

@@ -46,6 +46,7 @@ function createHarness(fetch) {
     let nextTimerId = 0;
     const module = { exports: {} };
     const modules = {
+        '../../lib/mobile-user': { fetchMobileApi: fetch },
         '../../lib/crashlytics': { addCrashlyticsLog() {} },
         './api-mocks': { mapApiMocksAreEnabled: () => false },
         './config': {
@@ -65,7 +66,6 @@ function createHarness(fetch) {
         'require',
         'module',
         'exports',
-        'fetch',
         'setTimeout',
         'clearTimeout',
         source,
@@ -73,7 +73,6 @@ function createHarness(fetch) {
         (specifier) => modules[specifier] ?? {},
         module,
         module.exports,
-        fetch,
         (callback, delay) => {
             const id = ++nextTimerId;
             timers.set(id, { callback, dueAt: now + delay });

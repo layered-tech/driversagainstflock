@@ -143,9 +143,15 @@ describe('background task deadline', () => {
             wazeAlertsApiSource,
             /import \{ fetch as expoFetch \} from 'expo\/fetch'/,
         );
-        assert.match(wazeAlertsApiSource, /fetchReports: expoFetch/);
+        assert.match(
+            wazeAlertsApiSource,
+            /fetchReports: .*fetchMobileApi\(url, options, expoFetch\)/,
+        );
         assert.match(client, /await fetchReports\(/);
-        assert.match(electronicHorizonAlertsApiSource, /await expoFetch\(/);
+        assert.match(
+            electronicHorizonAlertsApiSource,
+            /await fetchMobileApi\([\s\S]*?expoFetch,?\s*\)/,
+        );
         for (const source of [client, electronicHorizonAlertsApiSource]) {
             assert.match(source, /await runAbortableOperation\(/);
             assert.match(source, /signal\?\.aborted === true/);

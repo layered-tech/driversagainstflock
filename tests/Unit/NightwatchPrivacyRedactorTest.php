@@ -26,6 +26,7 @@ it('removes private data from incoming request records', function () {
         headers: new HeaderBag([
             'Referer' => 'https://driversagainstflock.org/map?query=home',
             'X-Forwarded-For' => '50.53.92.156',
+            'Authorization' => 'Bearer mobile_private',
             'User-Agent' => 'DAF',
         ]),
         payload: new InputBag(['textQuery' => 'home']),
@@ -38,6 +39,7 @@ it('removes private data from incoming request records', function () {
         ->and($request->ip)->toBe('[REDACTED]')
         ->and($request->headers->get('referer'))->toBe('[REDACTED]')
         ->and($request->headers->get('x-forwarded-for'))->toBe('[REDACTED]')
+        ->and($request->headers->get('authorization'))->toBe('[REDACTED]')
         ->and($request->headers->get('user-agent'))->toBe('DAF')
         ->and($request->payload->all())->toBe([])
         ->and($request->files->all())->toBe([]);

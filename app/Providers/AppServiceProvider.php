@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Jobs\DrainModerationSummaries;
 use App\Jobs\ProcessModeration;
+use App\Models\User;
 use App\Services\PoliceAlerts\PoliceAlertsUnavailable;
 use App\Support\NightwatchPrivacyRedactor;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -37,6 +38,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(NightwatchPrivacyRedactor $nightwatchPrivacyRedactor): void
     {
         Nightwatch::redactRequests($nightwatchPrivacyRedactor->redactRequest(...));
+        Nightwatch::user(static fn (User $user): array => $user->is_anonymous
+            ? ['name' => "Mobile User {$user->id}"]
+            : ['name' => $user->name, 'username' => $user->email]);
         Nightwatch::redactOutgoingRequests($nightwatchPrivacyRedactor->redactOutgoingRequest(...));
         Nightwatch::redactExceptions($nightwatchPrivacyRedactor->redactException(...));
         Nightwatch::rejectQueuedJobs(fn (QueuedJob $job): bool => true);
@@ -54,6 +58,10 @@ class AppServiceProvider extends ServiceProvider
         Vite::prefetch(concurrency: 3);
 
         Gate::before(function ($user, $ability) {
+            if ($user->is_anonymous) {
+                return false;
+            }
+
             return $user->email === 'pfeifer.christopher@gmail.com' ? true : null;
         });
 
@@ -68,8 +76,12 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
-        RateLimiter::for('gas-prices', function (Request $request) {
-            return Limit::perMinute(60)->by($request->ip());
+        RateLimiter::for('gas-prices', function (Request $request): Limit {
+            return Limit::perMinute(60)->by($request->user()?->id ?? $request->ip());
+        });
+
+        RateLimiter::for('mobile-user-registration', function (Request $request): Limit {
+            return Limit::perMinute(10)->by(hash_hmac('sha256', (string) $request->ip(), config('app.key')));
         });
 
         RateLimiter::for('area-device-registration', function (Request $request): Limit {

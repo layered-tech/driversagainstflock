@@ -46,6 +46,10 @@ describe('website information screens', () => {
         );
         const privacyCopy = JSON.stringify(privacyPage);
 
+        assert.match(privacyCopy, /encrypted storage on your phone/);
+        assert.match(privacyCopy, /Laravel Nightwatch/);
+        assert.match(privacyCopy, /daily request and error counts/);
+        assert.match(privacyCopy, /90 days of inactivity/);
         assert.match(privacyCopy, /guided navigation/);
         assert.match(privacyCopy, /phone-started free drive/);
         assert.match(privacyCopy, /Android Auto or CarPlay/);
@@ -63,11 +67,16 @@ describe('website information screens', () => {
             /explicit DAF drives only|explicit guided or user-started free drive/,
         );
 
-        assert.equal(privacyPage.badgeLabels[0], 'Last updated September 2026');
+        assert.equal(privacyPage.badgeLabels[0], 'Last updated December 2026');
     });
 
     test('copy the landing-page FAQs and support details exactly', () => {
         assert.deepEqual(faqItems, getWebsiteArray('Landing.vue', 'faqItems'));
+        assert.match(
+            faqItems.find((item) => item.question.includes('store my trips'))
+                .answer,
+            /same app installation/,
+        );
         assert.deepEqual(
             contributePage.summary,
             getWebsiteArray('Help.vue', 'fundingUses'),

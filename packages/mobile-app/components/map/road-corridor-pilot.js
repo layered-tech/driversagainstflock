@@ -1,4 +1,5 @@
 import { createCorridorCache } from '@shared/map-ui/roads/corridor-cache';
+import { fetchMobileApi } from '../../lib/mobile-user';
 import bundledCatalog from '../../assets/map/wisconsin-corridor.json';
 import { getRoadCorridor, normalizeRoadCorridorWay } from './api';
 import { mapApiMocksAreEnabled } from './api-mocks';
@@ -13,6 +14,7 @@ export const {
     initializeCorridorReleases,
     getPilotRoadCorridor,
 } = createCorridorCache({
+    fetchApi: fetchMobileApi,
     bundledCatalog,
     buildApiURL,
     getRoadCorridor,

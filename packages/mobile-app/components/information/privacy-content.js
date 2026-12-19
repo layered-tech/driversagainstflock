@@ -1,7 +1,7 @@
 import product from '@shared/mobile-app/product';
 export const privacyPage = {
     badgeLabels: [
-        'Last updated September 2026',
+        'Last updated December 2026',
         'Location optional',
         'No ads, ever',
     ],
@@ -79,6 +79,15 @@ export const privacyPage = {
                     type: 'paragraph',
                     text: 'When you search for a place, enter a destination, or request directions, the app may process that information to provide the feature. This can include search terms, manually entered locations, your current location (if enabled), route start and end points, and routing preferences.',
                 },
+                { type: 'heading', text: 'Mobile app installation' },
+                {
+                    type: 'paragraph',
+                    text: 'On first launch, the app creates a random token and saves it in encrypted storage on your phone. Our server stores a hash of the token and creates a user record for this installation. The record includes a generated ID and name, the app, the platform (iOS or Android), and the last time the token was used. You do not need to provide a name, email address, or password.',
+                },
+                {
+                    type: 'paragraph',
+                    text: 'We use this ID to recognize requests from the same installation, apply usage limits, and troubleshoot services such as search and directions. We keep it separate from your OpenStreetMap account, My Areas, and “Not there” reports. We keep daily request and error counts for each installation and service for up to 90 days. These counts exclude IP addresses, locations, search terms, and routes. We delete the installation record and its token hash after 90 days of inactivity.',
+                },
                 { type: 'heading', text: 'OpenStreetMap account information' },
                 {
                     type: 'paragraph',
@@ -104,6 +113,7 @@ export const privacyPage = {
                         'OpenStreetMap Overpass API — for nearby road, place, and speed-limit data used by map features.',
                         'OpenStreetMap.org API and OAuth — for optional account sign-in, authorized map edits, and OpenStreetMap data access.',
                         'OpenWebNinja Waze API — for nearby police-alert and traffic-incident data when that feature is enabled.',
+                        'Laravel Nightwatch — for service monitoring. Sampled requests can be linked by installation ID and generated name. We redact IP addresses and authorization headers and omit request bodies and query strings from these records.',
                         'Firebase Analytics — for mobile-app usage analytics when enabled. The current app reports usage across all screens, including Scorecard, with sanitized event metadata and a signed-in account identifier. Search terms, place identifiers, precise coordinate fields, and local Scorecard records are redacted from app-provided event data.',
                         'Firebase Crashlytics — for crash, error, and network monitoring when configured and enabled. Diagnostics cover all app screens. App-provided reports redact credentials, email addresses, precise coordinate fields, and private Scorecard route identifiers; local Scorecard records are not attached to reports.',
                     ],
@@ -155,7 +165,7 @@ export const privacyPage = {
             blocks: [
                 {
                     type: 'paragraph',
-                    text: 'DAF shares information with the third-party services listed above only as needed for the feature you request or for configured analytics, crash, and network monitoring. For example, place searches may use Google Places, maps may use Mapbox, directions may use HEIGIT OpenRouteService, locality and road lookups may use OpenStreetMap services, police-alert lookups may use OpenWebNinja, analytics may use Firebase, and diagnostics may use Firebase Crashlytics.',
+                    text: 'DAF shares information with the third-party services listed above only as needed for the feature you request or for configured analytics, crash, and network monitoring. For example, place searches may use Google Places, maps may use Mapbox, directions may use HEIGIT OpenRouteService, locality and road lookups may use OpenStreetMap services, police-alert lookups may use OpenWebNinja, analytics may use Firebase, and diagnostics may use Firebase Crashlytics and Laravel Nightwatch.',
                 },
                 {
                     type: 'paragraph',

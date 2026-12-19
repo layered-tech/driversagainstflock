@@ -10,11 +10,13 @@ import { loadSearchSavedLocations } from './components/map/saved-locations';
 import { initializeScorecardRuntime } from './components/scorecard/scorecard-runtime-instance';
 import { initializeWatchRuntime } from './components/watch/watch-runtime';
 import { initializeAnalytics } from './lib/analytics';
+import { initializeMobileUser } from './lib/mobile-user';
 
 LogBox.ignoreLogs([
     'InteractionManager has been deprecated and will be removed in a future release.',
 ]);
 
+initializeMobileUser();
 startRoadMatchingRuntime();
 void initializeAnalytics();
 void initializeScorecardRuntime();

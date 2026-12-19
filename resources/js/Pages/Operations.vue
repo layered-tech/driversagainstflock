@@ -3,6 +3,7 @@ import DafInternalHeader from '@/Components/Daf/DafInternalHeader.vue';
 import ActivityPanels from '@/Components/Operations/ActivityPanels.vue';
 import ApiTraffic from '@/Components/Operations/ApiTraffic.vue';
 import DataPanels from '@/Components/Operations/DataPanels.vue';
+import MobileUsage from '@/Components/Operations/MobileUsage.vue';
 import MonitoringPanels from '@/Components/Operations/MonitoringPanels.vue';
 import ServiceMap from '@/Components/Operations/ServiceMap.vue';
 import UnmatchedTraffic from '@/Components/Operations/UnmatchedTraffic.vue';
@@ -50,6 +51,13 @@ const alarms = ref(null);
 const builder = ref(null);
 let refreshController;
 
+function expireSession() {
+    expired.value = true;
+    snapshot.value = alarms.value = builder.value = null;
+    error.value = 'Your session no longer has access to Operations.';
+    clearInterval(timer);
+}
+
 async function read(name, target, signal) {
     const params = name === 'builder' ? {} : { timeframe: timeframe.value };
     try {
@@ -60,9 +68,7 @@ async function read(name, target, signal) {
         });
         if (signal.aborted) return;
         if ([401, 403].includes(response.status) || response.redirected) {
-            expired.value = true;
-            snapshot.value = alarms.value = builder.value = null;
-            error.value = 'Your session no longer has access to Operations.';
+            expireSession();
             return;
         }
         if (!response.ok) throw new Error();
@@ -217,6 +223,10 @@ onUnmounted(() => {
                     </button>
                 </div>
                 <div v-if="!expired" class="flex flex-wrap items-center gap-2">
+                    <MobileUsage
+                        :updated-at="snapshot?.at"
+                        @expired="expireSession"
+                    />
                     <UnmatchedTraffic
                         v-if="snapshot"
                         :bucket-minutes="snapshot.bucketMinutes"

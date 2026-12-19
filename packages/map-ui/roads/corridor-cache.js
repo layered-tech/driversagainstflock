@@ -42,6 +42,7 @@ async function verifiedRecords(file, tile, normalizeRoadCorridorWay) {
 }
 
 export function createCorridorCache({
+    fetchApi = fetch,
     bundledCatalog,
     buildApiURL,
     getRoadCorridor,
@@ -129,7 +130,7 @@ export function createCorridorCache({
             );
             try {
                 tileEvent(tile, 'DOWNLOAD_STARTED');
-                const signed = await fetch(
+                const signed = await fetchApi(
                     buildApiURL(
                         `v2/road-corridor-tiles/${tile.key.split('/').at(-1)}`,
                         {
@@ -260,7 +261,7 @@ export function createCorridorCache({
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(), 5000);
             try {
-                const response = await fetch(
+                const response = await fetchApi(
                     buildApiURL('v2/road-corridor-manifest', { region }),
                     {
                         signal: controller.signal,

@@ -1,3 +1,4 @@
+import { fetchMobileApi } from '../../lib/mobile-user';
 import { useRef, useSyncExternalStore } from 'react';
 import {
     getPrivateCacheItem,
@@ -92,7 +93,7 @@ function acquireMarkerRequest(bounds, requestBounds, requestURL) {
             settled: false,
         };
         const responseData = (async () => {
-            const response = await fetch(requestURL, {
+            const response = await fetchMobileApi(requestURL, {
                 signal: abortController.signal,
             });
             if (!response.ok)

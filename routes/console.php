@@ -6,6 +6,8 @@ use App\Jobs\CheckAreaPushReceipts;
 use App\Jobs\ProcessAreaAlerts;
 use App\Jobs\ReconcileAlprPresenceReports;
 use App\Models\ApiLog;
+use App\Models\User;
+use App\Services\Operations\MobileUsage;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 
@@ -20,9 +22,12 @@ Schedule::command(RefreshMarkerFileCommand::class)
 
 Schedule::command('telescope:prune')->environments(['local', 'staging'])->daily();
 
-Schedule::command('model:prune', ['--model' => [ApiLog::class]])
+Schedule::command('model:prune', ['--model' => [ApiLog::class, User::class]])
     ->dailyAt('03:15')
     ->withoutOverlapping();
+
+Schedule::call(fn (): int => app(MobileUsage::class)->prune())
+    ->name('operations:prune-mobile-usage')->timezone('UTC')->dailyAt('00:10')->withoutOverlapping();
 
 foreach (config('moderation.schedules', []) as $kind => $settings) {
     if ($settings['enabled']) {

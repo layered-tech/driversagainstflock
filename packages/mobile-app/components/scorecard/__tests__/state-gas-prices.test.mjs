@@ -32,6 +32,23 @@ function createHarness({
     const calls = { fetch: 0, read: 0, write: 0 };
     const module = { exports: {} };
     const mocks = {
+        '../../lib/mobile-user': {
+            fetchMobileApi: async () => {
+                calls.fetch += 1;
+                if (offline) {
+                    throw new Error('offline');
+                }
+                return {
+                    ok: true,
+                    async json() {
+                        return {
+                            ok: true,
+                            data: { prices, retrieved_at: '2026-09-20' },
+                        };
+                    },
+                };
+            },
+        },
         '../../lib/private-cache-storage': {
             async getPrivateCacheItem() {
                 calls.read += 1;
@@ -51,25 +68,10 @@ function createHarness({
             scorecardSecureStorageIsAvailable: () => secure,
         },
     };
-    new Function('require', 'module', 'exports', 'fetch', transformedSource)(
+    new Function('require', 'module', 'exports', transformedSource)(
         (specifier) => mocks[specifier],
         module,
         module.exports,
-        async () => {
-            calls.fetch += 1;
-            if (offline) {
-                throw new Error('offline');
-            }
-            return {
-                ok: true,
-                async json() {
-                    return {
-                        ok: true,
-                        data: { prices, retrieved_at: '2026-09-20' },
-                    };
-                },
-            };
-        },
     );
     return { calls, getPrice: module.exports.getRegularGasPriceForState };
 }

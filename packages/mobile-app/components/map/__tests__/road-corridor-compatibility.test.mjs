@@ -35,6 +35,12 @@ const apiSource = transformSync(
 async function graphFromResponse(ways) {
     const module = { exports: {} };
     const dependencies = {
+        '../../lib/mobile-user': {
+            fetchMobileApi: async () => ({
+                ok: true,
+                json: async () => ({ ok: true, result: { ways } }),
+            }),
+        },
         '../../lib/crashlytics': { addCrashlyticsLog() {} },
         './api-mocks': { mapApiMocksAreEnabled: () => false },
         './config': { buildApiURL: () => 'https://corridor.test' },
@@ -44,14 +50,10 @@ async function graphFromResponse(ways) {
             normalizeLongitude: (value) => value,
         },
     };
-    new Function('require', 'module', 'exports', 'fetch', apiSource)(
+    new Function('require', 'module', 'exports', apiSource)(
         (name) => dependencies[name] ?? {},
         module,
         module.exports,
-        async () => ({
-            ok: true,
-            json: async () => ({ ok: true, result: { ways } }),
-        }),
     );
     return createDirectedRoadGraph(
         await module.exports.getRoadCorridor({

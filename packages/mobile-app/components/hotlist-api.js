@@ -1,3 +1,4 @@
+import { fetchMobileApi } from '../lib/mobile-user';
 import { addCrashlyticsLog } from '../lib/crashlytics';
 import { mapApiMocksAreEnabled } from './map/api-mocks';
 import { buildApiURL } from './map/config';
@@ -206,7 +207,7 @@ export async function getHotlist({
         });
     }
 
-    const response = await fetch(
+    const response = await fetchMobileApi(
         buildApiURL('v1/hotlist', {
             direction: 'desc',
             manufacturer,

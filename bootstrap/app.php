@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AuthenticateAreaDevice;
+use App\Http\Middleware\AuthenticateMobileUser;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LogApiRequest;
 use Illuminate\Foundation\Application;
@@ -30,6 +31,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo('/');
 
         $middleware->throttleWithRedis();
+        $middleware->prependToPriorityList(
+            before: [ThrottleRequests::class, ThrottleRequestsWithRedis::class],
+            prepend: AuthenticateMobileUser::class,
+        );
         $middleware->prependToPriorityList(
             before: [ThrottleRequests::class, ThrottleRequestsWithRedis::class],
             prepend: AuthenticateAreaDevice::class,

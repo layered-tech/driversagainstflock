@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\MobileUsageRequest;
 use App\Http\Requests\OperationsRequest;
 use App\Services\Operations\CloudWatchAlarms;
 use App\Services\Operations\GraphBuild;
+use App\Services\Operations\MobileUsage;
 use App\Services\Operations\StackSnapshot;
 use App\Services\Operations\Timeframe;
 use Illuminate\Http\JsonResponse;
@@ -34,5 +36,10 @@ class OperationsController extends Controller
     public function builder(GraphBuild $graph): JsonResponse
     {
         return response()->json($graph->read())->header('Cache-Control', 'no-store, private');
+    }
+
+    public function mobileUsage(MobileUsageRequest $request, MobileUsage $usage): JsonResponse
+    {
+        return response()->json($usage->read($request->validated()))->header('Cache-Control', 'no-store, private');
     }
 }

@@ -232,6 +232,9 @@ test('the API client propagates verified coverage radius and preserves unknown o
     let radius = 750;
     const requests = [];
     const mocks = {
+        '../../lib/mobile-user': {
+            fetchMobileApi: (url, options, send) => send(url, options),
+        },
         'expo/fetch': {
             fetch: async (_url, request) => {
                 requests.push(JSON.parse(request.body));

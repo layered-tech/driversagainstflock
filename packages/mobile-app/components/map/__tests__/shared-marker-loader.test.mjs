@@ -44,6 +44,12 @@ function createHarness({ stored = null, readCache } = {}) {
                 return getSnapshot;
             },
         },
+        '../../lib/mobile-user': {
+            fetchMobileApi: (url, options) =>
+                new Promise((resolve, reject) =>
+                    requests.push({ url, ...options, resolve, reject }),
+                ),
+        },
         '../../lib/private-cache-storage': {
             getPrivateCacheItem: readCache ?? (async () => stored),
             setPrivateCacheItem: async (_, value) => {
@@ -74,7 +80,6 @@ function createHarness({ stored = null, readCache } = {}) {
         'require',
         'module',
         'exports',
-        'fetch',
         'setTimeout',
         'clearTimeout',
         code,
@@ -85,10 +90,6 @@ function createHarness({ stored = null, readCache } = {}) {
         },
         module,
         module.exports,
-        (url, options) =>
-            new Promise((resolve, reject) =>
-                requests.push({ url, ...options, resolve, reject }),
-            ),
         (callback, delay = 0) => {
             timers.set(++timerId, { callback, delay });
             return timerId;

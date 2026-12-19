@@ -55,7 +55,7 @@ test('operations routes require an approved OSM session', function (string $rout
     $this->actingAs(User::factory()->create(['osm_uid' => 456]))
         ->get(route($route))->assertForbidden();
     Http::assertNothingSent();
-})->with(['operations.index', 'operations.snapshot', 'operations.alarms', 'operations.builder']);
+})->with(['operations.index', 'operations.snapshot', 'operations.alarms', 'operations.builder', 'operations.mobile-usage']);
 
 test('the operations page keeps readings out of navigation history', function () {
     $this->actingAs(User::factory()->create(['osm_uid' => 123]))

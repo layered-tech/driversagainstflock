@@ -10,7 +10,7 @@ export const faqItems = [
     },
     {
         question: 'Do you track me or store my trips?',
-        answer: 'Your searches and routes are computed server-side, but nothing is stored or associated with your IP or device. We have nothing to sell or hand over because we never keep it in the first place.',
+        answer: 'Your trip history stays on your phone. Our servers process searches and routes to give you directions. A random token lets us recognize requests from the same app installation so we can limit usage and investigate errors. You can use the map without giving us your name or email address.',
     },
     {
         question: 'What kinds of cameras does it show?',
@@ -22,7 +22,7 @@ export const faqItems = [
     },
     {
         question: 'A camera is missing or in the wrong spot — how do I fix it?',
-        answer: 'Because the data lives in OpenStreetMap, anyone can correct it: add, move, or remove a reader directly in OSM and the change flows back to us on the next sync. We’re also building an in-app way to flag cameras you spot, so reporting gets even easier soon.',
+        answer: 'You can add, correct, or remove a camera from the mobile app. On the map, tap “Edit the map,” sign in with OpenStreetMap, and choose “Start editing.” Add a missing camera or tap an existing one to move it, update its details, or remove it. Review and publish your changes to OpenStreetMap. You can also edit the map directly on OpenStreetMap.',
     },
 ];
 

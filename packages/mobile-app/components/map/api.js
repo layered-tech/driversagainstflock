@@ -1,3 +1,4 @@
+import { fetchMobileApi } from '../../lib/mobile-user';
 import { addCrashlyticsLog } from '../../lib/crashlytics';
 import {
     getAdvancedRouteSettingsRequestPayload,
@@ -300,7 +301,7 @@ async function requestRoadCorridorWays(url, signal) {
 
     try {
         return await Promise.race([
-            fetch(url, {
+            fetchMobileApi(url, {
                 headers: {
                     Accept: 'application/json',
                 },
@@ -586,12 +587,15 @@ export async function searchPlaces({
     let data;
 
     try {
-        const response = await fetch(buildApiURL('search/autocomplete'), {
-            body: JSON.stringify(body),
-            headers,
-            method: 'POST',
-            signal,
-        });
+        const response = await fetchMobileApi(
+            buildApiURL('search/autocomplete'),
+            {
+                body: JSON.stringify(body),
+                headers,
+                method: 'POST',
+                signal,
+            },
+        );
 
         data = await readSearchResponse(response);
     } catch (error) {
@@ -662,7 +666,7 @@ export async function searchTextPlaces({
     let data;
 
     try {
-        const response = await fetch(buildApiURL('search'), {
+        const response = await fetchMobileApi(buildApiURL('search'), {
             body: JSON.stringify(body),
             headers: {
                 Accept: 'application/json',
@@ -740,7 +744,7 @@ export async function getPlaceDetails({ placeId, sessionToken, signal }) {
     let data;
 
     try {
-        const response = await fetch(
+        const response = await fetchMobileApi(
             buildApiURL(`place/${encodeURIComponent(safePlaceId)}`, {
                 sessionToken: safeSessionToken || undefined,
             }),
@@ -800,7 +804,7 @@ export async function getLocalityBoundary({ signal, zip }) {
     let data;
 
     try {
-        const response = await fetch(
+        const response = await fetchMobileApi(
             buildApiURL('locality-boundary', {
                 zip: safeZip,
             }),
@@ -888,7 +892,7 @@ export async function getDirections({
     });
 
     try {
-        const response = await fetch(buildApiURL('v1/directions'), {
+        const response = await fetchMobileApi(buildApiURL('v1/directions'), {
             body: JSON.stringify({
                 ...getAdvancedRouteSettingsRequestPayload(
                     normalizedAdvancedRouteSettings,
@@ -952,7 +956,7 @@ export async function getSpeedLimit({ location, signal }) {
     }
 
     try {
-        const response = await fetch(
+        const response = await fetchMobileApi(
             buildApiURL('v1/speed-limit', {
                 latitude,
                 longitude: normalizeLongitude(longitude),

@@ -34,7 +34,10 @@ describe('iOS map performance signposts', () => {
             electronicHorizonAlertsApiSource,
             /import \{ fetch as expoFetch \} from 'expo\/fetch'/,
         );
-        assert.match(electronicHorizonAlertsApiSource, /await expoFetch\(/);
+        assert.match(
+            electronicHorizonAlertsApiSource,
+            /await fetchMobileApi\([\s\S]*?expoFetch,?\s*\)/,
+        );
         assert.match(
             electronicHorizonAlertsApiSource,
             /beginMapPerformanceSignpost\('alpr\.request'/,

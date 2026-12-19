@@ -1,3 +1,4 @@
+import { fetchMobileApi } from '../../lib/mobile-user';
 import {
     getPrivateCacheItem,
     setPrivateCacheItem,
@@ -75,7 +76,7 @@ async function fetchGasPrices(now) {
     );
 
     try {
-        const response = await fetch(
+        const response = await fetchMobileApi(
             buildApiURL('v1/fuel-prices/state-averages'),
             {
                 headers: { Accept: 'application/json' },
