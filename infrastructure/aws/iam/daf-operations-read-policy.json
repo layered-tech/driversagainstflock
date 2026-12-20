@@ -21,7 +21,9 @@
             "Action": "s3:GetObject",
             "Resource": [
                 "arn:aws:s3:::daf-routing-graphs-326364278889-us-east-1/operations/active-build.json",
-                "arn:aws:s3:::daf-routing-graphs-326364278889-us-east-1/operations/builds/*/status.json"
+                "arn:aws:s3:::daf-routing-graphs-326364278889-us-east-1/operations/builds/*/status.json",
+                "arn:aws:s3:::daf-routing-graphs-326364278889-us-east-1/experimental/road-corridors/*/us/build-status.json",
+                "arn:aws:s3:::daf-routing-graphs-326364278889-us-east-1/experimental/road-corridors/*/us/diagnostics/build.log"
             ]
         },
         {

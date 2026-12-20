@@ -8,7 +8,8 @@ import { getCompactPolicePresentation } from '@shared/map-alerts/police-presenta
 import { createPoliceReportStore } from '@shared/map-alerts/police-store.js';
 import { getRouteProjectionPath } from '@shared/navigation-core/route-projection.js';
 
-test('a police-only runtime refreshes once across foreground and background consumers', async () => {
+test('foreground and background consumers share a police refresh beyond eight seconds', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const center = { latitude: 40, longitude: -80 };
     const requests = [];
     const writes = [];
@@ -23,8 +24,10 @@ test('a police-only runtime refreshes once across foreground and background cons
     ];
     const getWazePoliceAlerts = createPoliceReportClient({
         buildReportURL: () => 'https://local.invalid/reports',
-        fetchReports: async (url) => {
+        fetchReports: async (url, { signal }) => {
             requests.push(url);
+            t.mock.timers.tick(30_000);
+            assert.equal(signal.aborted, false);
             return {
                 ok: true,
                 json: async () => ({ result: { alerts: reports } }),
@@ -39,7 +42,6 @@ test('a police-only runtime refreshes once across foreground and background cons
         storageKey: 'test.reports',
         refreshIntervalMs: 300000,
         refetchDistanceMeters: 8000,
-        timeoutMs: 500,
         storageTimeoutMs: 500,
         getWazePoliceAlerts,
     });

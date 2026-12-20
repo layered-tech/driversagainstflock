@@ -16,7 +16,7 @@ class GraphBuild
     /** @return array{deployed: array<string, mixed>, build: array<string, mixed>, at: int} */
     public function read(): array
     {
-        return Cache::remember('operations:graph:v1', 20, function (): array {
+        return Cache::remember('operations:graph:v2', 20, function (): array {
             $deployed = $this->aws->capture($this->deployed(...));
 
             return [
@@ -63,6 +63,9 @@ class GraphBuild
             'startedAt' => $startedAt,
             'finishedAt' => isset($workflow['finished_at']) ? Carbon::parse($workflow['finished_at'])->timestamp : null,
             'progress' => $progress,
+            'corridor' => in_array($state, ['built', 'deployment_pending', 'deploying', 'deployed', 'deployment_failed'], true)
+                ? $this->aws->capture(fn () => $this->corridor($client, $release))
+                : null,
             'stale' => $stale,
             'estimate' => $estimate,
         ];
@@ -91,6 +94,47 @@ class GraphBuild
         }
 
         return ['at' => $data['updated_epoch'], 'phase' => $data['phase'], 'percent' => $data['percent'], 'elapsed' => $data['elapsed_seconds']];
+    }
+
+    /** @return array{phase: string, at: int, tiles: array<string, mixed>|null} */
+    private function corridor(S3Client $client, string $release): array
+    {
+        $prefix = "experimental/road-corridors/{$release}/us";
+        $status = $this->json($client, "{$prefix}/build-status.json");
+        $phase = $status['phase'] ?? '';
+        if (($status['release'] ?? null) !== $release
+            || ! preg_match('/^(failed-)?(exporting|reviewing-source-geometry|validating-publishing|published)$/D', $phase)
+            || empty($status['updated_at'])) {
+            throw new UnexpectedValueException;
+        }
+
+        return [
+            'phase' => $phase,
+            'at' => Carbon::parse($status['updated_at'])->timestamp,
+            'tiles' => $phase === 'validating-publishing'
+                ? $this->aws->capture(fn () => $this->tiles($client, "{$prefix}/diagnostics/build.log"))
+                : null,
+        ];
+    }
+
+    /** @return array{verified: int, total: int, at: int}|array{} */
+    private function tiles(S3Client $client, string $key): array
+    {
+        $log = $client->getObject([
+            'Bucket' => config('filesystems.disks.road-corridors.bucket'),
+            'Key' => $key,
+            'Range' => 'bytes=-16384',
+        ]);
+        if (! preg_match_all('/^PUBLISH_TILES verified=([0-9]{1,9}) total=([0-9]{1,9})$/m', (string) $log['Body'], $reports, PREG_SET_ORDER)) {
+            return [];
+        }
+
+        [, $verified, $total] = array_map('intval', end($reports));
+        if ($total === 0 || $verified > $total) {
+            throw new UnexpectedValueException;
+        }
+
+        return ['verified' => $verified, 'total' => $total, 'at' => $log['LastModified']->getTimestamp()];
     }
 
     /** @return array{release: string, createdAt: int, deployedAt: int} */

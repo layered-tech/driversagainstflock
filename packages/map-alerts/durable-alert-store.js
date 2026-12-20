@@ -71,7 +71,7 @@ async function settleSingleFlightFetch(
 
     if (abortController.signal.aborted) {
         handleAbort();
-    } else {
+    } else if (timeoutMs != null) {
         timeoutId = setTimeout(() => {
             timeoutId = null;
             timeoutDidFire = true;

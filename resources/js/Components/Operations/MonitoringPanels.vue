@@ -23,7 +23,7 @@ const modal = ref(null);
 const detail = ref('');
 const titles = {
     alarms: 'CloudWatch alarms',
-    graph: 'GraphHopper builder',
+    graph: 'GraphHopper',
     ors: 'OpenRouteService',
 };
 const current = computed(() => props.alarms?.current);
@@ -48,28 +48,74 @@ const availability = computed(() =>
         ? percent(props.routing.available, samples.value)
         : 'No samples',
 );
-const state = computed(() => {
-    if (build.value?.stale) return 'Stale report';
-    if (progress.value?.phase === 'failed') return 'Build failed';
+const corridor = computed(() => build.value?.corridor);
+const tiles = computed(() => corridor.value?.tiles);
+const buildStatus = computed(() => {
+    if (!build.value?.state) return unavailable(build.value?.error);
+    if (
+        progress.value?.phase === 'failed' ||
+        build.value.state === 'build_failed'
+    )
+        return 'Failed';
+    if (build.value.stale) return 'Stale';
+    if (activeBuild.value)
+        return progress.value?.percent != null
+            ? progress.value.percent + '%'
+            : 'Starting';
+    return build.value.state === 'unknown' ? 'Unknown' : 'Built';
+});
+const corridorStatus = computed(() => {
+    if (!corridor.value) return activeBuild.value ? 'Waiting' : '—';
+    if (corridor.value.error) return unavailable(corridor.value.error);
+    if (corridor.value.phase.startsWith('failed-')) return 'Failed';
+    if (tiles.value?.total)
+        return 'Publishing ' + percent(tiles.value.verified, tiles.value.total);
+    return {
+        exporting: 'Exporting',
+        'reviewing-source-geometry': 'Reviewing',
+        'validating-publishing': 'Publishing',
+        published: 'Published',
+    }[corridor.value.phase];
+});
+const deployment = computed(() => {
+    if (!build.value?.release) return 'Unavailable';
+    if (build.value.state === 'deployed') {
+        if (!graph.value?.release) return 'Unconfirmed';
+        return graph.value.release === build.value.release
+            ? 'Deployed'
+            : 'Version mismatch';
+    }
     return (
         {
-            starting: 'Starting',
-            running: 'Building',
-            building: 'Building',
-            built: 'Built',
-            build_failed: 'Build failed',
-            deployment_pending: 'Awaiting deploy',
+            built: 'Waiting',
+            deployment_pending: 'Pending',
             deploying: 'Deploying',
-            deployed: 'Deployed',
-            deployment_failed: 'Deploy failed',
-        }[build.value?.state] ?? 'Unknown'
+            deployment_failed: 'Failed',
+            unknown: 'Unknown',
+        }[build.value.state] ?? 'Not started'
     );
 });
+function releaseDate(release) {
+    return new Date(
+        Date.UTC(
+            +release.slice(0, 4),
+            +release.slice(4, 6) - 1,
+            +release.slice(6, 8),
+        ),
+    ).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'UTC',
+    });
+}
 const estimated = computed(() =>
     build.value?.estimate?.at > props.at ? build.value.estimate.at : null,
 );
-const activeBuild = computed(() =>
-    ['Starting', 'Building'].includes(state.value),
+const activeBuild = computed(
+    () =>
+        ['starting', 'running', 'building'].includes(build.value?.state) &&
+        !build.value.stale &&
+        progress.value?.phase !== 'failed',
 );
 const issue = computed(() => ({
     alarms: props.alarms?.error || current.value?.error || history.value?.error,
@@ -77,7 +123,9 @@ const issue = computed(() => ({
         props.builder?.error ||
         build.value?.error ||
         progress.value?.error ||
-        graph.value?.error,
+        graph.value?.error ||
+        corridor.value?.error ||
+        tiles.value?.error,
     ors: !props.routing,
 }));
 const date = (timestamp) =>
@@ -187,56 +235,50 @@ async function show(name) {
                 ><ChevronRightIcon class="ml-auto"
             /></span>
             <span v-if="!builder" class="loading">Loading graph…</span>
-            <template v-else>
-                <span class="result">
-                    <span
-                        :class="
-                            state === 'Deployed'
-                                ? 'mint'
-                                : activeBuild
-                                  ? 'purple'
-                                  : 'amber'
-                        "
-                        >{{
-                            build?.state ? state : unavailable(build?.error)
-                        }}</span
-                    >
-                    <template v-if="progress?.percent != null">
-                        <span
-                            class="h-1.5 flex-1 overflow-hidden rounded-full bg-daf-border"
-                            ><span
-                                :style="{ width: progress.percent + '%' }"
-                                class="block h-full rounded-full bg-[var(--purple)]"
-                            ></span
-                        ></span>
-                        <span class="font-mono text-xs"
-                            >{{ progress.percent }}%</span
-                        >
-                    </template>
-                </span>
-                <span class="hint truncate">
-                    <template v-if="activeBuild"
-                        >{{ label(progress?.phase) || 'Waiting for progress' }}
-                        ·
-                        {{
-                            estimated
-                                ? 'ETA ≈ ' + date(estimated)
-                                : 'ETA pending'
-                        }}</template
-                    >
-                    <template v-else-if="graph?.release"
-                        >{{ graph.release }} ·
+            <span v-else class="graph-summary">
+                <span>Deployed</span>
+                <span
+                    :class="graph?.release ? 'mint' : 'amber'"
+                    :title="graph?.release"
+                >
+                    <template v-if="graph?.release"
+                        >{{ releaseDate(graph.release) }} ·
                         {{ duration(Math.max(0, at - graph.createdAt)) }}
-                        old</template
+                        <span class="age-unit"> old</span></template
                     >
-                    <template v-else-if="build?.error"
-                        >Build status unavailable</template
-                    >
-                    <template v-else
-                        >Live graph · {{ unavailable(graph?.error) }}</template
-                    >
+                    <template v-else>{{ unavailable(graph?.error) }}</template>
                 </span>
-            </template>
+                <span>Latest build</span>
+                <span
+                    :class="
+                        activeBuild
+                            ? 'purple'
+                            : buildStatus === 'Built'
+                              ? ''
+                              : 'amber'
+                    "
+                    :title="build?.release"
+                >
+                    <template v-if="build?.release"
+                        >{{ releaseDate(build.release) }} · </template
+                    >{{ buildStatus }}
+                </span>
+                <span>Corridor</span>
+                <span
+                    :class="
+                        corridor?.error || corridorStatus === 'Failed'
+                            ? 'amber'
+                            : tiles?.total
+                              ? 'purple'
+                              : ''
+                    "
+                    >{{ corridorStatus }}</span
+                >
+                <span>Deployment</span>
+                <span :class="deployment === 'Deployed' ? 'mint' : 'amber'">{{
+                    deployment
+                }}</span>
+            </span>
         </button>
         <button
             aria-haspopup="dialog"
@@ -400,8 +442,8 @@ async function show(name) {
                             <dd>{{ build.release }}</dd>
                         </div>
                         <div>
-                            <dt>Workflow</dt>
-                            <dd>{{ state }}</dd>
+                            <dt>Graph build</dt>
+                            <dd>{{ buildStatus }}</dd>
                         </div>
                         <div>
                             <dt>Started</dt>
@@ -422,8 +464,8 @@ async function show(name) {
                             <dt>Build time</dt>
                             <dd>{{ duration(progress.elapsed) }}</dd>
                         </div>
-                        <div v-if="build.finishedAt">
-                            <dt>Finished</dt>
+                        <div v-if="build.finishedAt && build.state === 'built'">
+                            <dt>Build finished</dt>
                             <dd>{{ date(build.finishedAt) }}</dd>
                         </div>
                         <div v-if="activeBuild">
@@ -437,6 +479,13 @@ async function show(name) {
                             </dd>
                         </div>
                     </dl>
+                    <progress
+                        v-if="activeBuild && progress?.percent != null"
+                        :value="progress.percent"
+                        aria-label="Graph build"
+                        class="mt-2 h-1.5 w-full accent-[var(--purple)]"
+                        max="100"
+                    ></progress>
                     <p v-if="estimated" class="mt-4">
                         Based on
                         {{
@@ -451,6 +500,72 @@ async function show(name) {
                     </p>
                     <p v-if="progress?.error" class="amber mt-4">
                         {{ unavailable(progress.error) }} · S3 progress report
+                    </p>
+                    <h3>Road corridor publishing</h3>
+                    <dl class="readings">
+                        <div>
+                            <dt>Status</dt>
+                            <dd>{{ corridorStatus }}</dd>
+                        </div>
+                        <div v-if="corridor?.phase?.startsWith('failed-')">
+                            <dt>Failed during</dt>
+                            <dd>{{ label(corridor.phase.slice(7)) }}</dd>
+                        </div>
+                        <div v-if="tiles?.total">
+                            <dt>Tiles verified</dt>
+                            <dd>
+                                {{ number(tiles.verified) }} /
+                                {{ number(tiles.total) }}
+                            </dd>
+                        </div>
+                        <div v-if="tiles?.error">
+                            <dt>Tile counts</dt>
+                            <dd class="amber">
+                                {{ unavailable(tiles.error) }}
+                            </dd>
+                        </div>
+                        <div v-if="corridor?.at">
+                            <dt>Last report</dt>
+                            <dd>{{ date(tiles?.at ?? corridor.at) }}</dd>
+                        </div>
+                    </dl>
+                    <progress
+                        v-if="tiles?.total"
+                        :max="tiles.total"
+                        :value="tiles.verified"
+                        aria-label="Road corridor tiles verified"
+                        class="mt-2 h-1.5 w-full accent-[var(--purple)]"
+                    ></progress>
+                    <h3>Latest build deployment</h3>
+                    <dl class="readings">
+                        <div>
+                            <dt>Status</dt>
+                            <dd>{{ deployment }}</dd>
+                        </div>
+                        <div
+                            v-if="
+                                build.finishedAt &&
+                                [
+                                    'deployed',
+                                    'deployment_failed',
+                                    'deployment_pending',
+                                ].includes(build.state)
+                            "
+                        >
+                            <dt>Workflow updated</dt>
+                            <dd>{{ date(build.finishedAt) }}</dd>
+                        </div>
+                    </dl>
+                    <p
+                        v-if="
+                            build.state === 'built' &&
+                            corridor?.phase &&
+                            corridor.phase !== 'published' &&
+                            !corridor.phase.startsWith('failed-')
+                        "
+                        class="mt-3"
+                    >
+                        Deployment waits for the road corridor step to finish.
                     </p>
                 </template>
                 <p v-else>{{ unavailable(build?.error) }} · S3 build status</p>
@@ -552,10 +667,13 @@ async function show(name) {
                 <p
                     v-if="
                         build?.error === 'denied' ||
-                        progress?.error === 'denied'
+                        progress?.error === 'denied' ||
+                        corridor?.error === 'denied' ||
+                        tiles?.error === 'denied'
                     "
                 >
-                    Build reports require <code>s3:GetObject</code>.
+                    Build and corridor reports require
+                    <code>s3:GetObject</code>.
                 </p>
                 <p v-if="graph?.error === 'denied'">
                     The deployed version requires <code>ssm:GetParameter</code>.
@@ -588,6 +706,23 @@ code {
 }
 .name {
     @apply font-display text-[16px] font-semibold tracking-tight;
+}
+.graph-summary {
+    @apply grid w-full grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1 text-[13px] tabular-nums leading-4;
+}
+.graph-summary > :nth-child(odd) {
+    @apply text-daf-text-secondary;
+}
+.graph-summary > :nth-child(even) {
+    @apply truncate text-right font-medium;
+}
+@container dashboard (width < 1450px) {
+    .age-unit {
+        display: none;
+    }
+    .graph-summary {
+        @apply gap-y-0 text-xs leading-[14px];
+    }
 }
 .result {
     @apply mt-1 flex min-h-7 w-full items-center gap-2 text-sm font-semibold;

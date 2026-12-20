@@ -115,14 +115,16 @@ describe('background task deadline', () => {
             /preparePoliceRefresh\(policeAlertsCenter\)[\s\S]*?await getSharedRoutingStateForBackgroundAsync\(\)/,
         );
 
+        assert.match(
+            electronicHorizonAlprStoreSource,
+            /timeoutMs: BACKGROUND_ALERT_FETCH_TIMEOUT_MS/,
+        );
+        assert.doesNotMatch(wazePoliceAlertStoreSource, /timeoutMs:/);
+
         for (const alertStoreSource of [
             electronicHorizonAlprStoreSource,
             wazePoliceAlertStoreSource,
         ]) {
-            assert.match(
-                alertStoreSource,
-                /timeoutMs: BACKGROUND_ALERT_FETCH_TIMEOUT_MS/,
-            );
             assert.match(
                 alertStoreSource,
                 /storageTimeoutMs: BACKGROUND_ALERT_STORAGE_TIMEOUT_MS/,

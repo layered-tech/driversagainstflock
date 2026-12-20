@@ -77,7 +77,6 @@ export function createPoliceReportStore({
     storageKey,
     getWazePoliceAlerts,
     storageTimeoutMs,
-    timeoutMs,
     refreshIntervalMs,
     refetchDistanceMeters,
 }) {
@@ -128,6 +127,5 @@ export function createPoliceReportStore({
         storage,
         storageKey,
         storageTimeoutMs,
-        timeoutMs,
     });
 }

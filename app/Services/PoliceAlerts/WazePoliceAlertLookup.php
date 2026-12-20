@@ -92,8 +92,6 @@ class WazePoliceAlertLookup
         try {
             $response = Http::withHeaders(['x-api-key' => $apiKey])
                 ->accept('application/json')
-                ->connectTimeout(3)
-                ->timeout(6)
                 ->get(config('police-alerts.url'), [
                     'center' => sprintf('%F,%F', $latitude, $longitude),
                     'radius' => (int) config('police-alerts.radius_miles'),

@@ -1,8 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {
-    BACKGROUND_ALERT_FETCH_TIMEOUT_MS,
-    BACKGROUND_ALERT_STORAGE_TIMEOUT_MS,
-} from './background-alert-budget';
+import { BACKGROUND_ALERT_STORAGE_TIMEOUT_MS } from './background-alert-budget';
 import {
     POLICE_ALERTS_REFETCH_DISTANCE_METERS,
     POLICE_ALERTS_REFRESH_INTERVAL_MS,
@@ -20,7 +17,6 @@ export const wazePoliceAlertStore = createPoliceReportStore({
     storage: AsyncStorage,
     storageKey: 'driversagainstflock.wazePoliceAlertsSnapshot.v1',
     storageTimeoutMs: BACKGROUND_ALERT_STORAGE_TIMEOUT_MS,
-    timeoutMs: BACKGROUND_ALERT_FETCH_TIMEOUT_MS,
     refreshIntervalMs: POLICE_ALERTS_REFRESH_INTERVAL_MS,
     refetchDistanceMeters: POLICE_ALERTS_REFETCH_DISTANCE_METERS,
 });

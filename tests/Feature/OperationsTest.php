@@ -430,6 +430,52 @@ test('graph progress and ETA are independent of the deployed graph release', fun
         ->and($objects->getLastCommand()['Key'])->toBe("operations/builds/{$old}/status.json");
 });
 
+test('corridor publishing is separate from completed graph builds and deployment', function (string $state, string $phase, string $report, ?int $verified) {
+    $release = '20261220T070115Z-us-v1';
+    $old = '20261206T070117Z-us-v1';
+    $deployed = $state === 'deployed' ? $release : $old;
+    $parameters = new MockHandler([new Result(['Parameter' => ['Value' => 'releases/'.$deployed, 'LastModifiedDate' => now()]])]);
+    $objects = new MockHandler([
+        new Result(['Body' => json_encode(['release_id' => $release, 'status' => $state])]),
+        new Result(['Body' => json_encode(['release_id' => $release, 'percent' => 100, 'phase' => 'complete', 'elapsed_seconds' => 26760, 'updated_epoch' => now()->timestamp])]),
+        new Result(['Body' => json_encode(['release' => $phase === 'mismatch' ? $old : $release, 'phase' => $phase === 'mismatch' ? 'published' : $phase, 'updated_at' => now()->toIso8601String()])]),
+        new Result(['Body' => "private-log\n".$report, 'LastModified' => now()]),
+    ]);
+    $aws = $this->partialMock(OperationsAws::class);
+    $aws->shouldReceive('parameters')->once()->andReturn(new SsmClient(['region' => 'us-east-1', 'version' => 'latest', 'handler' => $parameters, 'credentials' => false]));
+    $aws->shouldReceive('artifacts')->once()->andReturn(new S3Client(['region' => 'us-east-1', 'version' => 'latest', 'handler' => $objects, 'credentials' => false]));
+    $response = $this->actingAs(User::factory()->create(['osm_uid' => 123]))->getJson(route('operations.builder'))->assertOk()
+        ->assertJsonPath('deployed.release', $deployed)
+        ->assertJsonPath('build.release', $release)
+        ->assertJsonPath('build.state', $state)
+        ->assertJsonPath('build.progress.percent', 100)
+        ->assertDontSee('private-log');
+    $prefix = "experimental/road-corridors/{$release}/us";
+    if ($phase === 'mismatch') {
+        $response->assertJsonPath('build.corridor.error', 'unavailable');
+    } else {
+        $response->assertJsonPath('build.corridor.phase', $phase);
+    }
+    if ($phase === 'validating-publishing') {
+        expect($objects->getLastCommand()['Key'])->toBe("{$prefix}/diagnostics/build.log")
+            ->and($objects->getLastCommand()['Range'])->toBe('bytes=-16384');
+        if ($verified === null) {
+            $response->assertJsonPath('build.corridor.tiles.error', 'unavailable');
+        } else {
+            $response->assertJsonPath('build.corridor.tiles.verified', $verified)->assertJsonPath('build.corridor.tiles.total', 82453);
+        }
+    } else {
+        expect($objects->getLastCommand()['Key'])->toBe("{$prefix}/build-status.json");
+    }
+})->with([
+    ['built', 'validating-publishing', "PUBLISH_TILES verified=512 total=82453\nPUBLISH_TILES verified=80384 total=82453\n", 80384],
+    ['built', 'validating-publishing', 'PUBLISH_TILES verified=42 total=0', null],
+    ['deployment_failed', 'published', '', null],
+    ['deploying', 'failed-exporting', '', null],
+    ['deployed', 'published', '', null],
+    ['built', 'mismatch', '', null],
+]);
+
 test('the builder suppresses misleading ETA for stale, mismatched and finished telemetry', function (string $state, int $age, bool $mismatch) {
     $active = '20261206T070117Z-us-v1';
     $objects = new MockHandler([
@@ -490,7 +536,7 @@ test('the dashboard supplement only grants alarm reads and graph metadata access
         ->and($statements['ReadOperationsAlarms']['Action'])->toBe(['cloudwatch:DescribeAlarms', 'cloudwatch:DescribeAlarmHistory'])
         ->and($statements['ReadOperationsAlarms']['Condition']['StringEquals']['aws:RequestedRegion'])->toBe('us-east-1')
         ->and($statements['ReadGraphBuildStatus']['Action'])->toBe('s3:GetObject')
-        ->and($statements['ReadGraphBuildStatus']['Resource'])->toBe(array_map(fn ($key) => 'arn:aws:s3:::'.config('filesystems.disks.road-corridors.bucket').'/'.$key, ['operations/active-build.json', 'operations/builds/*/status.json']))
+        ->and($statements['ReadGraphBuildStatus']['Resource'])->toBe(array_map(fn ($key) => 'arn:aws:s3:::'.config('filesystems.disks.road-corridors.bucket').'/'.$key, ['operations/active-build.json', 'operations/builds/*/status.json', 'experimental/road-corridors/*/us/build-status.json', 'experimental/road-corridors/*/us/diagnostics/build.log']))
         ->and($statements['ReadDeployedGraphVersion']['Action'])->toBe('ssm:GetParameter')
         ->and($statements['ReadDeployedGraphVersion']['Resource'])->toMatch('/^arn:aws:ssm:us-east-1:\d{12}:parameter\/daf-routing\/graph-artifact-prefix$/');
 });
