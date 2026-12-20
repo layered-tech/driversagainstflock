@@ -179,10 +179,11 @@ test('moderation and operations share the internal header and authorized links',
     assert.doesNotMatch(main, /max-w-/);
     assert.doesNotMatch(panel.body, /<header\b[^>]*>\s*<div[^>]*max-w-/);
     assert.match(panel.body, /Stack overview/);
-    assert.match(panel.body, /Mobile usage/);
-    assert.match(panel.body, /Daily mobile usage/);
-    assert.match(panel.body, /aria-label="Usage date in UTC"/);
-    assert.match(panel.body, /aria-label="Mobile user ID"/);
+    assert.match(
+        panel.body,
+        /<button[^>]*aria-haspopup="dialog"[^>]*>.*?Mobile usage\s*<\/button>/s,
+    );
+    assert.doesNotMatch(panel.body, /<dialog\b/);
     assert.match(panel.body, /Connecting/);
     await preview('operations', panel, 'dark');
 });

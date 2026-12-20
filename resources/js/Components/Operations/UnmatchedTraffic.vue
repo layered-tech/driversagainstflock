@@ -4,7 +4,7 @@ import {
     ShieldCheckIcon,
     XMarkIcon,
 } from '@heroicons/vue/24/outline';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { age, number, time, timeframeLabel } from './format';
 
 const props = defineProps({
@@ -13,6 +13,12 @@ const props = defineProps({
     bucketMinutes: { type: Number, required: true },
 });
 const dialog = ref(null);
+const showing = ref(false);
+async function open() {
+    showing.value = true;
+    await nextTick();
+    dialog.value?.showModal();
+}
 const stale = computed(
     () =>
         !props.traffic?.importedAt ||
@@ -38,7 +44,7 @@ function stamp(index) {
             aria-haspopup="dialog"
             class="control gap-2 px-3 text-[13px] font-semibold"
             type="button"
-            @click="dialog.showModal()"
+            @click="open"
         >
             <component
                 :is="issue ? ExclamationTriangleIcon : ShieldCheckIcon"
@@ -48,9 +54,11 @@ function stamp(index) {
             <span class="font-mono">{{ number(traffic?.total) }}</span>
         </button>
         <dialog
+            v-if="showing"
             ref="dialog"
             aria-labelledby="unmatched-heading"
             class="panel w-[min(92vw,680px)] p-5 text-daf-text-primary backdrop:bg-black/70 sm:p-6"
+            @close="showing = false"
         >
             <div class="flex items-center justify-between gap-3">
                 <h2 id="unmatched-heading">

@@ -19,7 +19,7 @@ import {
     PlayIcon,
 } from '@heroicons/vue/24/outline';
 import { Head } from '@inertiajs/vue3';
-import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
+import { computed, inject, onMounted, onUnmounted, ref, shallowRef } from 'vue';
 
 const props = defineProps({
     environment: { type: String, required: true },
@@ -30,7 +30,11 @@ const route = inject('route');
 const links = computed(() =>
     Object.entries(props.tools).filter(([, url]) => url),
 );
-const snapshot = ref(null);
+// Polls replace entire responses. No panel needs deep tracking of each bucket.
+const snapshot = shallowRef(null);
+const alarms = shallowRef(null);
+const builder = shallowRef(null);
+const visible = ref(true);
 const busy = ref(false);
 const paused = ref(false);
 const intervals = [5, 10, 30, 60];
@@ -47,8 +51,6 @@ const live = computed(
     () => snapshot.value !== null && !paused.value && !error.value,
 );
 let timer;
-const alarms = ref(null);
-const builder = ref(null);
 let refreshController;
 
 function expireSession() {
@@ -132,6 +134,7 @@ function changeInterval() {
     }
 }
 function onVisibilityChange() {
+    visible.value = !document.hidden;
     scheduleUpdates(true);
 }
 function toggle() {
@@ -171,7 +174,7 @@ onMounted(() => {
     window.addEventListener('resize', onFullscreen);
     document.addEventListener('fullscreenchange', onFullscreen);
     document.addEventListener('visibilitychange', onVisibilityChange);
-    scheduleUpdates(true);
+    onVisibilityChange();
 });
 onUnmounted(() => {
     refreshController?.abort();
@@ -350,7 +353,7 @@ onUnmounted(() => {
                     @retry="refresh"
                 />
                 <div class="hero-grid">
-                    <ServiceMap :live="live" :snapshot="snapshot" />
+                    <ServiceMap :live="live && visible" :snapshot="snapshot" />
                     <ApiTraffic
                         :bucket-minutes="snapshot.bucketMinutes"
                         :traffic="snapshot.traffic"
@@ -709,6 +712,12 @@ onUnmounted(() => {
     }
 }
 @container dashboard (width < 1450px) {
+    .operations.wall .toolbar {
+        gap: 8px;
+    }
+    .operations.wall .timeframes button {
+        min-width: 40px;
+    }
     .operations.wall .service-map > div:first-child {
         padding: 10px 10px 0;
         gap: 4px;

@@ -1,12 +1,18 @@
 const formatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
+const clock = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+});
 
 export const number = (value) =>
     value == null ? '—' : formatter.format(value);
 
 export function time(timestamp) {
-    return new Date(timestamp * 1000).toLocaleTimeString('en-GB', {
-        hour12: false,
-    });
+    return timestamp != null && Number.isFinite(timestamp * 1000)
+        ? clock.format(timestamp * 1000)
+        : '—';
 }
 
 export function duration(seconds) {

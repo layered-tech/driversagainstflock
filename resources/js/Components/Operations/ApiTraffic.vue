@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
+import { trafficSummary } from './display';
 import { number, time } from './format';
 
 const props = defineProps({
@@ -9,14 +10,9 @@ const props = defineProps({
 const cursor = ref(null);
 const points = computed(() => props.traffic?.buckets ?? []);
 const range = computed(() => points.value.length);
-const sum = (key) =>
-    points.value.reduce((total, point) => total + point[key], 0);
-const requests = computed(() => sum('requests'));
-const scale = computed(() => {
-    const peak = Math.max(1, ...points.value.map((point) => point.requests));
-    const step = 10 ** Math.max(Math.floor(Math.log10(peak)) - 1, 0);
-    return Math.ceil(peak / (step * 4)) * step * 4;
-});
+const totals = computed(() => trafficSummary(points.value));
+const requests = computed(() => totals.value.requests);
+const scale = computed(() => totals.value.scale);
 const x = (index) => (index / (range.value - 1)) * 100;
 const y = (index) => 100 - (points.value[index].requests / scale.value) * 100;
 const line = computed(() =>
@@ -147,16 +143,15 @@ function move(delta) {
                             vector-effect="non-scaling-stroke"
                         />
                     </svg>
-                    <template v-for="(bucket, index) in points" :key="index">
-                        <i
-                            v-if="bucket.serverErrors"
-                            :style="{
-                                left: x(index) + '%',
-                                top: y(index) + '%',
-                            }"
-                            class="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-sm bg-[var(--rose)] ring-2 ring-[var(--panel)]"
-                        ></i>
-                    </template>
+                    <i
+                        v-for="index in totals.markers"
+                        :key="index"
+                        :style="{
+                            left: x(index) + '%',
+                            top: y(index) + '%',
+                        }"
+                        class="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-sm bg-[var(--rose)] ring-2 ring-[var(--panel)]"
+                    ></i>
                     <div
                         :class="{ 'border-l border-white/40': point }"
                         :style="{ left: x(cursor ?? range - 1) + '%' }"
@@ -213,7 +208,7 @@ function move(delta) {
                     <dd>
                         {{
                             requests
-                                ? number(Math.round(sum('duration') / requests))
+                                ? number(Math.round(totals.duration / requests))
                                 : '—'
                         }}
                     </dd>
@@ -224,20 +219,20 @@ function move(delta) {
                 </div>
                 <div>
                     <dt>4xx</dt>
-                    <dd :class="{ amber: sum('clientErrors') }">
-                        {{ number(sum('clientErrors')) }}
+                    <dd :class="{ amber: totals.clientErrors }">
+                        {{ number(totals.clientErrors) }}
                     </dd>
                 </div>
                 <div>
                     <dt>
                         <i
-                            v-if="sum('serverErrors')"
+                            v-if="totals.serverErrors"
                             class="mr-1 inline-block size-2 rounded-sm bg-[var(--rose)]"
                         ></i
                         >5xx
                     </dt>
-                    <dd :class="{ rose: sum('serverErrors') }">
-                        {{ number(sum('serverErrors')) }}
+                    <dd :class="{ rose: totals.serverErrors }">
+                        {{ number(totals.serverErrors) }}
                     </dd>
                 </div>
             </dl>

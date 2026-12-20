@@ -7,14 +7,23 @@ import {
     MagnifyingGlassIcon,
     XMarkIcon,
 } from '@heroicons/vue/24/outline';
-import { computed, inject, onUnmounted, ref, watch } from 'vue';
+import {
+    computed,
+    inject,
+    nextTick,
+    onUnmounted,
+    ref,
+    shallowRef,
+    watch,
+} from 'vue';
 import { number, time } from './format';
 
 const props = defineProps({ updatedAt: { type: Number, default: null } });
 const emit = defineEmits(['expired']);
 const route = inject('route');
 const dialog = ref(null);
-const report = ref(null);
+const showing = ref(false);
+const report = shallowRef(null);
 const busy = ref(false);
 const error = ref('');
 const date = ref('');
@@ -76,11 +85,14 @@ async function load(keepResults = false) {
     }
 }
 
-function open() {
-    dialog.value.showModal();
+async function open() {
+    showing.value = true;
     load();
+    await nextTick();
+    dialog.value?.showModal();
 }
 function close() {
+    showing.value = false;
     controller?.abort();
     report.value = null;
     error.value = '';
@@ -124,6 +136,7 @@ onUnmounted(() => controller?.abort());
             <DevicePhoneMobileIcon class="size-4" /> Mobile usage
         </button>
         <dialog
+            v-if="showing"
             ref="dialog"
             aria-labelledby="usage-title"
             class="panel max-h-[90dvh] w-[min(94vw,920px)] overflow-y-auto p-4 text-daf-text-primary backdrop:bg-black/70 sm:p-6"

@@ -95,18 +95,20 @@ const deployment = computed(() => {
         }[build.value.state] ?? 'Not started'
     );
 });
+const releaseFormatter = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+});
 function releaseDate(release) {
-    return new Date(
-        Date.UTC(
-            +release.slice(0, 4),
-            +release.slice(4, 6) - 1,
-            +release.slice(6, 8),
-        ),
-    ).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        timeZone: 'UTC',
-    });
+    const timestamp = Date.UTC(
+        +release.slice(0, 4),
+        +release.slice(4, 6) - 1,
+        +release.slice(6, 8),
+    );
+    return Number.isFinite(timestamp)
+        ? releaseFormatter.format(timestamp)
+        : '—';
 }
 const estimated = computed(() =>
     build.value?.estimate?.at > props.at ? build.value.estimate.at : null,
@@ -128,14 +130,15 @@ const issue = computed(() => ({
         tiles.value?.error,
     ors: !props.routing,
 }));
+const dateFormatter = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+});
 const date = (timestamp) =>
-    timestamp
-        ? new Date(timestamp * 1000).toLocaleString('en-US', {
-              month: 'short',
-              day: 'numeric',
-              hour: 'numeric',
-              minute: '2-digit',
-          })
+    timestamp && Number.isFinite(timestamp * 1000)
+        ? dateFormatter.format(timestamp * 1000)
         : '—';
 const label = (value) =>
     value
@@ -329,10 +332,12 @@ async function show(name) {
             >
         </button>
         <dialog
+            v-if="detail"
             ref="modal"
             aria-labelledby="monitor-heading"
             class="panel w-[min(92vw,540px)] p-5 text-daf-text-primary backdrop:bg-black/70 sm:p-6"
             @click.self="modal.close()"
+            @close="detail = ''"
         >
             <div class="flex items-center justify-between gap-2">
                 <h2 id="monitor-heading">{{ titles[detail] }}</h2>
