@@ -3,7 +3,6 @@
 use App\Models\ApiLog;
 use App\Models\OsmNode;
 use App\Models\User;
-use App\Services\Operations\CloudWatchAlarms;
 use App\Services\Operations\GraphBuild;
 use App\Services\Operations\OperationsAws;
 use App\Services\Operations\RoutingMetrics;
@@ -251,18 +250,25 @@ test('operations AWS checks leave request timeouts to the SDK', function () {
     }
 });
 
-test('service timestamps only advance when checks run', function () {
+test('operations reads fresh stats at the shortest refresh interval', function () {
     $this->freezeTime();
     config(['services.graphhopper.token' => null, 'pulse.enabled' => false]);
     $this->actingAs(User::factory()->create(['osm_uid' => 123]));
-    $first = $this->getJson(route('operations.snapshot'))->assertOk()->json();
-    $this->travel(10)->seconds();
+    $this->mock(OperationsAws::class)->shouldReceive('capture')->times(8)->andReturn([]);
+
+    foreach (['snapshot', 'alarms', 'builder'] as $panel) {
+        $this->getJson(route('operations.'.$panel))->assertOk()->assertJsonPath('at', now()->timestamp);
+    }
+
+    $this->travel(5)->seconds();
+    ApiLog::factory()->create(['request_path' => 'api/v1/directions', 'created_at' => now()->subSecond()]);
     $this->getJson(route('operations.snapshot'))->assertOk()
-        ->assertJsonPath('osm.at', $first['osm']['at'])
-        ->assertJsonPath('database.at', $first['database']['at'] + 10);
-    $this->travel(51)->seconds();
-    $this->getJson(route('operations.snapshot'))->assertOk()
-        ->assertJsonPath('osm.at', $first['osm']['at'] + 61);
+        ->assertJsonPath('osm.at', now()->timestamp)
+        ->assertJsonPath('database.at', now()->timestamp)
+        ->assertJsonPath('traffic.endpoints.0.requests', 1)
+        ->assertJsonPath('unmatched.at', now()->timestamp);
+    $this->getJson(route('operations.alarms'))->assertOk()->assertJsonPath('at', now()->timestamp);
+    $this->getJson(route('operations.builder'))->assertOk()->assertJsonPath('at', now()->timestamp);
 });
 
 test('the selected window bounds traffic and per-service errors without reusing another window', function () {
@@ -320,17 +326,19 @@ test('the shared infrastructure uses available memory and omits missing CloudWat
         ['Id' => 'memory', 'Values' => [66.666, 42], 'Timestamps' => [now(), now()->subMinute()], 'StatusCode' => 'Complete'],
         ['Id' => 'cpu', 'Values' => [], 'Timestamps' => [], 'StatusCode' => 'Complete'],
         ['Id' => 'graph', 'Values' => [12], 'Timestamps' => [now()], 'StatusCode' => 'PartialData'],
-    ]])]);
+    ]]), new Result(['MetricDataResults' => []])]);
     config(['services.cloudwatch.shared_host' => 'test-instance']);
     $client = new CloudWatchClient(['version' => '2010-08-01', 'region' => 'us-east-1', 'credentials' => false, 'handler' => $handler]);
-    $this->partialMock(OperationsAws::class)->shouldReceive('cloudWatch')->once()->andReturn($client);
+    $this->partialMock(OperationsAws::class)->shouldReceive('cloudWatch')->twice()->andReturn($client);
     $metrics = app(SharedHostMetrics::class);
 
     $data = $metrics->read();
     expect($data['memory'])->toMatchArray(['value' => 66.7, 'at' => now()->timestamp])
         ->and($data['memory']['series'])->toHaveCount(60)
         ->and(array_slice($data['memory']['series'], -3))->toBe([null, 42.0, 66.7])
-        ->and($metrics->read())->toHaveCount(1);
+        ->and($data)->toHaveCount(1);
+    $this->travel(5)->seconds();
+    expect($metrics->read())->toBe([]);
     $queries = collect($handler->getLastCommand()['MetricDataQueries'])->keyBy('Id');
     expect($queries['memory']['MetricStat']['Metric'])->toMatchArray([
         'Namespace' => 'DAF/Routing',
@@ -395,8 +403,7 @@ test('alarms isolate DAF incidents and include recoveries without exposing AWS d
         ->assertJsonCount(1, 'current.insufficient')->assertJsonCount(1, 'history.items')
         ->assertJsonPath('history.items.0.from', 'ALARM')->assertJsonPath('history.items.0.to', 'OK')
         ->assertDontSee('private-');
-    expect(app(CloudWatchAlarms::class)->read()['current']['total'])->toBe(3)
-        ->and($handler->getLastCommand()['HistoryItemType'])->toBe('StateUpdate');
+    expect($handler->getLastCommand()['HistoryItemType'])->toBe('StateUpdate');
 });
 
 test('missing alarm permissions never look like a healthy stack', function () {

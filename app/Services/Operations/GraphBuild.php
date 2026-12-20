@@ -4,7 +4,6 @@ namespace App\Services\Operations;
 
 use Aws\S3\S3Client;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 use UnexpectedValueException;
 
 class GraphBuild
@@ -16,15 +15,13 @@ class GraphBuild
     /** @return array{deployed: array<string, mixed>, build: array<string, mixed>, at: int} */
     public function read(): array
     {
-        return Cache::remember('operations:graph:v2', 20, function (): array {
-            $deployed = $this->aws->capture($this->deployed(...));
+        $deployed = $this->aws->capture($this->deployed(...));
 
-            return [
-                'deployed' => $deployed,
-                'build' => $this->aws->capture(fn () => $this->build($deployed['release'] ?? null)),
-                'at' => now()->timestamp,
-            ];
-        });
+        return [
+            'deployed' => $deployed,
+            'build' => $this->aws->capture(fn () => $this->build($deployed['release'] ?? null)),
+            'at' => now()->timestamp,
+        ];
     }
 
     /** @return array<string, mixed> */

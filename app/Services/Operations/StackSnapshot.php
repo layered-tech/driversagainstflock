@@ -51,7 +51,7 @@ class StackSnapshot
 
                 return ['ok' => $beat === null ? null : $beat >= now()->subMinutes(2)->timestamp, 'beat' => $beat];
             }),
-            'osm' => $this->attempt(fn () => Cache::remember('operations:osm:v1', 60, fn () => $this->probe($this->osm(...)))),
+            'osm' => $this->probe($this->osm(...)),
             'routing' => $this->probe($this->routing(...)),
             'openRouteService' => $this->attempt(fn () => $this->routingMetrics->read($timeframe)),
             'traffic' => $this->attempt(fn () => $this->traffic->read($timeframe)),
