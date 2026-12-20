@@ -4,8 +4,11 @@ import test from 'node:test';
 import { URL } from 'node:url';
 import {
     displayScale,
+    pulseFrames,
     pulseSeconds,
+    trafficSummary,
 } from '../Components/Operations/display.js';
+import { time } from '../Components/Operations/format.js';
 
 test('service flow speeds up with demand and stops without activity', () => {
     for (const rate of [null, undefined, 0, -1, NaN]) {
@@ -15,6 +18,77 @@ test('service flow speeds up with demand and stops without activity', () => {
     assert.ok(periods.every((period, i) => !i || period < periods[i - 1]));
     assert.equal(pulseSeconds(1 / 1440), 24);
     assert.equal(pulseSeconds(1000000), 0.55);
+});
+
+test('pulse markers follow stretched wires from both sides and rest between trips', () => {
+    const path = {
+        getTotalLength: () => 150,
+        getPointAtLength: (x) => ({ x, y: 150 }),
+    };
+    for (const mirrored of [false, true]) {
+        const frames = pulseFrames(path, 240, 360, mirrored);
+        assert.equal(
+            frames[0].transform,
+            `translate(${mirrored ? 240 : 0}px, 180px) rotate(0rad)`,
+        );
+        assert.equal(frames[0].opacity, 0);
+        assert.equal(frames[1].opacity, 1);
+        const arrival = frames.at(-2);
+        assert.equal(arrival.transform, 'translate(120px, 180px) rotate(0rad)');
+        assert.equal(arrival.offset, 120 / 400);
+        assert.equal(arrival.opacity, 0);
+        assert.deepEqual(frames.at(-1), { ...arrival, offset: 1 });
+    }
+});
+
+test('pulse timing accounts for the rendered length of each leg of a bend', () => {
+    const path = {
+        getTotalLength: () => 120,
+        getPointAtLength: (distance) => ({
+            x: Math.min(distance, 60),
+            y: Math.max(0, distance - 60),
+        }),
+    };
+    const frames = pulseFrames(path, 900, 1800, false);
+    assert.equal(frames[10].offset, 1 / 3);
+    assert.equal(frames.at(-1).offset, 1);
+    assert.ok(
+        frames.every((frame, i) => !i || frame.offset > frames[i - 1].offset),
+    );
+    assert.ok(frames.every((frame) => !/NaN|Infinity/.test(frame.transform)));
+});
+
+test('traffic summaries preserve the four chart divisions and error marker positions', () => {
+    assert.deepEqual(trafficSummary([]), {
+        requests: 0,
+        duration: 0,
+        clientErrors: 0,
+        serverErrors: 0,
+        markers: [],
+        scale: 4,
+    });
+    assert.deepEqual(
+        trafficSummary([
+            { requests: 5, duration: 30, clientErrors: 1, serverErrors: 2 },
+            { requests: 123, duration: 456, clientErrors: 4, serverErrors: 0 },
+            { requests: 20, duration: 150, clientErrors: 0, serverErrors: 1 },
+        ]),
+        {
+            requests: 148,
+            duration: 636,
+            clientErrors: 5,
+            serverErrors: 3,
+            markers: [0, 2],
+            scale: 160,
+        },
+    );
+});
+
+test('dashboard timestamps use the local 24-hour clock and tolerate missing readings', () => {
+    const localTime = new Date(2026, 5, 1, 6, 7, 8);
+    assert.equal(time(localTime.getTime() / 1000), '06:07:08');
+    assert.equal(time(undefined), '—');
+    assert.equal(time(null), '—');
 });
 
 function viewport(innerWidth, innerHeight) {
@@ -71,6 +145,17 @@ test('fullscreen keeps the same grid at TV resolutions and scaled Pi sizes', () 
 test('small and portrait screens retain the scrolling layout', () => {
     assert.equal(displayScale(viewport(844, 390), true), null);
     assert.equal(displayScale(viewport(1080, 1920), true), null);
+});
+
+test('dashboard requests support cancellation without a timer', async () => {
+    for (const path of [
+        '../Pages/Operations.vue',
+        '../Components/Operations/MobileUsage.vue',
+    ]) {
+        const source = await readFile(new URL(path, import.meta.url), 'utf8');
+        assert.doesNotMatch(source, /AbortSignal\.timeout/);
+        assert.match(source, /\.abort\(\)/);
+    }
 });
 
 test('fullscreen inherits the dashboard palette', async () => {

@@ -5,6 +5,7 @@ import {
 } from '@heroicons/vue/24/outline';
 import { computed } from 'vue';
 import { duration, number, time, timeframeLabel } from './format';
+import UsageHistory from './UsageHistory.vue';
 
 const props = defineProps({ snapshot: { type: Object, required: true } });
 
@@ -31,10 +32,6 @@ function capacity(used, total) {
     return total
         ? number(used / 1024) + ' / ' + number(total / 1024) + ' GiB'
         : '';
-}
-function peak(values) {
-    const samples = values?.filter(Number.isFinite);
-    return samples?.length ? Math.max(...samples) : null;
 }
 const servers = computed(() => {
     const { appHost: app, host, hostConfigured, at } = props.snapshot;
@@ -136,35 +133,11 @@ const servers = computed(() => {
                             />
                         </strong>
                     </div>
-                    <div
-                        v-if="peak(server.series?.[key]) != null"
-                        :class="color"
-                        aria-hidden="true"
-                        class="spark flex h-12 items-end gap-px border-b border-daf-border-strong"
-                    >
-                        <i
-                            v-for="(value, i) in server.series[key]"
-                            :key="i"
-                            :class="{
-                                'min-h-px bg-current': value != null,
-                                amber: value > server.limits?.[key],
-                            }"
-                            :style="{ height: Math.min(100, value ?? 0) + '%' }"
-                            class="flex-1 rounded-t-sm"
-                        ></i>
-                    </div>
-                    <span
-                        v-else
-                        class="text-center text-sm text-daf-text-secondary"
-                        >No history</span
-                    >
-                    <div class="text-right text-sm text-daf-text-secondary">
-                        Peak avg
-                        <strong
-                            class="block font-mono text-base font-medium text-daf-text-primary"
-                            >{{ percent(peak(server.series?.[key])) }}</strong
-                        >
-                    </div>
+                    <UsageHistory
+                        :values="server.series?.[key]"
+                        :limit="server.limits?.[key]"
+                        :color="color"
+                    />
                 </div>
                 <div class="disks flex gap-5">
                     <div
@@ -268,8 +241,8 @@ const servers = computed(() => {
     .resource > div:first-child {
         min-width: 64px;
     }
-    .spark {
-        height: 35px;
+    .resource {
+        --spark-height: 35px;
     }
     .value {
         font-size: 20px;
@@ -298,8 +271,8 @@ const servers = computed(() => {
     .value {
         font-size: 30px;
     }
-    .spark {
-        height: 64px;
+    .resource {
+        --spark-height: 64px;
     }
     .freshness dd {
         font-size: 24px;

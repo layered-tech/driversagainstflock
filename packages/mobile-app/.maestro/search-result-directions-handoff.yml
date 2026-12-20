@@ -1,0 +1,155 @@
+appId: "${typeof MAESTRO_APP_ID === 'undefined' ? 'com.anonymous.drivefree.dev' : MAESTRO_APP_ID}"
+name: Search Result Directions Mode Mocked
+tags:
+  - map
+  - directions
+---
+- setLocation:
+    latitude: 43.12152
+    longitude: -88.24447
+- launchApp:
+    clearState: true
+    stopApp: true
+    permissions:
+      all: allow
+- runFlow:
+    when:
+      true: ${typeof MAESTRO_EXPO_DEV_CLIENT_URL !== 'undefined' && MAESTRO_EXPO_DEV_CLIENT_URL.length > 0}
+    file: subflows/open-expo-dev-client-after-clear.yml
+- runFlow: subflows/dismiss-first-launch-support.yml
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
+      id: 'map-search-input-map'
+    timeout: 120000
+- openLink: '${typeof MAESTRO_SCHEME === "undefined" ? "driversagainstflock" : MAESTRO_SCHEME}://e2e-mocks'
+- extendedWaitUntil:
+    visible:
+      id: 'map-search-input-map'
+    timeout: 10000
+- setLocation:
+    latitude: 43.12152
+    longitude: -88.24447
+
+- tapOn:
+    id: 'map-search-input-map'
+- waitForAnimationToEnd
+- inputText: 'Pewaukee Road'
+- extendedWaitUntil:
+    visible:
+      id: 'map-search-result-0-map'
+    timeout: 30000
+- assertNotVisible:
+    id: 'selected-place-sheet-presented'
+- tapOn:
+    id: 'map-search-result-0-map'
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: 'selected-place-sheet-presented'
+    timeout: 30000
+- assertVisible:
+    id: 'selected-place-get-directions-button'
+    enabled: true
+- assertNotVisible:
+    id: 'directions-route-sheet-presented'
+- tapOn:
+    id: 'selected-place-get-directions-button'
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: 'directions-route-sheet-presented'
+    timeout: 60000
+- extendedWaitUntil:
+    notVisible:
+      id: 'selected-place-sheet-presented'
+    timeout: 10000
+- assertVisible:
+    id: 'directions-route-start-driving-button'
+- assertVisible:
+    id: 'directions-route-option-direct'
+- tapOn:
+    id: 'directions-route-back-button'
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: 'selected-place-sheet-presented'
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible:
+      id: 'directions-route-sheet-presented'
+    timeout: 10000
+- assertVisible:
+    id: 'selected-place-get-directions-button'
+- tapOn:
+    id: 'place-details-close-button'
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    notVisible:
+      id: 'selected-place-sheet-presented'
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: 'map-search-input-map'
+    timeout: 10000
+
+- tapOn:
+    id: 'map-search-input-map'
+- waitForAnimationToEnd
+- eraseText
+- inputText: '377 Parkland Ct'
+- extendedWaitUntil:
+    visible:
+      id: 'map-search-result-0-map'
+    timeout: 30000
+- assertNotVisible:
+    id: 'selected-place-sheet-presented'
+- tapOn:
+    id: 'map-search-result-0-map'
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: 'selected-place-sheet-presented'
+    timeout: 30000
+- assertVisible:
+    id: 'selected-place-get-directions-button'
+    enabled: true
+- assertNotVisible:
+    id: 'directions-route-sheet-presented'
+- tapOn:
+    id: 'selected-place-get-directions-button'
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: 'directions-route-sheet-presented'
+    timeout: 60000
+- extendedWaitUntil:
+    notVisible:
+      id: 'selected-place-sheet-presented'
+    timeout: 10000
+- assertVisible:
+    id: 'directions-route-start-driving-button'
+- assertVisible:
+    id: 'directions-route-option-direct'
+- tapOn:
+    id: 'directions-route-back-button'
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: 'selected-place-sheet-presented'
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible:
+      id: 'directions-route-sheet-presented'
+    timeout: 10000
+- tapOn:
+    id: 'place-details-close-button'
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    notVisible:
+      id: 'selected-place-sheet-presented'
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: 'map-search-input-map'
+    timeout: 10000

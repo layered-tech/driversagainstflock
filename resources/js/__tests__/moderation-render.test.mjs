@@ -156,6 +156,7 @@ test('moderation and operations share the internal header and authorized links',
     const panel = await render('Operations', {
         auth: base.auth,
         environment: 'testing',
+        timeframes: [15, 30, 60, 360, 720, 1440],
         tools,
     });
     for (const [output, section, destination] of [
@@ -178,6 +179,11 @@ test('moderation and operations share the internal header and authorized links',
     assert.doesNotMatch(main, /max-w-/);
     assert.doesNotMatch(panel.body, /<header\b[^>]*>\s*<div[^>]*max-w-/);
     assert.match(panel.body, /Stack overview/);
+    assert.match(
+        panel.body,
+        /<button[^>]*aria-haspopup="dialog"[^>]*>.*?Mobile usage\s*<\/button>/s,
+    );
+    assert.doesNotMatch(panel.body, /<dialog\b/);
     assert.match(panel.body, /Connecting/);
     await preview('operations', panel, 'dark');
 });
@@ -185,6 +191,7 @@ test('operations offers four refresh intervals and defaults to ten seconds', asy
     const panel = await render('Operations', {
         auth: base.auth,
         environment: 'testing',
+        timeframes: [15, 30, 60, 360, 720, 1440],
         tools: {},
     });
     const selector = panel.body.match(

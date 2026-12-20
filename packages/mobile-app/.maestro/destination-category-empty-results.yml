@@ -1,0 +1,39 @@
+appId: "${typeof MAESTRO_APP_ID === 'undefined' ? 'com.anonymous.drivefree.dev' : MAESTRO_APP_ID}"
+name: Destination Category Empty Results Mocked
+tags:
+  - map
+  - search
+---
+- setLocation:
+    latitude: 30.2672
+    longitude: -97.7431
+- launchApp:
+    stopApp: true
+    permissions:
+      all: allow
+- runFlow: subflows/dismiss-first-launch-support.yml
+- extendedWaitUntil:
+    visible:
+      id: 'map-search-input-map'
+    timeout: 120000
+- openLink: '${typeof MAESTRO_SCHEME === "undefined" ? "driversagainstflock" : MAESTRO_SCHEME}://e2e-mocks'
+- extendedWaitUntil:
+    visible:
+      id: 'map-search-directions-button-map'
+    timeout: 10000
+
+- assertNotVisible:
+    id: 'search-results-sheet-presented'
+- tapOn:
+    id: 'map-destination-category-gas-map'
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: 'search-results-sheet-presented'
+    timeout: 30000
+- assertVisible:
+    id: 'submitted-search-result-count'
+- assertVisible:
+    text: '0 places for "gas stations"'
+- assertVisible:
+    text: 'No places found nearby'

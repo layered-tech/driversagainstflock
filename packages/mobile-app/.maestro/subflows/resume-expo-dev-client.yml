@@ -1,0 +1,12 @@
+appId: "${typeof MAESTRO_APP_ID === 'undefined' ? 'com.anonymous.drivefree.dev' : MAESTRO_APP_ID}"
+---
+- runFlow:
+    when:
+      visible: '(Development Build|Enter URL manually|New development server)'
+    commands:
+      - openLink: ${MAESTRO_EXPO_DEV_CLIENT_URL}
+      - runFlow:
+          when:
+            visible: 'Just once'
+          commands:
+            - tapOn: 'Just once'

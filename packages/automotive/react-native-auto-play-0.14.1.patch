@@ -1,0 +1,754 @@
+diff --git a/android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/AndroidAutoScreen.kt b/android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/AndroidAutoScreen.kt
+index 4e0bf543..ba8cf464 100644
+--- a/android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/AndroidAutoScreen.kt
++++ b/android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/AndroidAutoScreen.kt
+@@ -108,7 +108,7 @@ class AndroidAutoScreen(
+             is ListTemplateConfig -> ListTemplate(carContext, config)
+             is GridTemplateConfig -> GridTemplate(carContext, config)
+             is MessageTemplateConfig -> MessageTemplate(carContext, config)
+-            is SearchTemplateConfig -> SearchTemplate(carContext, config)
++            is SearchTemplateConfig -> AndroidAutoTemplate.getTemplate(moduleName) as? SearchTemplate
+             is SectionedItemTemplateConfig -> SectionedItemTemplate(carContext, config)
+             is InformationTemplateConfig -> InformationTemplate(carContext, config)
+             is SignInTemplateConfig -> SignInTemplate(carContext, config)
+diff --git a/android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/template/Parser.kt b/android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/template/Parser.kt
+index 136fc6db..a2e7b81b 100644
+--- a/android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/template/Parser.kt
++++ b/android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/template/Parser.kt
+@@ -214,19 +214,20 @@ object Parser {
+         }
+         return ActionStrip.Builder().apply {
+             buttons.forEach { button ->
++                val buttonFlags = (button.flags?.toInt() ?: 0) or flags
+                 if (button.type == NitroMapButtonType.PAN) {
+                     addAction(
+                         Action.Builder(Action.PAN).setIcon(
+                             parseImage(
+                                 context, button.image
+                             )
+-                        ).setFlags(flags).build()
++                        ).setFlags(buttonFlags).build()
+                     )
+                     return@forEach
+                 }
+ 
+                 addAction(Action.Builder().apply {
+-                    setFlags(flags)
++                    setFlags(buttonFlags)
+                     button.onPress?.let {
+                         setOnClickListener(it)
+                     }
+diff --git a/android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/template/SearchTemplate.kt b/android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/template/SearchTemplate.kt
+index 8845f6ee..944efb22 100644
+--- a/android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/template/SearchTemplate.kt
++++ b/android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/template/SearchTemplate.kt
+@@ -2,9 +2,10 @@ package com.margelo.nitro.swe.iternio.reactnativeautoplay.template
+ 
+ import androidx.car.app.CarContext
+ import androidx.car.app.model.ActionStrip
+-import androidx.car.app.model.SearchTemplate
++import androidx.car.app.model.SearchTemplate as CarSearchTemplate
+ import androidx.car.app.model.SearchTemplate.SearchCallback
+ import androidx.car.app.model.Template
++import com.margelo.nitro.swe.iternio.reactnativeautoplay.AndroidAutoScreen
+ import com.margelo.nitro.swe.iternio.reactnativeautoplay.NitroAction
+ import com.margelo.nitro.swe.iternio.reactnativeautoplay.NitroAlignment
+ import com.margelo.nitro.swe.iternio.reactnativeautoplay.NitroSection
+@@ -18,16 +19,48 @@ class SearchTemplate(context: CarContext, config: SearchTemplateConfig) :
+         get() = config.id
+     override val autoDismissMs = config.autoDismissMs
+ 
+-    override fun parse(): Template {
+-        return SearchTemplate.Builder(object : SearchCallback {
+-            override fun onSearchTextChanged(searchText: String) {
+-                config.onSearchTextChanged(searchText)
++    // The host may retain a delegate after Back. Never retain JS handlers or rows
++    // through it, and only dispatch while its owning screen is on top.
++    private class ScreenCallback(private val id: String) : SearchCallback {
++        private fun activeConfig(): SearchTemplateConfig? {
++            val screen = AndroidAutoScreen.getScreen(id) ?: return null
++            val manager = screen.screenManager
++            if (manager.stackSize == 0 || manager.top !== screen) {
++                return null
+             }
+-            override fun onSearchSubmitted(searchText: String) {
+-                config.onSearchTextSubmitted(searchText)
++            val template = AndroidAutoTemplate.getTemplate(id) as? SearchTemplate
++            return template?.takeIf { it.callback === this }?.config
++        }
++
++        override fun onSearchTextChanged(searchText: String) {
++            activeConfig()?.onSearchTextChanged?.invoke(searchText)
++        }
++
++        override fun onSearchSubmitted(searchText: String) {
++            activeConfig()?.onSearchTextSubmitted?.invoke(searchText)
++        }
++    }
++
++    private var callback: ScreenCallback? = null
++    private var builder: CarSearchTemplate.Builder? = null
++    private var builderActions: Array<NitroAction>? = null
++
++    override fun parse(): Template {
++        // AndroidX creates its Binder delegate in the Builder constructor. Keep
++        // that builder across loading, autocomplete and submitted result updates.
++        val current = builder?.takeIf { builderActions === config.headerActions }
++            ?: createBuilder().also {
++                builder = it
++                builderActions = config.headerActions
+             }
+-        }).apply {
+-            setItemList(Parser.parseSearchResult(context, config.results.items))
++        return current.setItemList(Parser.parseSearchResult(context, config.results.items)).build()
++    }
++
++    private fun createBuilder(): CarSearchTemplate.Builder {
++        val currentCallback = ScreenCallback(templateId)
++        callback = currentCallback
++        return CarSearchTemplate.Builder(currentCallback).apply {
++            config.showKeyboardByDefault?.let { setShowKeyboardByDefault(it) }
+             config.searchHint?.let {
+                 setSearchHint(it)
+             }
+@@ -55,7 +88,7 @@ class SearchTemplate(context: CarContext, config: SearchTemplateConfig) :
+                     setActionStrip(actionStripBuilder.build())
+                 }
+             }
+-        }.build()
++        }
+     }
+ 
+     fun updateSearchResults(results: NitroSection) {
+diff --git a/ios/scenes/WindowApplicationSceneDelegate.swift b/ios/scenes/WindowApplicationSceneDelegate.swift
+index 9a99dee0..ae9385ec 100644
+--- a/ios/scenes/WindowApplicationSceneDelegate.swift
++++ b/ios/scenes/WindowApplicationSceneDelegate.swift
+@@ -32,17 +32,12 @@ class WindowApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
+             connectionOptions: connectionOptions
+         )
+ 
+-        if let urlContext = connectionOptions.urlContexts.first {
+-            // Linking API -> on app start
+-            NitroLinkingManager.shared().openURL(urlContext, scene: scene)
++        self.scene(scene, openURLContexts: connectionOptions.urlContexts)
++        for activity in connectionOptions.userActivities {
++            self.scene(scene, continue: activity)
+         }
+-
+-        if let userActivity = connectionOptions.userActivities.first(where: {
+-            userActivity in
+-            userActivity.webpageURL != nil
+-        }) {
+-            // Universal Links -> on app start
+-            NitroLinkingManager.shared().continue(userActivity, scene: scene)
++        if let shortcut = connectionOptions.shortcutItem {
++            self.windowScene(windowScene, performActionFor: shortcut) { _ in }
+         }
+     }
+ 
+@@ -50,20 +45,45 @@ class WindowApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
+         _ scene: UIScene,
+         openURLContexts URLContexts: Set<UIOpenURLContext>
+     ) {
+-        // Linking API -> app already running
+-        guard let urlContext = URLContexts.first else { return }
+-        NitroLinkingManager.shared().openURL(urlContext, scene: scene)
++        // Mirror the URL to Expo's app delegate subscribers, including the dev launcher.
++        let application = UIApplication.shared
++        for urlContext in URLContexts {
++            var options: [UIApplication.OpenURLOptionsKey: Any] = [.openInPlace: urlContext.options.openInPlace]
++            options[.sourceApplication] = urlContext.options.sourceApplication
++            options[.annotation] = urlContext.options.annotation
++            _ = application.delegate?.application?(application, open: urlContext.url, options: options)
++            NitroLinkingManager.shared().openURL(urlContext, scene: scene)
++        }
+     }
+ 
+     func scene(
+         _ scene: UIScene,
+         continue userActivity: NSUserActivity
+     ) {
+-        // Universal Links -> app already running
++        let application = UIApplication.shared
++        _ = application.delegate?.application?(application, continue: userActivity, restorationHandler: { _ in })
+         NitroLinkingManager.shared().continue(userActivity, scene: scene)
+     }
+ 
++    func windowScene(
++        _ windowScene: UIWindowScene,
++        performActionFor shortcutItem: UIApplicationShortcutItem,
++        completionHandler: @escaping (Bool) -> Void
++    ) {
++        let application = UIApplication.shared
++        let handled: Void? = application.delegate?.application?(
++            application,
++            performActionFor: shortcutItem,
++            completionHandler: completionHandler
++        )
++        if handled == nil {
++            completionHandler(false)
++        }
++    }
++
+     func sceneDidBecomeActive(_ scene: UIScene) {
++        let application = UIApplication.shared
++        application.delegate?.applicationDidBecomeActive?(application)
+         SceneStore.setState(
+             moduleName: SceneStore.windowSceneModuleName,
+             state: .didappear
+@@ -71,6 +91,8 @@ class WindowApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
+     }
+ 
+     func sceneWillResignActive(_ scene: UIScene) {
++        let application = UIApplication.shared
++        application.delegate?.applicationWillResignActive?(application)
+         SceneStore.setState(
+             moduleName: SceneStore.windowSceneModuleName,
+             state: .willdisappear
+@@ -78,6 +100,8 @@ class WindowApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
+     }
+ 
+     func sceneWillEnterForeground(_ scene: UIScene) {
++        let application = UIApplication.shared
++        application.delegate?.applicationWillEnterForeground?(application)
+         SceneStore.setState(
+             moduleName: SceneStore.windowSceneModuleName,
+             state: .willappear
+@@ -85,6 +109,8 @@ class WindowApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
+     }
+ 
+     func sceneDidEnterBackground(_ scene: UIScene) {
++        let application = UIApplication.shared
++        application.delegate?.applicationDidEnterBackground?(application)
+         SceneStore.setState(
+             moduleName: SceneStore.windowSceneModuleName,
+             state: .diddisappear
+diff --git a/lib/templates/SearchTemplate.d.ts b/lib/templates/SearchTemplate.d.ts
+index f9fb3062..cead9d83 100644
+--- a/lib/templates/SearchTemplate.d.ts
++++ b/lib/templates/SearchTemplate.d.ts
+@@ -21,6 +21,8 @@ export interface NitroSearchTemplateConfig extends TemplateConfig {
+      * @namespace Android
+      */
+     searchHint?: string;
++    /** Android only. Whether to open the keyboard as soon as search appears. */
++    showKeyboardByDefault?: boolean;
+     /**
+      * Called when the user types on the keyboard. Should be debounced to avoid excessive calls to backend.
+      * @param searchText the text that the user has entered into the search bar
+diff --git a/lib/types/Button.d.ts b/lib/types/Button.d.ts
+index ba9cf5dd..d5038a39 100644
+--- a/lib/types/Button.d.ts
++++ b/lib/types/Button.d.ts
+@@ -1,6 +1,7 @@
+ import type { AutoImage } from './Image';
+ export type MapButton<T = unknown> = {
+     type: 'custom';
++    flags?: Flags | 0;
+     image: AutoImage;
+     onPress: (template: T) => void;
+ };
+@@ -12,6 +13,7 @@ export type ButtonStyle = 'normal' | 'confirm' | 'cancel';
+  */
+ export type MapPanButton = {
+     type: 'pan';
++    flags?: Flags | 0;
+     image: AutoImage;
+ };
+ type BaseButton<T = unknown> = {
+diff --git a/lib/utils/NitroMapButton.d.ts b/lib/utils/NitroMapButton.d.ts
+index db443663..bc47362f 100644
+--- a/lib/utils/NitroMapButton.d.ts
++++ b/lib/utils/NitroMapButton.d.ts
+@@ -5,6 +5,7 @@ export type NitroMapButton = {
+     type: NitroMapButtonType;
+     image: NitroImage;
+     onPress?: () => void;
++    flags?: number;
+ };
+ export declare const NitroMapButton: {
+     convert: <T>(template: T, mapButtons?: MapButtons<T>) => Array<NitroMapButton> | undefined;
+diff --git a/lib/utils/NitroMapButton.js b/lib/utils/NitroMapButton.js
+index f8efa4e7..28e3403d 100644
+--- a/lib/utils/NitroMapButton.js
++++ b/lib/utils/NitroMapButton.js
+@@ -5,7 +5,7 @@ const convert = (template, mapButtons) => {
+         return undefined;
+     }
+     return mapButtons?.map((button) => {
+-        const { type } = button;
++        const { type, flags } = button;
+         const onPress = button.type === 'custom' ? () => button.onPress(template) : undefined;
+         if (button.image.type === 'glyph') {
+             const backgroundColor = Platform.OS === 'android'
+@@ -17,12 +17,14 @@ const convert = (template, mapButtons) => {
+             return {
+                 type,
+                 onPress,
++                flags,
+                 image: NitroImageUtil.convert({ ...button.image, backgroundColor, fontScale }),
+             };
+         }
+         return {
+             type,
+             onPress,
++            flags,
+             image: NitroImageUtil.convert(button.image),
+         };
+     });
+diff --git a/lib-cjs/utils/NitroMapButton.js b/lib-cjs/utils/NitroMapButton.js
+index e5621425..c348df04 100644
+--- a/lib-cjs/utils/NitroMapButton.js
++++ b/lib-cjs/utils/NitroMapButton.js
+@@ -8,7 +8,7 @@ const convert = (template, mapButtons) => {
+         return undefined;
+     }
+     return mapButtons?.map((button) => {
+-        const { type } = button;
++        const { type, flags } = button;
+         const onPress = button.type === 'custom' ? () => button.onPress(template) : undefined;
+         if (button.image.type === 'glyph') {
+             const backgroundColor = react_native_1.Platform.OS === 'android'
+@@ -20,12 +20,14 @@ const convert = (template, mapButtons) => {
+             return {
+                 type,
+                 onPress,
++                flags,
+                 image: NitroImage_1.NitroImageUtil.convert({ ...button.image, backgroundColor, fontScale }),
+             };
+         }
+         return {
+             type,
+             onPress,
++            flags,
+             image: NitroImage_1.NitroImageUtil.convert(button.image),
+         };
+     });
+diff --git a/nitrogen/generated/android/c++/JNitroMapButton.hpp b/nitrogen/generated/android/c++/JNitroMapButton.hpp
+index bc391587..72c5167b 100644
+--- a/nitrogen/generated/android/c++/JNitroMapButton.hpp
++++ b/nitrogen/generated/android/c++/JNitroMapButton.hpp
+@@ -53,6 +53,8 @@ namespace margelo::nitro::swe::iternio::reactnativeautoplay {
+       jni::local_ref<JNitroImage> image = this->getFieldValue(fieldImage);
+       static const auto fieldOnPress = clazz->getField<JFunc_void::javaobject>("onPress");
+       jni::local_ref<JFunc_void::javaobject> onPress = this->getFieldValue(fieldOnPress);
++      static const auto fieldFlags = clazz->getField<jni::JDouble>("flags");
++      jni::local_ref<jni::JDouble> flags = this->getFieldValue(fieldFlags);
+       return NitroMapButton(
+         type->toCpp(),
+         image->toCpp(),
+@@ -64,7 +66,8 @@ namespace margelo::nitro::swe::iternio::reactnativeautoplay {
+             auto onPressRef = jni::make_global(onPress);
+             return JNICallable<JFunc_void, void()>(std::move(onPressRef));
+           }
+-        }()) : std::nullopt
++        }()) : std::nullopt,
++        flags != nullptr ? std::make_optional(flags->value()) : std::nullopt
+       );
+     }
+ 
+@@ -74,14 +77,15 @@ namespace margelo::nitro::swe::iternio::reactnativeautoplay {
+      */
+     [[maybe_unused]]
+     static jni::local_ref<JNitroMapButton::javaobject> fromCpp(const NitroMapButton& value) {
+-      using JSignature = JNitroMapButton(jni::alias_ref<JNitroMapButtonType>, jni::alias_ref<JNitroImage>, jni::alias_ref<JFunc_void::javaobject>);
++      using JSignature = JNitroMapButton(jni::alias_ref<JNitroMapButtonType>, jni::alias_ref<JNitroImage>, jni::alias_ref<JFunc_void::javaobject>, jni::alias_ref<jni::JDouble>);
+       static const auto clazz = javaClassStatic();
+       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
+       return create(
+         clazz,
+         JNitroMapButtonType::fromCpp(value.type),
+         JNitroImage::fromCpp(value.image),
+-        value.onPress.has_value() ? JFunc_void_cxx::fromCpp(value.onPress.value()) : nullptr
++        value.onPress.has_value() ? JFunc_void_cxx::fromCpp(value.onPress.value()) : nullptr,
++        value.flags.has_value() ? jni::JDouble::valueOf(value.flags.value()) : nullptr
+       );
+     }
+   };
+diff --git a/nitrogen/generated/android/c++/JSearchTemplateConfig.hpp b/nitrogen/generated/android/c++/JSearchTemplateConfig.hpp
+index 861a8145..9a52ffb7 100644
+--- a/nitrogen/generated/android/c++/JSearchTemplateConfig.hpp
++++ b/nitrogen/generated/android/c++/JSearchTemplateConfig.hpp
+@@ -98,6 +98,8 @@ namespace margelo::nitro::swe::iternio::reactnativeautoplay {
+       jni::local_ref<jni::JString> initialSearchText = this->getFieldValue(fieldInitialSearchText);
+       static const auto fieldSearchHint = clazz->getField<jni::JString>("searchHint");
+       jni::local_ref<jni::JString> searchHint = this->getFieldValue(fieldSearchHint);
++      static const auto fieldShowKeyboardByDefault = clazz->getField<jni::JBoolean>("showKeyboardByDefault");
++      jni::local_ref<jni::JBoolean> showKeyboardByDefault = this->getFieldValue(fieldShowKeyboardByDefault);
+       static const auto fieldOnSearchTextChanged = clazz->getField<JFunc_void_std__string::javaobject>("onSearchTextChanged");
+       jni::local_ref<JFunc_void_std__string::javaobject> onSearchTextChanged = this->getFieldValue(fieldOnSearchTextChanged);
+       static const auto fieldOnSearchTextSubmitted = clazz->getField<JFunc_void_std__string::javaobject>("onSearchTextSubmitted");
+@@ -164,6 +166,7 @@ namespace margelo::nitro::swe::iternio::reactnativeautoplay {
+         results->toCpp(),
+         initialSearchText != nullptr ? std::make_optional(initialSearchText->toStdString()) : std::nullopt,
+         searchHint != nullptr ? std::make_optional(searchHint->toStdString()) : std::nullopt,
++        showKeyboardByDefault != nullptr ? std::make_optional(static_cast<bool>(showKeyboardByDefault->value())) : std::nullopt,
+         [&]() -> std::function<void(const std::string& /* searchText */)> {
+           if (onSearchTextChanged->isInstanceOf(JFunc_void_std__string_cxx::javaClassStatic())) [[likely]] {
+             auto downcast = jni::static_ref_cast<JFunc_void_std__string_cxx::javaobject>(onSearchTextChanged);
+@@ -191,7 +194,7 @@ namespace margelo::nitro::swe::iternio::reactnativeautoplay {
+      */
+     [[maybe_unused]]
+     static jni::local_ref<JSearchTemplateConfig::javaobject> fromCpp(const SearchTemplateConfig& value) {
+-      using JSignature = JSearchTemplateConfig(jni::alias_ref<jni::JString>, jni::alias_ref<JFunc_void_std__optional_bool_::javaobject>, jni::alias_ref<JFunc_void_std__optional_bool_::javaobject>, jni::alias_ref<JFunc_void_std__optional_bool_::javaobject>, jni::alias_ref<JFunc_void_std__optional_bool_::javaobject>, jni::alias_ref<JFunc_void::javaobject>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JArrayClass<JNitroAction>>, jni::alias_ref<JAutoText>, jni::alias_ref<JNitroSection>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<JFunc_void_std__string::javaobject>, jni::alias_ref<JFunc_void_std__string::javaobject>);
++      using JSignature = JSearchTemplateConfig(jni::alias_ref<jni::JString>, jni::alias_ref<JFunc_void_std__optional_bool_::javaobject>, jni::alias_ref<JFunc_void_std__optional_bool_::javaobject>, jni::alias_ref<JFunc_void_std__optional_bool_::javaobject>, jni::alias_ref<JFunc_void_std__optional_bool_::javaobject>, jni::alias_ref<JFunc_void::javaobject>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JArrayClass<JNitroAction>>, jni::alias_ref<JAutoText>, jni::alias_ref<JNitroSection>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JBoolean>, jni::alias_ref<JFunc_void_std__string::javaobject>, jni::alias_ref<JFunc_void_std__string::javaobject>);
+       static const auto clazz = javaClassStatic();
+       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
+       return create(
+@@ -217,6 +220,7 @@ namespace margelo::nitro::swe::iternio::reactnativeautoplay {
+         JNitroSection::fromCpp(value.results),
+         value.initialSearchText.has_value() ? jni::make_jstring(value.initialSearchText.value()) : nullptr,
+         value.searchHint.has_value() ? jni::make_jstring(value.searchHint.value()) : nullptr,
++        value.showKeyboardByDefault.has_value() ? jni::JBoolean::valueOf(value.showKeyboardByDefault.value()) : nullptr,
+         JFunc_void_std__string_cxx::fromCpp(value.onSearchTextChanged),
+         JFunc_void_std__string_cxx::fromCpp(value.onSearchTextSubmitted)
+       );
+diff --git a/nitrogen/generated/android/kotlin/com/margelo/nitro/swe/iternio/reactnativeautoplay/NitroMapButton.kt b/nitrogen/generated/android/kotlin/com/margelo/nitro/swe/iternio/reactnativeautoplay/NitroMapButton.kt
+index d9569803..b550ad31 100644
+--- a/nitrogen/generated/android/kotlin/com/margelo/nitro/swe/iternio/reactnativeautoplay/NitroMapButton.kt
++++ b/nitrogen/generated/android/kotlin/com/margelo/nitro/swe/iternio/reactnativeautoplay/NitroMapButton.kt
+@@ -26,13 +26,16 @@ data class NitroMapButton(
+   val image: NitroImage,
+   @DoNotStrip
+   @Keep
+-  val onPress: Func_void?
++  val onPress: Func_void?,
++  @DoNotStrip
++  @Keep
++  val flags: Double?
+ ) {
+   /**
+    * Create a new instance of NitroMapButton from Kotlin
+    */
+-  constructor(type: NitroMapButtonType, image: NitroImage, onPress: (() -> Unit)?):
+-         this(type, image, onPress?.let { Func_void_java(it) })
++  constructor(type: NitroMapButtonType, image: NitroImage, onPress: (() -> Unit)?, flags: Double?):
++         this(type, image, onPress?.let { Func_void_java(it) }, flags)
+ 
+   override fun equals(other: Any?): Boolean {
+     if (this === other) return true
+@@ -40,13 +43,15 @@ data class NitroMapButton(
+     return Objects.deepEquals(this.type, other.type)
+       && Objects.deepEquals(this.image, other.image)
+       && Objects.deepEquals(this.onPress, other.onPress)
++      && Objects.deepEquals(this.flags, other.flags)
+   }
+ 
+   override fun hashCode(): Int {
+     return arrayOf<Any?>(
+       type,
+       image,
+-      onPress
++      onPress,
++      flags
+     ).contentDeepHashCode()
+   }
+ 
+@@ -58,8 +63,8 @@ data class NitroMapButton(
+     @Keep
+     @Suppress("unused")
+     @JvmStatic
+-    private fun fromCpp(type: NitroMapButtonType, image: NitroImage, onPress: Func_void?): NitroMapButton {
+-      return NitroMapButton(type, image, onPress)
++    private fun fromCpp(type: NitroMapButtonType, image: NitroImage, onPress: Func_void?, flags: Double?): NitroMapButton {
++      return NitroMapButton(type, image, onPress, flags)
+     }
+   }
+ }
+diff --git a/nitrogen/generated/android/kotlin/com/margelo/nitro/swe/iternio/reactnativeautoplay/SearchTemplateConfig.kt b/nitrogen/generated/android/kotlin/com/margelo/nitro/swe/iternio/reactnativeautoplay/SearchTemplateConfig.kt
+index eb7c9e63..d88369bb 100644
+--- a/nitrogen/generated/android/kotlin/com/margelo/nitro/swe/iternio/reactnativeautoplay/SearchTemplateConfig.kt
++++ b/nitrogen/generated/android/kotlin/com/margelo/nitro/swe/iternio/reactnativeautoplay/SearchTemplateConfig.kt
+@@ -56,6 +56,9 @@ data class SearchTemplateConfig(
+   val searchHint: String?,
+   @DoNotStrip
+   @Keep
++  val showKeyboardByDefault: Boolean?,
++  @DoNotStrip
++  @Keep
+   val onSearchTextChanged: Func_void_std__string,
+   @DoNotStrip
+   @Keep
+@@ -64,8 +67,8 @@ data class SearchTemplateConfig(
+   /**
+    * Create a new instance of SearchTemplateConfig from Kotlin
+    */
+-  constructor(id: String, onWillAppear: ((animated: Boolean?) -> Unit)?, onWillDisappear: ((animated: Boolean?) -> Unit)?, onDidAppear: ((animated: Boolean?) -> Unit)?, onDidDisappear: ((animated: Boolean?) -> Unit)?, onPopped: (() -> Unit)?, autoDismissMs: Double?, headerActions: Array<NitroAction>?, title: AutoText, results: NitroSection, initialSearchText: String?, searchHint: String?, onSearchTextChanged: (searchText: String) -> Unit, onSearchTextSubmitted: (searchText: String) -> Unit):
+-         this(id, onWillAppear?.let { Func_void_std__optional_bool__java(it) }, onWillDisappear?.let { Func_void_std__optional_bool__java(it) }, onDidAppear?.let { Func_void_std__optional_bool__java(it) }, onDidDisappear?.let { Func_void_std__optional_bool__java(it) }, onPopped?.let { Func_void_java(it) }, autoDismissMs, headerActions, title, results, initialSearchText, searchHint, Func_void_std__string_java(onSearchTextChanged), Func_void_std__string_java(onSearchTextSubmitted))
++  constructor(id: String, onWillAppear: ((animated: Boolean?) -> Unit)?, onWillDisappear: ((animated: Boolean?) -> Unit)?, onDidAppear: ((animated: Boolean?) -> Unit)?, onDidDisappear: ((animated: Boolean?) -> Unit)?, onPopped: (() -> Unit)?, autoDismissMs: Double?, headerActions: Array<NitroAction>?, title: AutoText, results: NitroSection, initialSearchText: String?, searchHint: String?, showKeyboardByDefault: Boolean?, onSearchTextChanged: (searchText: String) -> Unit, onSearchTextSubmitted: (searchText: String) -> Unit):
++         this(id, onWillAppear?.let { Func_void_std__optional_bool__java(it) }, onWillDisappear?.let { Func_void_std__optional_bool__java(it) }, onDidAppear?.let { Func_void_std__optional_bool__java(it) }, onDidDisappear?.let { Func_void_std__optional_bool__java(it) }, onPopped?.let { Func_void_java(it) }, autoDismissMs, headerActions, title, results, initialSearchText, searchHint, showKeyboardByDefault, Func_void_std__string_java(onSearchTextChanged), Func_void_std__string_java(onSearchTextSubmitted))
+ 
+   override fun equals(other: Any?): Boolean {
+     if (this === other) return true
+@@ -82,6 +85,7 @@ data class SearchTemplateConfig(
+       && Objects.deepEquals(this.results, other.results)
+       && Objects.deepEquals(this.initialSearchText, other.initialSearchText)
+       && Objects.deepEquals(this.searchHint, other.searchHint)
++      && Objects.deepEquals(this.showKeyboardByDefault, other.showKeyboardByDefault)
+       && Objects.deepEquals(this.onSearchTextChanged, other.onSearchTextChanged)
+       && Objects.deepEquals(this.onSearchTextSubmitted, other.onSearchTextSubmitted)
+   }
+@@ -100,6 +104,7 @@ data class SearchTemplateConfig(
+       results,
+       initialSearchText,
+       searchHint,
++      showKeyboardByDefault,
+       onSearchTextChanged,
+       onSearchTextSubmitted
+     ).contentDeepHashCode()
+@@ -113,8 +118,8 @@ data class SearchTemplateConfig(
+     @Keep
+     @Suppress("unused")
+     @JvmStatic
+-    private fun fromCpp(id: String, onWillAppear: Func_void_std__optional_bool_?, onWillDisappear: Func_void_std__optional_bool_?, onDidAppear: Func_void_std__optional_bool_?, onDidDisappear: Func_void_std__optional_bool_?, onPopped: Func_void?, autoDismissMs: Double?, headerActions: Array<NitroAction>?, title: AutoText, results: NitroSection, initialSearchText: String?, searchHint: String?, onSearchTextChanged: Func_void_std__string, onSearchTextSubmitted: Func_void_std__string): SearchTemplateConfig {
+-      return SearchTemplateConfig(id, onWillAppear, onWillDisappear, onDidAppear, onDidDisappear, onPopped, autoDismissMs, headerActions, title, results, initialSearchText, searchHint, onSearchTextChanged, onSearchTextSubmitted)
++    private fun fromCpp(id: String, onWillAppear: Func_void_std__optional_bool_?, onWillDisappear: Func_void_std__optional_bool_?, onDidAppear: Func_void_std__optional_bool_?, onDidDisappear: Func_void_std__optional_bool_?, onPopped: Func_void?, autoDismissMs: Double?, headerActions: Array<NitroAction>?, title: AutoText, results: NitroSection, initialSearchText: String?, searchHint: String?, showKeyboardByDefault: Boolean?, onSearchTextChanged: Func_void_std__string, onSearchTextSubmitted: Func_void_std__string): SearchTemplateConfig {
++      return SearchTemplateConfig(id, onWillAppear, onWillDisappear, onDidAppear, onDidDisappear, onPopped, autoDismissMs, headerActions, title, results, initialSearchText, searchHint, showKeyboardByDefault, onSearchTextChanged, onSearchTextSubmitted)
+     }
+   }
+ }
+diff --git a/nitrogen/generated/ios/swift/NitroMapButton.swift b/nitrogen/generated/ios/swift/NitroMapButton.swift
+index bc2da59f..637d4bde 100644
+--- a/nitrogen/generated/ios/swift/NitroMapButton.swift
++++ b/nitrogen/generated/ios/swift/NitroMapButton.swift
+@@ -18,7 +18,7 @@ public extension NitroMapButton {
+   /**
+    * Create a new instance of `NitroMapButton`.
+    */
+-  init(type: NitroMapButtonType, image: NitroImage, onPress: (() -> Void)?) {
++  init(type: NitroMapButtonType, image: NitroImage, onPress: (() -> Void)?, flags: Double?) {
+     self.init(type, { () -> bridge.std__variant_GlyphImage__AssetImage__RemoteImage_ in
+       switch image {
+         case .first(let __value):
+@@ -37,6 +37,12 @@ public extension NitroMapButton {
+       } else {
+         return .init()
+       }
++    }(), { () -> bridge.std__optional_double_ in
++      if let __unwrappedValue = flags {
++        return bridge.create_std__optional_double_(__unwrappedValue)
++      } else {
++        return .init()
++      }
+     }())
+   }
+ 
+@@ -81,4 +87,16 @@ public extension NitroMapButton {
+       }
+     }()
+   }
++  
++  @inline(__always)
++  var flags: Double? {
++    return { () -> Double? in
++      if bridge.has_value_std__optional_double_(self.__flags) {
++        let __unwrapped = bridge.get_std__optional_double_(self.__flags)
++        return __unwrapped
++      } else {
++        return nil
++      }
++    }()
++  }
+ }
+diff --git a/nitrogen/generated/ios/swift/SearchTemplateConfig.swift b/nitrogen/generated/ios/swift/SearchTemplateConfig.swift
+index 32a930cf..4523413a 100644
+--- a/nitrogen/generated/ios/swift/SearchTemplateConfig.swift
++++ b/nitrogen/generated/ios/swift/SearchTemplateConfig.swift
+@@ -18,7 +18,7 @@ public extension SearchTemplateConfig {
+   /**
+    * Create a new instance of `SearchTemplateConfig`.
+    */
+-  init(id: String, onWillAppear: ((_ animated: Bool?) -> Void)?, onWillDisappear: ((_ animated: Bool?) -> Void)?, onDidAppear: ((_ animated: Bool?) -> Void)?, onDidDisappear: ((_ animated: Bool?) -> Void)?, onPopped: (() -> Void)?, autoDismissMs: Double?, headerActions: [NitroAction]?, title: AutoText, results: NitroSection, initialSearchText: String?, searchHint: String?, onSearchTextChanged: @escaping (_ searchText: String) -> Void, onSearchTextSubmitted: @escaping (_ searchText: String) -> Void) {
++  init(id: String, onWillAppear: ((_ animated: Bool?) -> Void)?, onWillDisappear: ((_ animated: Bool?) -> Void)?, onDidAppear: ((_ animated: Bool?) -> Void)?, onDidDisappear: ((_ animated: Bool?) -> Void)?, onPopped: (() -> Void)?, autoDismissMs: Double?, headerActions: [NitroAction]?, title: AutoText, results: NitroSection, initialSearchText: String?, searchHint: String?, showKeyboardByDefault: Bool?, onSearchTextChanged: @escaping (_ searchText: String) -> Void, onSearchTextSubmitted: @escaping (_ searchText: String) -> Void) {
+     self.init(std.string(id), { () -> bridge.std__optional_std__function_void_std__optional_bool_____animated______ in
+       if let __unwrappedValue = onWillAppear {
+         return bridge.create_std__optional_std__function_void_std__optional_bool_____animated______({ () -> bridge.Func_void_std__optional_bool_ in
+@@ -94,6 +94,12 @@ public extension SearchTemplateConfig {
+       } else {
+         return .init()
+       }
++    }(), { () -> bridge.std__optional_bool_ in
++      if let __unwrappedValue = showKeyboardByDefault {
++        return bridge.create_std__optional_bool_(__unwrappedValue)
++      } else {
++        return .init()
++      }
+     }(), { () -> bridge.Func_void_std__string in
+       let __closureWrapper = Func_void_std__string(onSearchTextChanged)
+       return bridge.create_Func_void_std__string(__closureWrapper.toUnsafe())
+@@ -275,6 +281,18 @@ public extension SearchTemplateConfig {
+     }()
+   }
+   
++  @inline(__always)
++  var showKeyboardByDefault: Bool? {
++    return { () -> Bool? in
++      if bridge.has_value_std__optional_bool_(self.__showKeyboardByDefault) {
++        let __unwrapped = bridge.get_std__optional_bool_(self.__showKeyboardByDefault)
++        return __unwrapped
++      } else {
++        return nil
++      }
++    }()
++  }
++  
+   @inline(__always)
+   var onSearchTextChanged: (_ searchText: String) -> Void {
+     return { () -> (String) -> Void in
+diff --git a/nitrogen/generated/shared/c++/NitroMapButton.hpp b/nitrogen/generated/shared/c++/NitroMapButton.hpp
+index 2e98d368..91722f6d 100644
+--- a/nitrogen/generated/shared/c++/NitroMapButton.hpp
++++ b/nitrogen/generated/shared/c++/NitroMapButton.hpp
+@@ -55,10 +55,11 @@ namespace margelo::nitro::swe::iternio::reactnativeautoplay {
+     NitroMapButtonType type     SWIFT_PRIVATE;
+     std::variant<GlyphImage, AssetImage, RemoteImage> image     SWIFT_PRIVATE;
+     std::optional<std::function<void()>> onPress     SWIFT_PRIVATE;
++    std::optional<double> flags     SWIFT_PRIVATE;
+ 
+   public:
+     NitroMapButton() = default;
+-    explicit NitroMapButton(NitroMapButtonType type, std::variant<GlyphImage, AssetImage, RemoteImage> image, std::optional<std::function<void()>> onPress): type(type), image(image), onPress(onPress) {}
++    explicit NitroMapButton(NitroMapButtonType type, std::variant<GlyphImage, AssetImage, RemoteImage> image, std::optional<std::function<void()>> onPress, std::optional<double> flags): type(type), image(image), onPress(onPress), flags(flags) {}
+ 
+   public:
+     // NitroMapButton is not equatable because these properties are not equatable: onPress
+@@ -76,7 +77,8 @@ namespace margelo::nitro {
+       return margelo::nitro::swe::iternio::reactnativeautoplay::NitroMapButton(
+         JSIConverter<margelo::nitro::swe::iternio::reactnativeautoplay::NitroMapButtonType>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "type"))),
+         JSIConverter<std::variant<margelo::nitro::swe::iternio::reactnativeautoplay::GlyphImage, margelo::nitro::swe::iternio::reactnativeautoplay::AssetImage, margelo::nitro::swe::iternio::reactnativeautoplay::RemoteImage>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "image"))),
+-        JSIConverter<std::optional<std::function<void()>>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "onPress")))
++        JSIConverter<std::optional<std::function<void()>>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "onPress"))),
++        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "flags")))
+       );
+     }
+     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::swe::iternio::reactnativeautoplay::NitroMapButton& arg) {
+@@ -84,6 +86,7 @@ namespace margelo::nitro {
+       obj.setProperty(runtime, PropNameIDCache::get(runtime, "type"), JSIConverter<margelo::nitro::swe::iternio::reactnativeautoplay::NitroMapButtonType>::toJSI(runtime, arg.type));
+       obj.setProperty(runtime, PropNameIDCache::get(runtime, "image"), JSIConverter<std::variant<margelo::nitro::swe::iternio::reactnativeautoplay::GlyphImage, margelo::nitro::swe::iternio::reactnativeautoplay::AssetImage, margelo::nitro::swe::iternio::reactnativeautoplay::RemoteImage>>::toJSI(runtime, arg.image));
+       obj.setProperty(runtime, PropNameIDCache::get(runtime, "onPress"), JSIConverter<std::optional<std::function<void()>>>::toJSI(runtime, arg.onPress));
++      obj.setProperty(runtime, PropNameIDCache::get(runtime, "flags"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.flags));
+       return obj;
+     }
+     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
+@@ -97,6 +100,7 @@ namespace margelo::nitro {
+       if (!JSIConverter<margelo::nitro::swe::iternio::reactnativeautoplay::NitroMapButtonType>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "type")))) return false;
+       if (!JSIConverter<std::variant<margelo::nitro::swe::iternio::reactnativeautoplay::GlyphImage, margelo::nitro::swe::iternio::reactnativeautoplay::AssetImage, margelo::nitro::swe::iternio::reactnativeautoplay::RemoteImage>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "image")))) return false;
+       if (!JSIConverter<std::optional<std::function<void()>>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "onPress")))) return false;
++      if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "flags")))) return false;
+       return true;
+     }
+   };
+diff --git a/nitrogen/generated/shared/c++/SearchTemplateConfig.hpp b/nitrogen/generated/shared/c++/SearchTemplateConfig.hpp
+index 202db5e5..05a5513d 100644
+--- a/nitrogen/generated/shared/c++/SearchTemplateConfig.hpp
++++ b/nitrogen/generated/shared/c++/SearchTemplateConfig.hpp
+@@ -62,12 +62,13 @@ namespace margelo::nitro::swe::iternio::reactnativeautoplay {
+     NitroSection results     SWIFT_PRIVATE;
+     std::optional<std::string> initialSearchText     SWIFT_PRIVATE;
+     std::optional<std::string> searchHint     SWIFT_PRIVATE;
++    std::optional<bool> showKeyboardByDefault     SWIFT_PRIVATE;
+     std::function<void(const std::string& /* searchText */)> onSearchTextChanged     SWIFT_PRIVATE;
+     std::function<void(const std::string& /* searchText */)> onSearchTextSubmitted     SWIFT_PRIVATE;
+ 
+   public:
+     SearchTemplateConfig() = default;
+-    explicit SearchTemplateConfig(std::string id, std::optional<std::function<void(std::optional<bool> /* animated */)>> onWillAppear, std::optional<std::function<void(std::optional<bool> /* animated */)>> onWillDisappear, std::optional<std::function<void(std::optional<bool> /* animated */)>> onDidAppear, std::optional<std::function<void(std::optional<bool> /* animated */)>> onDidDisappear, std::optional<std::function<void()>> onPopped, std::optional<double> autoDismissMs, std::optional<std::vector<NitroAction>> headerActions, AutoText title, NitroSection results, std::optional<std::string> initialSearchText, std::optional<std::string> searchHint, std::function<void(const std::string& /* searchText */)> onSearchTextChanged, std::function<void(const std::string& /* searchText */)> onSearchTextSubmitted): id(id), onWillAppear(onWillAppear), onWillDisappear(onWillDisappear), onDidAppear(onDidAppear), onDidDisappear(onDidDisappear), onPopped(onPopped), autoDismissMs(autoDismissMs), headerActions(headerActions), title(title), results(results), initialSearchText(initialSearchText), searchHint(searchHint), onSearchTextChanged(onSearchTextChanged), onSearchTextSubmitted(onSearchTextSubmitted) {}
++    explicit SearchTemplateConfig(std::string id, std::optional<std::function<void(std::optional<bool> /* animated */)>> onWillAppear, std::optional<std::function<void(std::optional<bool> /* animated */)>> onWillDisappear, std::optional<std::function<void(std::optional<bool> /* animated */)>> onDidAppear, std::optional<std::function<void(std::optional<bool> /* animated */)>> onDidDisappear, std::optional<std::function<void()>> onPopped, std::optional<double> autoDismissMs, std::optional<std::vector<NitroAction>> headerActions, AutoText title, NitroSection results, std::optional<std::string> initialSearchText, std::optional<std::string> searchHint, std::optional<bool> showKeyboardByDefault, std::function<void(const std::string& /* searchText */)> onSearchTextChanged, std::function<void(const std::string& /* searchText */)> onSearchTextSubmitted): id(id), onWillAppear(onWillAppear), onWillDisappear(onWillDisappear), onDidAppear(onDidAppear), onDidDisappear(onDidDisappear), onPopped(onPopped), autoDismissMs(autoDismissMs), headerActions(headerActions), title(title), results(results), initialSearchText(initialSearchText), searchHint(searchHint), showKeyboardByDefault(showKeyboardByDefault), onSearchTextChanged(onSearchTextChanged), onSearchTextSubmitted(onSearchTextSubmitted) {}
+ 
+   public:
+     // SearchTemplateConfig is not equatable because these properties are not equatable: onWillAppear, onWillDisappear, onDidAppear, onDidDisappear, onPopped, headerActions, results, onSearchTextChanged, onSearchTextSubmitted
+@@ -95,6 +96,7 @@ namespace margelo::nitro {
+         JSIConverter<margelo::nitro::swe::iternio::reactnativeautoplay::NitroSection>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "results"))),
+         JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "initialSearchText"))),
+         JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "searchHint"))),
++        JSIConverter<std::optional<bool>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "showKeyboardByDefault"))),
+         JSIConverter<std::function<void(const std::string&)>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "onSearchTextChanged"))),
+         JSIConverter<std::function<void(const std::string&)>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "onSearchTextSubmitted")))
+       );
+@@ -113,6 +115,7 @@ namespace margelo::nitro {
+       obj.setProperty(runtime, PropNameIDCache::get(runtime, "results"), JSIConverter<margelo::nitro::swe::iternio::reactnativeautoplay::NitroSection>::toJSI(runtime, arg.results));
+       obj.setProperty(runtime, PropNameIDCache::get(runtime, "initialSearchText"), JSIConverter<std::optional<std::string>>::toJSI(runtime, arg.initialSearchText));
+       obj.setProperty(runtime, PropNameIDCache::get(runtime, "searchHint"), JSIConverter<std::optional<std::string>>::toJSI(runtime, arg.searchHint));
++      obj.setProperty(runtime, PropNameIDCache::get(runtime, "showKeyboardByDefault"), JSIConverter<std::optional<bool>>::toJSI(runtime, arg.showKeyboardByDefault));
+       obj.setProperty(runtime, PropNameIDCache::get(runtime, "onSearchTextChanged"), JSIConverter<std::function<void(const std::string&)>>::toJSI(runtime, arg.onSearchTextChanged));
+       obj.setProperty(runtime, PropNameIDCache::get(runtime, "onSearchTextSubmitted"), JSIConverter<std::function<void(const std::string&)>>::toJSI(runtime, arg.onSearchTextSubmitted));
+       return obj;
+@@ -137,6 +140,7 @@ namespace margelo::nitro {
+       if (!JSIConverter<margelo::nitro::swe::iternio::reactnativeautoplay::NitroSection>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "results")))) return false;
+       if (!JSIConverter<std::optional<std::string>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "initialSearchText")))) return false;
+       if (!JSIConverter<std::optional<std::string>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "searchHint")))) return false;
++      if (!JSIConverter<std::optional<bool>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "showKeyboardByDefault")))) return false;
+       if (!JSIConverter<std::function<void(const std::string&)>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "onSearchTextChanged")))) return false;
+       if (!JSIConverter<std::function<void(const std::string&)>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "onSearchTextSubmitted")))) return false;
+       return true;
+diff --git a/src/templates/SearchTemplate.ts b/src/templates/SearchTemplate.ts
+index 25d1d9b9..f674e7b2 100644
+--- a/src/templates/SearchTemplate.ts
++++ b/src/templates/SearchTemplate.ts
+@@ -32,6 +32,8 @@ export interface NitroSearchTemplateConfig extends TemplateConfig {
+    * @namespace Android
+    */
+   searchHint?: string;
++  /** Android only. Whether to open the keyboard as soon as search appears. */
++  showKeyboardByDefault?: boolean;
+   /**
+    * Called when the user types on the keyboard. Should be debounced to avoid excessive calls to backend.
+    * @param searchText the text that the user has entered into the search bar
+diff --git a/src/types/Button.ts b/src/types/Button.ts
+index 460fabda..34ea5ff5 100644
+--- a/src/types/Button.ts
++++ b/src/types/Button.ts
+@@ -2,6 +2,7 @@ import type { AutoImage } from './Image';
+ 
+ export type MapButton<T = unknown> = {
+   type: 'custom';
++  flags?: Flags | 0;
+   image: AutoImage;
+   onPress: (template: T) => void;
+ };
+@@ -15,6 +16,7 @@ export type ButtonStyle = 'normal' | 'confirm' | 'cancel';
+  */
+ export type MapPanButton = {
+   type: 'pan';
++  flags?: Flags | 0;
+   image: AutoImage;
+ };
+ 
+diff --git a/src/utils/NitroMapButton.ts b/src/utils/NitroMapButton.ts
+index be30e5c2..97d2c962 100644
+--- a/src/utils/NitroMapButton.ts
++++ b/src/utils/NitroMapButton.ts
+@@ -8,6 +8,7 @@ export type NitroMapButton = {
+   type: NitroMapButtonType;
+   image: NitroImage;
+   onPress?: () => void;
++  flags?: number;
+ };
+ 
+ const convert = <T>(template: T, mapButtons?: MapButtons<T>): Array<NitroMapButton> | undefined => {
+@@ -16,7 +17,7 @@ const convert = <T>(template: T, mapButtons?: MapButtons<T>): Array<NitroMapButt
+   }
+ 
+   return mapButtons?.map<NitroMapButton>((button) => {
+-    const { type } = button;
++    const { type, flags } = button;
+     const onPress = button.type === 'custom' ? () => button.onPress(template) : undefined;
+ 
+     if (button.image.type === 'glyph') {
+@@ -32,6 +33,7 @@ const convert = <T>(template: T, mapButtons?: MapButtons<T>): Array<NitroMapButt
+       return {
+         type,
+         onPress,
++        flags,
+         image: NitroImageUtil.convert({ ...button.image, backgroundColor, fontScale }),
+       };
+     }
+@@ -39,6 +41,7 @@ const convert = <T>(template: T, mapButtons?: MapButtons<T>): Array<NitroMapButt
+     return {
+       type,
+       onPress,
++      flags,
+       image: NitroImageUtil.convert(button.image),
+     };
+   });

@@ -1,7 +1,7 @@
 /.phpunit.cache
-/node_modules
-/expo/ios
-/expo/android
+node_modules/
+/apps/driversagainstflock/mobile/ios
+/apps/driversagainstflock/mobile/android
 /public/build
 /public/hot
 /public/storage
@@ -35,6 +35,6 @@ yarn-error.log
 OSM.md
 
 # Firebase configuration required by the nested Expo application's native build.
-!expo/*-google-services.json
-!expo/*-GoogleService-Info.plist
-!expo/*-service-account-*.json
+!apps/driversagainstflock/mobile/*-google-services.json
+!apps/driversagainstflock/mobile/*-GoogleService-Info.plist
+!apps/driversagainstflock/mobile/*-service-account-*.json

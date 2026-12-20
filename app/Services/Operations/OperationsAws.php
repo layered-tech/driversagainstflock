@@ -16,13 +16,12 @@ class OperationsAws
         return new CloudWatchClient(['version' => '2010-08-01', ...$this->options()]);
     }
 
-    /** @return array{region: string, retries: int, http: array{connect_timeout: int, timeout: float}} */
+    /** @return array{region: string, retries: int} */
     private function options(): array
     {
         return [
             'region' => config('services.cloudwatch.region'),
             'retries' => 0,
-            'http' => ['connect_timeout' => 1, 'timeout' => 1.5],
         ];
     }
 

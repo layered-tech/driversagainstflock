@@ -14,6 +14,7 @@ use Throwable;
 class NightwatchPrivacyRedactor
 {
     private const PRIVATE_HEADER_FRAGMENTS = [
+        'authorization',
         'client-ip',
         'connecting-ip',
         'forwarded',

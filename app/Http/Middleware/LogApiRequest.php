@@ -69,19 +69,20 @@ class LogApiRequest
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $privateAreaPayload = $request->is('api/v1/areas', 'api/v1/areas/*', 'api/v1/area-devices');
+        $mobile = str_starts_with($request->bearerToken() ?? '', 'mobile_');
+        $privatePayload = $mobile || $request->is('api/v1/areas', 'api/v1/areas/*', 'api/v1/area-devices', 'api/v1/mobile-users', 'api/sanctum/token', 'api/user');
         $startedAt = hrtime(true);
         $response = $next($request);
 
         ApiLog::query()->create([
             'method' => $request->method(),
-            'request_path' => $request->path(),
+            'request_path' => $mobile ? $request->route()->uri() : $request->path(),
             'status' => $response->getStatusCode(),
             'elapsed_ms' => (int) round((hrtime(true) - $startedAt) / 1_000_000),
             'request_headers' => $this->redactHeaders($request->headers->all()),
-            'request_payload' => $privateAreaPayload ? ['redacted' => true] : $this->redactPayload($request->all()),
+            'request_payload' => $privatePayload ? ['redacted' => true] : $this->redactPayload($request->all()),
             'response_headers' => $this->redactHeaders($response->headers->all()),
-            'response_payload' => $privateAreaPayload ? ['redacted' => true] : $this->responsePayload($response),
+            'response_payload' => $privatePayload ? ['redacted' => true] : $this->responsePayload($response),
         ]);
 
         return $response;

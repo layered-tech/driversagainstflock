@@ -1,5 +1,7 @@
 <?php
 
+use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Http\Client\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Middleware\ThrottleRequestsWithRedis;
 use Illuminate\Support\Facades\Cache;
@@ -95,6 +97,19 @@ it('caches upstream responses for nearby coordinates', function () {
     $this->getJson('/api/v1/police-alerts?latitude=30.2672&longitude=-97.7431')->assertOk();
     $this->getJson('/api/v1/police-alerts?latitude=30.2673&longitude=-97.7432')->assertOk();
 
+    Http::assertSentCount(1);
+});
+
+it('uses the default HTTP client timeouts for police alert lookups', function () {
+    Http::fake(function (Request $request, array $options): PromiseInterface {
+        expect($options['connect_timeout'])->toBe(10)
+            ->and($options['timeout'])->toBe(30);
+
+        return Http::response(['data' => ['alerts' => []]]);
+    });
+
+    $this->getJson('/api/v1/police-alerts?latitude=30.2672&longitude=-97.7431')
+        ->assertOk()->assertJsonPath('ok', true);
     Http::assertSentCount(1);
 });
 

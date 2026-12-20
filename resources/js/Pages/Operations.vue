@@ -3,6 +3,7 @@ import DafInternalHeader from '@/Components/Daf/DafInternalHeader.vue';
 import ActivityPanels from '@/Components/Operations/ActivityPanels.vue';
 import ApiTraffic from '@/Components/Operations/ApiTraffic.vue';
 import DataPanels from '@/Components/Operations/DataPanels.vue';
+import MobileUsage from '@/Components/Operations/MobileUsage.vue';
 import MonitoringPanels from '@/Components/Operations/MonitoringPanels.vue';
 import ServiceMap from '@/Components/Operations/ServiceMap.vue';
 import UnmatchedTraffic from '@/Components/Operations/UnmatchedTraffic.vue';
@@ -18,7 +19,7 @@ import {
     PlayIcon,
 } from '@heroicons/vue/24/outline';
 import { Head } from '@inertiajs/vue3';
-import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
+import { computed, inject, onMounted, onUnmounted, ref, shallowRef } from 'vue';
 
 const props = defineProps({
     environment: { type: String, required: true },
@@ -29,7 +30,11 @@ const route = inject('route');
 const links = computed(() =>
     Object.entries(props.tools).filter(([, url]) => url),
 );
-const snapshot = ref(null);
+// Polls replace entire responses. No panel needs deep tracking of each bucket.
+const snapshot = shallowRef(null);
+const alarms = shallowRef(null);
+const builder = shallowRef(null);
+const visible = ref(true);
 const busy = ref(false);
 const paused = ref(false);
 const intervals = [5, 10, 30, 60];
@@ -46,9 +51,14 @@ const live = computed(
     () => snapshot.value !== null && !paused.value && !error.value,
 );
 let timer;
-const alarms = ref(null);
-const builder = ref(null);
 let refreshController;
+
+function expireSession() {
+    expired.value = true;
+    snapshot.value = alarms.value = builder.value = null;
+    error.value = 'Your session no longer has access to Operations.';
+    clearInterval(timer);
+}
 
 async function read(name, target, signal) {
     const params = name === 'builder' ? {} : { timeframe: timeframe.value };
@@ -56,13 +66,11 @@ async function read(name, target, signal) {
         const response = await fetch(route('operations.' + name, params), {
             headers: { Accept: 'application/json' },
             cache: 'no-store',
-            signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+            signal,
         });
         if (signal.aborted) return;
         if ([401, 403].includes(response.status) || response.redirected) {
-            expired.value = true;
-            snapshot.value = alarms.value = builder.value = null;
-            error.value = 'Your session no longer has access to Operations.';
+            expireSession();
             return;
         }
         if (!response.ok) throw new Error();
@@ -126,6 +134,7 @@ function changeInterval() {
     }
 }
 function onVisibilityChange() {
+    visible.value = !document.hidden;
     scheduleUpdates(true);
 }
 function toggle() {
@@ -165,7 +174,7 @@ onMounted(() => {
     window.addEventListener('resize', onFullscreen);
     document.addEventListener('fullscreenchange', onFullscreen);
     document.addEventListener('visibilitychange', onVisibilityChange);
-    scheduleUpdates(true);
+    onVisibilityChange();
 });
 onUnmounted(() => {
     refreshController?.abort();
@@ -217,6 +226,10 @@ onUnmounted(() => {
                     </button>
                 </div>
                 <div v-if="!expired" class="flex flex-wrap items-center gap-2">
+                    <MobileUsage
+                        :updated-at="snapshot?.at"
+                        @expired="expireSession"
+                    />
                     <UnmatchedTraffic
                         v-if="snapshot"
                         :bucket-minutes="snapshot.bucketMinutes"
@@ -340,7 +353,7 @@ onUnmounted(() => {
                     @retry="refresh"
                 />
                 <div class="hero-grid">
-                    <ServiceMap :live="live" :snapshot="snapshot" />
+                    <ServiceMap :live="live && visible" :snapshot="snapshot" />
                     <ApiTraffic
                         :bucket-minutes="snapshot.bucketMinutes"
                         :traffic="snapshot.traffic"
@@ -699,6 +712,12 @@ onUnmounted(() => {
     }
 }
 @container dashboard (width < 1450px) {
+    .operations.wall .toolbar {
+        gap: 8px;
+    }
+    .operations.wall .timeframes button {
+        min-width: 40px;
+    }
     .operations.wall .service-map > div:first-child {
         padding: 10px 10px 0;
         gap: 4px;

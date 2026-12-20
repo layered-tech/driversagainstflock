@@ -2,8 +2,6 @@
 
 namespace App\Services\Operations;
 
-use Illuminate\Support\Facades\Cache;
-
 class CloudWatchAlarms
 {
     private const PREFIX = 'daf-infrastructure-';
@@ -13,11 +11,11 @@ class CloudWatchAlarms
     /** @return array{current: array<string, mixed>, history: array<string, mixed>, at: int} */
     public function read(Timeframe $timeframe = Timeframe::OneHour): array
     {
-        return Cache::remember("operations:alarms:v2:{$timeframe->value}", 30, fn (): array => [
+        return [
             'current' => $this->aws->capture($this->current(...)),
             'history' => $this->aws->capture(fn () => $this->history($timeframe)),
             'at' => now()->timestamp,
-        ]);
+        ];
     }
 
     /** @return array{total: int, active: list<array{name: string, at: int}>, insufficient: list<array{name: string, at: int}>} */

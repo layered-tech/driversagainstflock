@@ -812,7 +812,7 @@ const faqItems = [
     },
     {
         question: 'Do you track me or store my trips?',
-        answer: 'Your searches and routes are computed server-side, but nothing is stored or associated with your IP or device. We have nothing to sell or hand over because we never keep it in the first place.',
+        answer: 'Your trip history stays on your phone. Our servers process searches and routes to give you directions. A random token lets us recognize requests from the same app installation so we can limit usage and investigate errors. You can use the map without giving us your name or email address.',
     },
     {
         question: 'What kinds of cameras does it show?',

@@ -1,0 +1,166 @@
+<!doctype html>
+<meta charset="utf-8"><style data-dc-design-system-vars>@layer{:root{--green-050:#eef4f0;--green-100:#dbe8e0;--green-200:#bcd4c6;--green-300:#9bbdaa;--green-400:#82ab94;--green-500:#6f9c83;--green-600:#5a856e;--green-700:#456854;--green-800:#344f40;--green-900:#25392e;--ink-950:#0e0e0d;--ink-900:#151514;--ink-850:#1b1b1a;--ink-800:#20201f;--ink-700:#2e2e2c;--ink-600:#434340;--ink-500:#646460;--ink-400:#8c8c87;--ink-300:#b1b1ac;--ink-200:#d4d4cf;--ink-100:#e9e9e5;--ink-075:#f1f1ee;--ink-050:#f6f6f4;--white:#ffffff;--azure-500:#5c84ae;--azure-600:#4a6f96;--azure-100:#dde6f0;--alert-500:#b5564c;--alert-600:#9b463d;--alert-100:#f3dedb;--amber-500:#c9a15a;--amber-600:#ad8644;--amber-100:#f3e9d3;--violet-500:#8b7fb0;--violet-600:#736797;--brand:#6f9c83;--brand-hover:#82ab94;--brand-press:#5a856e;--brand-contrast:#0e0e0d;--success:#6f9c83;--warning:#c9a15a;--danger:#b5564c;--info:#5c84ae;--focus-ring:#82ab94;--map-land:#ecece8;--map-land-alt:#e3e3df;--map-park:#e1e8dc;--map-water:#cfdbe3;--map-road:#ffffff;--map-road-minor:#f5f5f2;--map-ink:#646460;--surface-page:#f6f6f4;--surface-card:#ffffff;--surface-card-alt:#f1f1ee;--surface-raised:#ffffff;--surface-sheet:#ffffff;--surface-glass:#ffffffcc;--surface-glass-2:#ffffffeb;--surface-marker:#ffffff;--surface-inverse:#0e0e0d;--text-primary:#151514;--text-secondary:#52524e;--text-tertiary:#6e6e69;--text-disabled:#b1b1ac;--text-inverse:#f6f6f4;--text-brand:#456854;--text-ink:#151514;--text-ink-soft:#52524e;--text-ink-faint:#6e6e69;--border:#e9e9e5;--border-light:#e9e9e5;--border-strong:#d4d4cf;--border-glass:#0e0e0d1a;--border-glass-2:#0e0e0d0f;--brand-soft:#eef4f0;--route-fast:#5c84ae;--route-fast-casing:#ffffff;--route-private:#6f9c83;--route-private-casing:#ffffff;--route-inactive:#b1b1ac;--marker-alpr:#b5564c;--marker-alpr-glow:#b5564c8c;--marker-cone:#b5564c4d;--marker-cone-edge:#b5564c8c;--marker-place:#333331;--marker-place-ink:#ffffff;--marker-destination:#8b7fb0;--marker-user:#6f9c83;--marker-user-halo:#6f9c8338;--marker-user-cone:#6f9c8352;--marker-user-cone-edge:#6f9c8399;--node-monitored:#c9a15a;--marker-police:#5c84ae;--marker-police-glow:#5c84ae80;--speed-ok:#646460;--speed-limit-ring:#8c8c87;--speed-over:#151514;--shadow-float:0 1px 2px rgba(14,14,13,0.14), 0 6px 22px rgba(14,14,13,0.16);--shadow-card:0 1px 2px rgba(14,14,13,0.06), 0 6px 20px rgba(14,14,13,0.08);--shadow-sheet:0 -8px 40px rgba(14,14,13,0.20);--shadow-marker:0 3px 10px rgba(14,14,13,0.30);--shadow-focus:0 0 0 3px rgba(130,171,148,0.40);--ring-glass:inset 0 0 0 1px rgba(14,14,13,0.04);--space-0:0;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-7:32px;--space-8:40px;--space-9:48px;--space-10:64px;--space-11:80px;--space-12:96px;--space-13:128px;--hit-min:44px;--hit-comfy:46px;--hit-large:52px;--gutter-screen:12px;--gap-stack:8px;--sheet-grab:32px;--width-content:1180px;--width-wide:1320px;--radius-xs:6px;--radius-sm:10px;--radius-md:14px;--radius-lg:18px;--radius-xl:24px;--radius-2xl:32px;--radius-pill:999px;--radius-sheet:22px;--dur-instant:90ms;--dur-fast:140ms;--dur-base:220ms;--dur-slow:320ms;--dur-sheet:420ms;--ease-standard:cubic-bezier(0.2, 0.8, 0.2, 1);--ease-exit:cubic-bezier(0.4, 0, 1, 1);--ease-sheet:cubic-bezier(0.32, 0.72, 0, 1);--ease-soft:cubic-bezier(0.33, 1, 0.68, 1);--fw-light:300;--fw-regular:400;--fw-medium:500;--fw-semibold:600;--fw-bold:700;--fw-extra:800;--ls-display:-0.02em;--ls-heading:-0.012em;--ls-mono:0.01em;--bw-hairline:1px;--bw-regular:1.5px;--bw-route:7px;--bw-casing:11px;--blur-glass:16px;--blur-soft:8px;--press-scale:0.97;--font-display:'Geist', 'Hanken Grotesk', system-ui, sans-serif;--font-ui:'Hanken Grotesk', system-ui, -apple-system, Segoe UI, sans-serif;--font-mono:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;--font-num-feature:"tnum" 1, "lnum" 1;--text-fs-display-xl:400 76px/1.02 var(--font-ui);--text-fs-display-lg:400 56px/1.04 var(--font-ui);--text-fs-display-md:400 42px/1.08 var(--font-ui);--text-fs-h1:400 32px/1.12 var(--font-ui);--text-fs-h2:400 26px/1.16 var(--font-ui);--text-fs-h3:400 21px/1.22 var(--font-ui);--text-fs-title:400 18px/1.3 var(--font-ui);--text-fs-body-lg:400 17px/1.5 var(--font-ui);--text-fs-body:400 15px/1.5 var(--font-ui);--text-fs-body-sm:400 13px/1.45 var(--font-ui);--text-fs-caption:400 12px/1.35 var(--font-ui);--text-fs-label:400 11px/1.2 var(--font-ui);}}</style>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Active navigation (Tablet)</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link href="theme.css" rel="stylesheet">
+<link href="ds/designsystem_c71fad/components/bundle.css" rel="stylesheet">
+<script src="ds/designsystem_c71fad/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Hanken+Grotesk:ital,wght@0,300..800;1,400..600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+.osm-slb,.osm-slb *{box-sizing:content-box}
+.osm-chev{transition:transform var(--dur-base) var(--ease-standard)}
+button[aria-expanded="true"] .osm-chev{transform:rotate(180deg)}
+.osm-steps::-webkit-scrollbar{display:none}
+a{color:var(--text-brand)}a:hover{color:var(--green-600)}
+</style>
+</helmet>
+<div data-theme="{{ theme }}" style="position:relative; width:1194px; height:834px; overflow:hidden; background:var(--surface-page); color:var(--text-primary); font-family:var(--font-ui);">
+<div style="position:absolute; inset:0;">
+<div style="position:relative; width:100%; height:100%; overflow:hidden; font-family:var(--font-ui);">
+            <div style="position:absolute; inset:0; overflow:hidden;"><dc-import hint-size="100%,100%" name="SchematicMap" style="position:absolute; inset:0;"></dc-import></div>
+            <div style="position:absolute; left:430px; top:0; right:0; bottom:0; overflow:hidden;">
+            <svg preserveAspectRatio="none" style="position:absolute; inset:0; width:100%; height:100%; overflow:visible; z-index:2; pointer-events:none;" viewBox="0 0 100 100">
+              <path d="M50 78 C 50 62, 52 50, 50 40 S 46 24, 48 12" fill="none" stroke="var(--route-fast-casing)" stroke-linecap="round" stroke-width="13" vector-effect="non-scaling-stroke"></path>
+              <path d="M50 78 C 50 62, 52 50, 50 40 S 46 24, 48 12" fill="none" stroke="var(--route-fast)" stroke-linecap="round" stroke-width="8" vector-effect="non-scaling-stroke"></path>
+            </svg>
+            <div style="position:absolute; left:50%; bottom:20%; transform:translate(-50%,50%); z-index:3; display:flex; flex-direction:column; align-items:center; gap:8px;"><x-import component-from-global-scope="DesignSystem_c71fad.MapMarker" heading="0" variant="user"></x-import><span style="font-family:var(--font-ui); font-size:12px; font-weight:700; letter-spacing:var(--ls-label); text-transform:uppercase; color:var(--text-primary); background:var(--surface-glass); backdrop-filter:blur(var(--blur-glass)); -webkit-backdrop-filter:blur(var(--blur-glass)); border:1px solid var(--border-glass); padding:3px 10px; border-radius:var(--radius-pill); box-shadow:var(--shadow-marker); white-space:nowrap;">Market St</span></div>
+            </div>
+            <div style="position:absolute; top:56px; left:442px; right:12px; z-index:10; display:flex; flex-direction:column;">
+              <div style="position:relative; z-index:2;"><x-import component-from-global-scope="DesignSystem_c71fad.NavBanner" distance="500 ft" instruction="Turn right onto Market St" maneuver="right"></x-import></div>
+
+              <div style="position:relative; z-index:1; margin:0 16px; padding:7px 12px; display:flex; align-items:center; gap:8px; background:var(--surface-glass); backdrop-filter:blur(var(--blur-glass)); -webkit-backdrop-filter:blur(var(--blur-glass)); border:1px solid var(--border-glass); border-top:none; border-radius:0 0 var(--radius-sm) var(--radius-sm); box-shadow:var(--shadow-float); color:var(--text-secondary);">
+                <span style="flex:0 0 auto; display:inline-flex; color:var(--text-tertiary);"><svg fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" style="display:block;" viewBox="0 0 24 24" width="16"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg></span>
+                <span style="flex:1; min-width:0; font-size:var(--fs-body-sm); font-weight:var(--fw-semibold); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Then continue on Market St</span>
+                <span style="flex:0 0 auto; font-family:var(--font-mono); font-variant-numeric:var(--num-feature); font-size:var(--fs-caption); font-weight:600; color:var(--text-tertiary);">1.2 mi</span>
+              </div>
+            </div>
+            <div class="osm-slb" style="position:absolute; left:442px; top:182px; z-index:10;"><x-import component-from-global-scope="DesignSystem_c71fad.SpeedLimitBadge" current="{{ n41 }}" limit="35" size="lg"></x-import></div>
+            <div style="position:absolute; right:12px; top:182px; z-index:10; display:flex; flex-direction:column; gap:10px; align-items:flex-end;">
+              <button aria-label="Zoom in" style="width:46px; height:46px; border:1px solid var(--border-glass); background:var(--surface-glass); backdrop-filter:blur(var(--blur-glass)); -webkit-backdrop-filter:blur(var(--blur-glass)); border-radius:var(--radius-sm); box-shadow:var(--shadow-float); color:var(--text-primary); cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-tap-highlight-color:transparent;"><svg fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="display:block;" viewBox="0 0 24 24" width="22"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+              <button aria-label="Zoom out" style="width:46px; height:46px; border:1px solid var(--border-glass); background:var(--surface-glass); backdrop-filter:blur(var(--blur-glass)); -webkit-backdrop-filter:blur(var(--blur-glass)); border-radius:var(--radius-sm); box-shadow:var(--shadow-float); color:var(--text-primary); cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-tap-highlight-color:transparent;"><span style="width:15px; height:2px; border-radius:2px; background:currentColor;"></span></button>
+              <button aria-label="Recenter" style="width:46px; height:46px; border:1px solid var(--border-glass); background:var(--surface-glass); backdrop-filter:blur(var(--blur-glass)); -webkit-backdrop-filter:blur(var(--blur-glass)); border-radius:var(--radius-sm); box-shadow:var(--shadow-float); color:var(--text-primary); cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-tap-highlight-color:transparent;"><svg fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="display:block;" viewBox="0 0 24 24" width="20"><line x1="2" x2="5" y1="12" y2="12"></line><line x1="19" x2="22" y1="12" y2="12"></line><line x1="12" x2="12" y1="2" y2="5"></line><line x1="12" x2="12" y1="19" y2="22"></line><circle cx="12" cy="12" r="7"></circle><circle cx="12" cy="12" r="1"></circle></svg></button>
+            </div>
+            <div style="position:absolute; left:12px; top:56px; width:406px; max-height:calc(100% - 84px); z-index:10; background:var(--surface-sheet); border:1px solid var(--border-glass); border-radius:var(--radius-xl); box-shadow:var(--shadow-float); color:var(--text-primary); display:flex; flex-direction:column; overflow:hidden;">
+              <div style="flex:0 0 auto;">
+                <div style="padding:16px 16px 16px; display:flex; align-items:center; gap:12px;">
+                  <x-import component-from-global-scope="DesignSystem_c71fad.IconButton" label="Open menu" size="md" variant="plain"><svg fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" style="display:block;" viewBox="0 0 24 24" width="20"><path d="M4 12h16"></path><path d="M4 6h16"></path><path d="M4 18h16"></path></svg></x-import>
+                  <div style="flex:1; min-width:0;">
+                    <div style="display:flex; align-items:baseline; gap:4px 10px; flex-wrap:wrap;">
+                      <span style="font-family:var(--font-mono); font-feature-settings:var(--num-feature); font-weight:var(--fw-bold); font-size:var(--fs-h2); line-height:1; letter-spacing:-0.02em; color:var(--text-primary);">12 min</span>
+                      <span style="font-family:var(--font-mono); font-feature-settings:var(--num-feature); font-size:var(--fs-body-sm); font-weight:var(--fw-semibold); color:var(--text-secondary);">6:12</span>
+                      <span style="font-family:var(--font-mono); font-feature-settings:var(--num-feature); font-size:var(--fs-body-sm); color:var(--text-tertiary);">4.1 mi</span>
+                    </div>
+                    <div style="margin-top:5px; display:flex; align-items:center; gap:7px; min-width:0; font-size:var(--fs-body-sm); line-height:1.2; color:var(--text-secondary);">
+                      <span style="flex:0 0 auto; font-weight:var(--fw-bold); font-size:var(--fs-label); letter-spacing:var(--ls-label); text-transform:uppercase; color:var(--text-brand);">Fastest</span>
+                      <span aria-hidden="true" style="flex:0 0 auto; width:3px; height:3px; border-radius:50%; background:var(--border-strong);"></span>
+                      <span style="min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Ferry Building Marketplace</span>
+                    </div>
+                  </div>
+                  <button aria-label="End route" style="flex:0 0 auto; width:46px; height:46px; border:none; border-radius:var(--radius-sm); background:var(--alert-500); color:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-tap-highlight-color:transparent;"><svg fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" style="display:block;" viewBox="0 0 24 24" width="22"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+                </div>
+              </div>
+              <div class="osm-steps" style="flex:1; min-height:0; overflow-y:auto; scrollbar-width:none; border-top:1px solid var(--border); padding:0 16px 34px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; padding:14px 0 4px;">
+                  <span style="font-size:var(--fs-label); font-weight:700; letter-spacing:var(--ls-label); text-transform:uppercase; color:var(--text-tertiary);">Steps</span>
+                  <span style="font-family:var(--font-mono); font-size:var(--fs-caption); color:var(--text-tertiary); white-space:nowrap;">6 · 4.1 mi</span>
+                </div>
+                <sc-for as="step" hint-placeholder-count="4" list="{{ steps }}">
+                  <div style="display:flex; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid var(--border);">
+                    <span style="flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; border-radius:var(--radius-sm); background:{{ step.tileBg }}; color:{{ step.tileColor }};"><x-import component-from-global-scope="DesignSystem_c71fad.Icon" name="{{ step.icon }}" size="20"></x-import></span>
+                    <div style="flex:1; min-width:0;">
+                      <div style="font-size:15px; font-weight:var(--fw-semibold); color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ step.text }}</div>
+                      <sc-if hint-placeholder-val="{{ false }}" value="{{ step.sub }}"><div style="font-size:var(--fs-caption); color:var(--text-tertiary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ step.sub }}</div></sc-if>
+                    </div>
+                    <span style="flex:0 0 auto; font-family:var(--font-mono); font-variant-numeric:var(--num-feature); font-weight:600; font-size:14px; color:var(--text-secondary); white-space:nowrap;">{{ step.dist }}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </div>
+</div>
+</div>
+</x-dc>
+<script data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1194,"height":834}}' type="text/x-dc">
+class Component extends DCLogic {
+  state = { advOpen: false, advOpenForm: false, avoidHighways: false, avoidTolls: false, avoidFerries: false, sheetH: 92, sheetDragging: false, previewIdx: 2 };
+  // Steps sheet drag: collapsed (ETA bar only) or expanded (about two-thirds of the screen)
+  get sheetMin() { return 92; }
+  get sheetMax() { return 556; }
+  sheetDown(e) {
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+    this._drag = { y: e.clientY, h: this.state.sheetH, moved: false };
+    this.setState({ sheetDragging: true });
+  }
+  sheetMove(e) {
+    if (!this._drag) return;
+    const dy = this._drag.y - e.clientY;
+    if (Math.abs(dy) > 3) this._drag.moved = true;
+    this.setState({ sheetH: Math.max(this.sheetMin, Math.min(this.sheetMax, this._drag.h + dy)) });
+  }
+  sheetUp(e) {
+    const d = this._drag; if (!d) return; this._drag = null;
+    const dy = d.y - e.clientY, mid = (this.sheetMin + this.sheetMax) / 2;
+    let target;
+    if (!d.moved) target = d.h > mid ? this.sheetMin : this.sheetMax;
+    else if (dy > 40) target = this.sheetMax;
+    else if (dy < -40) target = this.sheetMin;
+    else target = this.state.sheetH > mid ? this.sheetMax : this.sheetMin;
+    this.setState({ sheetH: target, sheetDragging: false });
+  }
+  renderVals() {
+    const st = this.state;
+    const tile = (now) => now ? { tileBg: 'var(--brand-soft)', tileColor: 'var(--text-brand)' } : { tileBg: 'var(--surface-card-alt)', tileColor: 'var(--text-primary)' };
+    const steps = [
+      { icon: 'corner-up-right', dist: '500 ft', text: 'Turn right onto Market St', sub: 'Now', ...tile(true) },
+      { icon: 'arrow-up', dist: '1.2 mi', text: 'Continue on Market St', ...tile(false) },
+      { icon: 'corner-up-left', dist: '0.4 mi', text: 'Turn left onto Steuart St', ...tile(false) },
+      { icon: 'corner-up-right', dist: '600 ft', text: 'Turn right onto Mission St', ...tile(false) },
+      { icon: 'arrow-up', dist: '0.3 mi', text: 'Continue onto The Embarcadero', ...tile(false) },
+      { icon: 'flag', dist: '6:12', text: 'Arrive at Ferry Building Marketplace', sub: 'On the right', ...tile(false) },
+    ];
+    const pvM = ['right', 'straight', 'left', 'right', 'straight', 'arrive'];
+    const pvPos = [[50.5, 66], [51.5, 52], [50, 40], [47, 30], [46.8, 21], [48, 12]];
+    const pi = st.previewIdx, ps = steps[pi], last = steps.length - 1;
+    const avoid = [st.avoidHighways && 'highways', st.avoidTolls && 'tolls', st.avoidFerries && 'ferries'].filter(Boolean);
+    return {
+      theme: this.props.theme ?? 'light',
+      noop: () => {},
+      n41: 41,
+      steps,
+      pvManeuver: pvM[pi], pvDist: ps.dist, pvText: ps.text,
+      pvX: pvPos[pi][0], pvY: pvPos[pi][1],
+      pvAtStart: pi === 0, pvAtEnd: pi === last,
+      pvPrevOpacity: pi === 0 ? 0.4 : 1, pvNextOpacity: pi === last ? 0.4 : 1,
+      pvPrev: () => this.setState(s => ({ previewIdx: Math.max(0, s.previewIdx - 1) })),
+      pvNext: () => this.setState(s => ({ previewIdx: Math.min(last, s.previewIdx + 1) })),
+      pvResume: () => this.setState({ previewIdx: 0 }),
+      sheetH: st.sheetH,
+      sheetTransition: st.sheetDragging ? 'none' : 'height 320ms var(--ease-sheet)',
+      sheetDown: (e) => this.sheetDown(e),
+      sheetMove: (e) => this.sheetMove(e),
+      sheetUp: (e) => this.sheetUp(e),
+      advOpen: st.advOpen,
+      toggleAdv: () => this.setState(s => ({ advOpen: !s.advOpen })),
+      advOpenForm: st.advOpenForm,
+      toggleAdvForm: () => this.setState(s => ({ advOpenForm: !s.advOpenForm })),
+      optsLabel: avoid.length ? 'Avoid ' + avoid.join(', ') : 'None',
+      avoidHighways: st.avoidHighways, setAvoidHighways: (v) => this.setState({ avoidHighways: v }),
+      avoidTolls: st.avoidTolls, setAvoidTolls: (v) => this.setState({ avoidTolls: v }),
+      avoidFerries: st.avoidFerries, setAvoidFerries: (v) => this.setState({ avoidFerries: v }),
+    };
+  }
+}
+</script>
+</body>
+</html>

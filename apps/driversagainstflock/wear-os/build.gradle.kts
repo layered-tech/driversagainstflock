@@ -1,0 +1,1 @@
+../../../packages/wear-os/build.gradle.kts

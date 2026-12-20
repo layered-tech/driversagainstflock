@@ -3,7 +3,6 @@
 use App\Models\ApiLog;
 use App\Models\OsmNode;
 use App\Models\User;
-use App\Services\Operations\CloudWatchAlarms;
 use App\Services\Operations\GraphBuild;
 use App\Services\Operations\OperationsAws;
 use App\Services\Operations\RoutingMetrics;
@@ -16,12 +15,14 @@ use Aws\MockHandler;
 use Aws\Result;
 use Aws\S3\S3Client;
 use Aws\Ssm\SsmClient;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Console\Events\ScheduledTaskStarting;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Queue\Job;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Redis\Connections\Connection as RedisConnection;
 use Illuminate\Redis\Events\CommandExecuted;
@@ -55,7 +56,7 @@ test('operations routes require an approved OSM session', function (string $rout
     $this->actingAs(User::factory()->create(['osm_uid' => 456]))
         ->get(route($route))->assertForbidden();
     Http::assertNothingSent();
-})->with(['operations.index', 'operations.snapshot', 'operations.alarms', 'operations.builder']);
+})->with(['operations.index', 'operations.snapshot', 'operations.alarms', 'operations.builder', 'operations.mobile-usage']);
 
 test('the operations page keeps readings out of navigation history', function () {
     $this->actingAs(User::factory()->create(['osm_uid' => 123]))
@@ -204,7 +205,13 @@ test('camera inventory counts ALPR nodes and reports their latest sync', functio
         // Only expose the indexed column so a redundant surveillance_type filter fails the test.
         DB::statement('CREATE SCHEMA IF NOT EXISTS osm_current');
         DB::statement("CREATE VIEW osm_current.application_alpr_nodes AS SELECT last_synced_at FROM testing_osm_nodes WHERE surveillance_type = 'ALPR'");
-        config(['osm.reader.table' => 'osm_current.application_alpr_nodes']);
+        config([
+            'osm.reader.table' => 'osm_current.application_alpr_nodes',
+            'osm.reader.connection' => 'osm',
+            'database.connections.osm' => config('database.connections.pgsql'),
+        ]);
+        // The transaction's view is only visible through the configured reader's session.
+        DB::connection('osm')->setPdo(DB::connection('pgsql')->getPdo());
     }
 
     $this->actingAs(User::factory()->create(['osm_uid' => 123]))
@@ -214,18 +221,54 @@ test('camera inventory counts ALPR nodes and reports their latest sync', functio
         ->assertJsonPath('osm.syncedAt', now()->subMinute()->timestamp);
 })->with(['published view' => true, 'mixed reader' => false]);
 
-test('service timestamps only advance when checks run', function () {
+test('the routing check respects the application HTTP timeouts', function () {
+    Http::globalOptions(['connect_timeout' => 8, 'timeout' => 35]);
+    $sent = [];
+    Http::fake(function (Request $request, array $options) use (&$sent): PromiseInterface {
+        $sent = $options;
+
+        return Http::response(['profiles' => [['name' => config('services.graphhopper.profile')]]]);
+    });
+
+    $this->actingAs(User::factory()->create(['osm_uid' => 123]))
+        ->getJson(route('operations.snapshot'))->assertOk()->assertJsonPath('routing.ok', true);
+
+    expect($sent['connect_timeout'])->toBe(8)
+        ->and($sent['timeout'])->toBe(35);
+});
+
+test('operations AWS checks leave request timeouts to the SDK', function () {
+    $aws = app(OperationsAws::class);
+    $commands = [
+        $aws->cloudWatch()->getCommand('GetMetricData'),
+        $aws->parameters()->getCommand('GetParameter'),
+        $aws->artifacts()->getCommand('GetObject'),
+    ];
+
+    foreach ($commands as $command) {
+        expect($command['@http'])->not->toHaveKey('connect_timeout')->not->toHaveKey('timeout');
+    }
+});
+
+test('operations reads fresh stats at the shortest refresh interval', function () {
     $this->freezeTime();
     config(['services.graphhopper.token' => null, 'pulse.enabled' => false]);
     $this->actingAs(User::factory()->create(['osm_uid' => 123]));
-    $first = $this->getJson(route('operations.snapshot'))->assertOk()->json();
-    $this->travel(10)->seconds();
+    $this->mock(OperationsAws::class)->shouldReceive('capture')->times(8)->andReturn([]);
+
+    foreach (['snapshot', 'alarms', 'builder'] as $panel) {
+        $this->getJson(route('operations.'.$panel))->assertOk()->assertJsonPath('at', now()->timestamp);
+    }
+
+    $this->travel(5)->seconds();
+    ApiLog::factory()->create(['request_path' => 'api/v1/directions', 'created_at' => now()->subSecond()]);
     $this->getJson(route('operations.snapshot'))->assertOk()
-        ->assertJsonPath('osm.at', $first['osm']['at'])
-        ->assertJsonPath('database.at', $first['database']['at'] + 10);
-    $this->travel(51)->seconds();
-    $this->getJson(route('operations.snapshot'))->assertOk()
-        ->assertJsonPath('osm.at', $first['osm']['at'] + 61);
+        ->assertJsonPath('osm.at', now()->timestamp)
+        ->assertJsonPath('database.at', now()->timestamp)
+        ->assertJsonPath('traffic.endpoints.0.requests', 1)
+        ->assertJsonPath('unmatched.at', now()->timestamp);
+    $this->getJson(route('operations.alarms'))->assertOk()->assertJsonPath('at', now()->timestamp);
+    $this->getJson(route('operations.builder'))->assertOk()->assertJsonPath('at', now()->timestamp);
 });
 
 test('the selected window bounds traffic and per-service errors without reusing another window', function () {
@@ -283,17 +326,19 @@ test('the shared infrastructure uses available memory and omits missing CloudWat
         ['Id' => 'memory', 'Values' => [66.666, 42], 'Timestamps' => [now(), now()->subMinute()], 'StatusCode' => 'Complete'],
         ['Id' => 'cpu', 'Values' => [], 'Timestamps' => [], 'StatusCode' => 'Complete'],
         ['Id' => 'graph', 'Values' => [12], 'Timestamps' => [now()], 'StatusCode' => 'PartialData'],
-    ]])]);
+    ]]), new Result(['MetricDataResults' => []])]);
     config(['services.cloudwatch.shared_host' => 'test-instance']);
     $client = new CloudWatchClient(['version' => '2010-08-01', 'region' => 'us-east-1', 'credentials' => false, 'handler' => $handler]);
-    $this->partialMock(OperationsAws::class)->shouldReceive('cloudWatch')->once()->andReturn($client);
+    $this->partialMock(OperationsAws::class)->shouldReceive('cloudWatch')->twice()->andReturn($client);
     $metrics = app(SharedHostMetrics::class);
 
     $data = $metrics->read();
     expect($data['memory'])->toMatchArray(['value' => 66.7, 'at' => now()->timestamp])
         ->and($data['memory']['series'])->toHaveCount(60)
         ->and(array_slice($data['memory']['series'], -3))->toBe([null, 42.0, 66.7])
-        ->and($metrics->read())->toHaveCount(1);
+        ->and($data)->toHaveCount(1);
+    $this->travel(5)->seconds();
+    expect($metrics->read())->toBe([]);
     $queries = collect($handler->getLastCommand()['MetricDataQueries'])->keyBy('Id');
     expect($queries['memory']['MetricStat']['Metric'])->toMatchArray([
         'Namespace' => 'DAF/Routing',
@@ -358,8 +403,7 @@ test('alarms isolate DAF incidents and include recoveries without exposing AWS d
         ->assertJsonCount(1, 'current.insufficient')->assertJsonCount(1, 'history.items')
         ->assertJsonPath('history.items.0.from', 'ALARM')->assertJsonPath('history.items.0.to', 'OK')
         ->assertDontSee('private-');
-    expect(app(CloudWatchAlarms::class)->read()['current']['total'])->toBe(3)
-        ->and($handler->getLastCommand()['HistoryItemType'])->toBe('StateUpdate');
+    expect($handler->getLastCommand()['HistoryItemType'])->toBe('StateUpdate');
 });
 
 test('missing alarm permissions never look like a healthy stack', function () {
@@ -392,6 +436,52 @@ test('graph progress and ETA are independent of the deployed graph release', fun
     expect($parameters->getLastCommand()['Name'])->toBe('/daf-routing/graph-artifact-prefix')
         ->and($objects->getLastCommand()['Key'])->toBe("operations/builds/{$old}/status.json");
 });
+
+test('corridor publishing is separate from completed graph builds and deployment', function (string $state, string $phase, string $report, ?int $verified) {
+    $release = '20261220T070115Z-us-v1';
+    $old = '20261206T070117Z-us-v1';
+    $deployed = $state === 'deployed' ? $release : $old;
+    $parameters = new MockHandler([new Result(['Parameter' => ['Value' => 'releases/'.$deployed, 'LastModifiedDate' => now()]])]);
+    $objects = new MockHandler([
+        new Result(['Body' => json_encode(['release_id' => $release, 'status' => $state])]),
+        new Result(['Body' => json_encode(['release_id' => $release, 'percent' => 100, 'phase' => 'complete', 'elapsed_seconds' => 26760, 'updated_epoch' => now()->timestamp])]),
+        new Result(['Body' => json_encode(['release' => $phase === 'mismatch' ? $old : $release, 'phase' => $phase === 'mismatch' ? 'published' : $phase, 'updated_at' => now()->toIso8601String()])]),
+        new Result(['Body' => "private-log\n".$report, 'LastModified' => now()]),
+    ]);
+    $aws = $this->partialMock(OperationsAws::class);
+    $aws->shouldReceive('parameters')->once()->andReturn(new SsmClient(['region' => 'us-east-1', 'version' => 'latest', 'handler' => $parameters, 'credentials' => false]));
+    $aws->shouldReceive('artifacts')->once()->andReturn(new S3Client(['region' => 'us-east-1', 'version' => 'latest', 'handler' => $objects, 'credentials' => false]));
+    $response = $this->actingAs(User::factory()->create(['osm_uid' => 123]))->getJson(route('operations.builder'))->assertOk()
+        ->assertJsonPath('deployed.release', $deployed)
+        ->assertJsonPath('build.release', $release)
+        ->assertJsonPath('build.state', $state)
+        ->assertJsonPath('build.progress.percent', 100)
+        ->assertDontSee('private-log');
+    $prefix = "experimental/road-corridors/{$release}/us";
+    if ($phase === 'mismatch') {
+        $response->assertJsonPath('build.corridor.error', 'unavailable');
+    } else {
+        $response->assertJsonPath('build.corridor.phase', $phase);
+    }
+    if ($phase === 'validating-publishing') {
+        expect($objects->getLastCommand()['Key'])->toBe("{$prefix}/diagnostics/build.log")
+            ->and($objects->getLastCommand()['Range'])->toBe('bytes=-16384');
+        if ($verified === null) {
+            $response->assertJsonPath('build.corridor.tiles.error', 'unavailable');
+        } else {
+            $response->assertJsonPath('build.corridor.tiles.verified', $verified)->assertJsonPath('build.corridor.tiles.total', 82453);
+        }
+    } else {
+        expect($objects->getLastCommand()['Key'])->toBe("{$prefix}/build-status.json");
+    }
+})->with([
+    ['built', 'validating-publishing', "PUBLISH_TILES verified=512 total=82453\nPUBLISH_TILES verified=80384 total=82453\n", 80384],
+    ['built', 'validating-publishing', 'PUBLISH_TILES verified=42 total=0', null],
+    ['deployment_failed', 'published', '', null],
+    ['deploying', 'failed-exporting', '', null],
+    ['deployed', 'published', '', null],
+    ['built', 'mismatch', '', null],
+]);
 
 test('the builder suppresses misleading ETA for stale, mismatched and finished telemetry', function (string $state, int $age, bool $mismatch) {
     $active = '20261206T070117Z-us-v1';
@@ -453,7 +543,7 @@ test('the dashboard supplement only grants alarm reads and graph metadata access
         ->and($statements['ReadOperationsAlarms']['Action'])->toBe(['cloudwatch:DescribeAlarms', 'cloudwatch:DescribeAlarmHistory'])
         ->and($statements['ReadOperationsAlarms']['Condition']['StringEquals']['aws:RequestedRegion'])->toBe('us-east-1')
         ->and($statements['ReadGraphBuildStatus']['Action'])->toBe('s3:GetObject')
-        ->and($statements['ReadGraphBuildStatus']['Resource'])->toBe(array_map(fn ($key) => 'arn:aws:s3:::'.config('filesystems.disks.road-corridors.bucket').'/'.$key, ['operations/active-build.json', 'operations/builds/*/status.json']))
+        ->and($statements['ReadGraphBuildStatus']['Resource'])->toBe(array_map(fn ($key) => 'arn:aws:s3:::'.config('filesystems.disks.road-corridors.bucket').'/'.$key, ['operations/active-build.json', 'operations/builds/*/status.json', 'experimental/road-corridors/*/us/build-status.json', 'experimental/road-corridors/*/us/diagnostics/build.log']))
         ->and($statements['ReadDeployedGraphVersion']['Action'])->toBe('ssm:GetParameter')
         ->and($statements['ReadDeployedGraphVersion']['Resource'])->toMatch('/^arn:aws:ssm:us-east-1:\d{12}:parameter\/daf-routing\/graph-artifact-prefix$/');
 });

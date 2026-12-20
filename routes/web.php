@@ -98,6 +98,7 @@ Route::middleware(['auth', EnsureOsmModerator::class, Sample::never()])->prefix(
     Route::get('/snapshot', [OperationsController::class, 'snapshot'])->name('snapshot');
     Route::get('/alarms', [OperationsController::class, 'alarms'])->name('alarms');
     Route::get('/builder', [OperationsController::class, 'builder'])->name('builder');
+    Route::get('/mobile-usage', [OperationsController::class, 'mobileUsage'])->name('mobile-usage');
 });
 
 Route::middleware(['auth', EnsureOsmModerator::class, Sample::never()])->prefix('moderation')->name('moderation.')->group(function (): void {

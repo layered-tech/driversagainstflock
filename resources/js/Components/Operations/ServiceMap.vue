@@ -12,6 +12,7 @@ import {
 import { computed, nextTick, ref } from 'vue';
 import { pulseSeconds } from './display';
 import { age, number, time, timeframeLabel } from './format';
+import ServiceLinks from './ServiceLinks.vue';
 
 const props = defineProps({
     snapshot: { type: Object, required: true },
@@ -100,7 +101,7 @@ const nodes = computed(() => {
             scheduler?.beat ? age(scheduler.beat, at) : 'No heartbeat',
             'The Laravel scheduler writes a heartbeat every minute. A gap over two minutes needs attention. A missing heartbeat may mean the scheduler has not run yet.',
         ],
-    ].map(([id, name, icon, tint, probe, subtitle, description], index) => ({
+    ].map(([id, name, icon, tint, probe, subtitle, description]) => ({
         id,
         name,
         icon,
@@ -114,11 +115,6 @@ const nodes = computed(() => {
         status:
             probe?.ok == null ? 'Unknown' : probe.ok ? 'Healthy' : 'Attention',
         activity: activity(id),
-        path: [
-            'M0 50 H44 Q60 50 60 66 V110 Q60 126 76 126 H150',
-            'M0 150 H150',
-            'M0 250 H44 Q60 250 60 234 V190 Q60 174 76 174 H150',
-        ][index % 3],
     }));
 });
 const counts = computed(() =>
@@ -162,30 +158,8 @@ async function inspect(id) {
                 </span>
             </div>
         </div>
-        <div :class="{ moving: live }" class="diagram">
-            <svg
-                aria-hidden="true"
-                class="links"
-                preserveAspectRatio="none"
-                viewBox="0 0 300 300"
-            >
-                <g
-                    v-for="(node, i) in nodes"
-                    :key="node.id"
-                    :data-status="node.status"
-                    :transform="i >= 3 ? 'translate(300 0) scale(-1 1)' : ''"
-                >
-                    <path :d="node.path" class="wire" />
-                    <path
-                        v-if="node.activity.period"
-                        :d="node.path"
-                        :style="{
-                            animationDuration: node.activity.period + 's',
-                        }"
-                        class="flow"
-                    />
-                </g>
-            </svg>
+        <div class="diagram">
+            <ServiceLinks :nodes="nodes" :live="live" class="links" />
             <div class="core">
                 <Square3Stack3DIcon class="size-8" />
                 <span
@@ -234,16 +208,14 @@ async function inspect(id) {
             </button>
         </div>
         <dialog
+            v-if="selected"
             ref="dialog"
             aria-labelledby="detail-name"
             class="panel w-[min(92vw,420px)] p-6 text-daf-text-primary backdrop:bg-black/70"
             @click.self="dialog.close()"
+            @close="selectedId = null"
         >
-            <div
-                v-if="selected"
-                :data-status="selected.status"
-                class="flex flex-col gap-5"
-            >
+            <div :data-status="selected.status" class="flex flex-col gap-5">
                 <div class="flex items-center gap-3">
                     <span :class="selected.tint" class="icon-box"
                         ><component :is="selected.icon" class="size-5"
@@ -334,39 +306,6 @@ async function inspect(id) {
     left: 28%;
     height: 100%;
     overflow: visible;
-}
-.links path {
-    fill: none;
-    stroke: var(--status);
-    vector-effect: non-scaling-stroke;
-}
-.wire {
-    opacity: 0.42;
-    stroke-width: 1.4;
-}
-[data-status='Unknown'] .wire {
-    stroke-dasharray: 4 5;
-}
-.flow {
-    visibility: hidden;
-}
-@media (prefers-reduced-motion: no-preference) {
-    .moving .flow {
-        visibility: visible;
-        stroke-width: 3;
-        stroke-linecap: round;
-        stroke-dasharray: 12 388;
-        filter: drop-shadow(0 0 4px var(--status));
-        animation: flow linear infinite;
-    }
-}
-@keyframes flow {
-    from {
-        stroke-dashoffset: 14;
-    }
-    to {
-        stroke-dashoffset: -386;
-    }
 }
 .core {
     grid-area: 1 / 2 / 4 / 3;
