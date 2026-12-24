@@ -22,6 +22,10 @@ class WazePoliceAlertLookup
      */
     public function find(float $latitude, float $longitude): array
     {
+        if (! config('police-alerts.enabled')) {
+            return [];
+        }
+
         $cacheKey = sprintf(
             'police-alerts:%0.2f:%0.2f',
             round($latitude * 20) / 20,

@@ -13,6 +13,7 @@ beforeEach(function () {
     Cache::flush();
 
     config([
+        'police-alerts.enabled' => true,
         'police-alerts.url' => 'https://waze.test/alerts-and-jams',
         'police-alerts.radius_miles' => 10,
         'police-alerts.max_alerts' => 50,
@@ -21,6 +22,20 @@ beforeEach(function () {
         'police-alerts.quota_cooldown_seconds' => 900,
         'services.openwebninja.api_key' => 'test-waze-key',
     ]);
+});
+
+it('returns an empty success without serving cached alerts or contacting the provider when disabled', function () {
+    config(['police-alerts.enabled' => false]);
+    Http::fake();
+    Cache::put('police-alerts:30.25:-97.75', [['id' => 'cached']], 300);
+
+    foreach ([30.25, 31.25] as $latitude) {
+        $this->getJson("/api/v1/police-alerts?latitude={$latitude}&longitude=-97.75")
+            ->assertOk()
+            ->assertExactJson(['ok' => true, 'result' => ['alerts' => []]]);
+    }
+
+    Http::assertNothingSent();
 });
 
 it('returns normalized police alerts around the given location', function () {

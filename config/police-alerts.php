@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'enabled' => env('POLICE_ALERTS_ENABLED', false),
     'url' => env('POLICE_ALERTS_WAZE_URL', 'https://api.openwebninja.com/waze/alerts-and-jams'),
     'radius_miles' => (int) env('POLICE_ALERTS_RADIUS_MILES', 10),
     'max_alerts' => (int) env('POLICE_ALERTS_MAX_ALERTS', 50),
