@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import { createPlaceSearchSessionToken } from '../../lib/place-search-session';
 import {
     getPrivateCacheItemStrict,
@@ -59,6 +60,9 @@ export const presenceCoordinator = createPresenceCoordinator({
         presenceDebugStore.event(message);
     },
     send: async (payload) => {
+        if (product.slug === 'navigator') {
+            throw new Error('Camera confirmations are disabled.');
+        }
         if (APP_ENVIRONMENT === 'e2e' || mapApiMocksAreEnabled())
             throw new Error('E2E report remains queued');
         const controller = new AbortController();
@@ -93,7 +97,7 @@ export const presenceCoordinator = createPresenceCoordinator({
 });
 let started = false;
 export function startPresenceRuntime() {
-    if (started) return;
+    if (product.slug === 'navigator' || started) return;
     started = true;
     presenceDebugStore.setEnabled(
         SHOW_MAP_DEBUG_CONTROLS &&

@@ -153,7 +153,7 @@ test('cancelled, disabled, unknown, and unhydrated recaps are ignored once', () 
 test('the root Auto Play map presents summaries through the host alert API', () => {
     assert.match(
         mapSurfaceSource,
-        /useAutoPlayScorecardArrivalAlert\(\{\s*enabled:\s*isRootMapSurface\s*&&\s*rendersAppOverlays\s*&&\s*!routePreviewIsActive\s*&&\s*!searchResultsMapIsActive\s*,?\s*\}\)/,
+        /useAutoPlayScorecardArrivalAlert\(\{\s*enabled:\s*product\.slug !== 'navigator'\s*&&\s*isRootMapSurface\s*&&\s*rendersAppOverlays\s*&&\s*!routePreviewIsActive\s*&&\s*!searchResultsMapIsActive\s*,?\s*\}\)/,
     );
     assert.match(
         alertAnnouncerSource,

@@ -60,6 +60,7 @@ import {
     getAutoPlayMapButtonAppearanceKey,
     getAutoPlayPotentiallyAvoidedNodeCount,
     getAutoPlayPrimaryLocationHeaderActionTypes,
+    getAutoPlayRouteTitle,
     getAutoPlaySearchLoadingCopy,
     getAutoPlayVisibleSearchResults,
     makeAutoPlayTripSelectorTrips,
@@ -2065,6 +2066,15 @@ function getPotentiallyAvoidedNodesText(nodeCount) {
 }
 
 function getRouteOptionDetail(routeOption, baselineRouteOption, route) {
+    if (product.slug === 'navigator') {
+        return [
+            formatDirectionsDuration(routeOption.duration),
+            formatDirectionsDistance(routeOption.distance),
+        ]
+            .filter(Boolean)
+            .join(' - ');
+    }
+
     const potentiallyAvoidedNodeCount = getAutoPlayPotentiallyAvoidedNodeCount(
         routeOption,
         baselineRouteOption,
@@ -2117,7 +2127,7 @@ function setAutoPlayRoutePreviewState(route) {
         routeDistanceText: formatDirectionsDistance(selectedRoute?.distance),
         routeDurationText: formatDirectionsDuration(selectedRoute?.duration),
         routeName: selectedRoute?.routeLabel
-            ? `${selectedRoute.routeLabel} route`
+            ? getAutoPlayRouteTitle(selectedRoute.routeLabel)
             : 'Route',
         statusLabel: 'Route ready',
         title: route.destination?.label || 'Destination',
@@ -2143,7 +2153,10 @@ function clearAutoPlayRoutePreviewState() {
     routePreviewIsVisible = false;
     updateRootMapButtons();
     setAutoPlayState({
-        detailText: 'Search for a destination to start a private route.',
+        detailText:
+            product.slug === 'navigator'
+                ? 'Search for a destination to start a route.'
+                : 'Search for a destination to start a private route.',
         directionsRoute: null,
         errorText: '',
         isNavigating: false,
@@ -2639,7 +2652,7 @@ function updateNavigationGuidance(userLocation) {
         routeDistanceText: formatDirectionsDistance(distanceRemaining),
         routeDurationText: formatDirectionsDuration(durationRemaining),
         routeName: routeOption?.routeLabel
-            ? `${routeOption.routeLabel} route`
+            ? getAutoPlayRouteTitle(routeOption.routeLabel)
             : '',
         statusLabel: 'Navigating',
         title: 'Guidance active',
@@ -3370,7 +3383,10 @@ async function stopAutoPlayNavigation({
     }
 
     setAutoPlayState({
-        detailText: 'Search for a destination to start another private route.',
+        detailText:
+            product.slug === 'navigator'
+                ? 'Search for a destination to start another route.'
+                : 'Search for a destination to start another private route.',
         directionsRoute: null,
         errorText: '',
         isNavigating: false,
@@ -3399,7 +3415,7 @@ function setActiveAutoPlayNavigationState(route, selectedRoute) {
         routeDistanceText: formatDirectionsDistance(selectedRoute.distance),
         routeDurationText: formatDirectionsDuration(selectedRoute.duration),
         routeName: selectedRoute.routeLabel
-            ? `${selectedRoute.routeLabel} route`
+            ? getAutoPlayRouteTitle(selectedRoute.routeLabel)
             : 'Route',
         statusLabel: 'Navigating',
         title: 'Guidance active',
@@ -4143,7 +4159,11 @@ export function dispatchAutoPlayE2ECommand({ query, requestType } = {}) {
             () => getAutoPlayMapControlHandlers().getE2EMapSnapshot(),
         );
     }
-    if (e2eMapApiMocksCanBeEnabled() && requestType === 'presence') {
+    if (
+        product.slug !== 'navigator' &&
+        e2eMapApiMocksCanBeEnabled() &&
+        requestType === 'presence'
+    ) {
         return require('./map/alpr-presence-e2e').startPresenceE2EScenario(
             query,
         );

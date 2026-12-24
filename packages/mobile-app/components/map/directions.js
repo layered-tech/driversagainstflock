@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import {
     getStoredNumber,
     normalizeRouteCoordinate,
@@ -433,8 +434,61 @@ export function selectDirectionsRoute(route, routeKey) {
     };
 }
 
+function navigationRouteLabel(path, index, usedLabels) {
+    let roads = path.main_roads;
+    if (!Array.isArray(roads) || !roads.length) {
+        const distances = new Map();
+        for (const maneuver of path.maneuvers ?? []) {
+            const name = maneuver.name?.trim();
+            if (name && maneuver.distance > 0) {
+                distances.set(
+                    name,
+                    (distances.get(name) ?? 0) + Number(maneuver.distance),
+                );
+            }
+        }
+        roads = [...distances.keys()].sort(
+            (a, b) => distances.get(b) - distances.get(a),
+        );
+    }
+
+    const [main, secondary] = roads.map((road) =>
+        road.trim().replace(/^(I|US|[A-Z]{2})\s+(\d+[A-Z]?)$/, '$1-$2'),
+    );
+    if (!main) return index === 0 ? 'Direct' : `Alternate ${index}`;
+
+    const primary = `Via ${main}`;
+    let label = primary;
+    if (usedLabels.has(label) && secondary) label += ` & ${secondary}`;
+    if (usedLabels.has(label)) label = `${primary} (${index + 1})`;
+    usedLabels.add(label);
+    return label;
+}
+
 export function normalizeDirectionsRouteResponse(result) {
     const directSource = result?.routes?.direct ?? result?.direct ?? null;
+    if (product.slug === 'navigator') {
+        // Older servers and saved fixtures may only expose the direct path.
+        const paths =
+            result?.navigation_routes ?? (directSource ? [directSource] : []);
+        if (!Array.isArray(paths) || !paths.length) {
+            throw new Error('Directions response did not include a route.');
+        }
+
+        const usedLabels = new Set();
+        const routeOptions = paths.map((path, index) => ({
+            ...normalizeRouteGeometry(path),
+            routeKey:
+                index === 0 ? DIRECTIONS_ROUTE_FASTEST : `alternate-${index}`,
+            routeLabel: navigationRouteLabel(path, index, usedLabels),
+        }));
+
+        return selectDirectionsRoute(
+            { routeOptions },
+            DIRECTIONS_ROUTE_FASTEST,
+        );
+    }
+
     const idealSource =
         result?.routes?.ideal ?? result?.ideal ?? result?.route ?? null;
     const fastestRouteNodeCount = getStoredNumber(
@@ -513,7 +567,10 @@ export function normalizeDirectionsDebugFeatureCollection(
         : EMPTY_FEATURE_COLLECTION;
 }
 
-export function makeDirectionsRouteFeatureCollection(route) {
+export function makeDirectionsRouteFeatureCollection(
+    route,
+    { isNavigating = false } = {},
+) {
     const routeOptions = getDirectionsRouteOptions(route);
 
     if (routeOptions.length === 0) {
@@ -521,6 +578,12 @@ export function makeDirectionsRouteFeatureCollection(route) {
     }
 
     const selectedRouteKey = getSelectedDirectionsRouteKey(route);
+    const visibleOptions =
+        product.slug === 'navigator' && isNavigating
+            ? routeOptions.filter(
+                  (option) => option.routeKey === selectedRouteKey,
+              )
+            : routeOptions;
 
     return {
         type: 'FeatureCollection',
@@ -534,7 +597,7 @@ export function makeDirectionsRouteFeatureCollection(route) {
                     routeKey: selectedRouteKey,
                 },
             })),
-            ...routeOptions.map((routeOption) => {
+            ...visibleOptions.map((routeOption) => {
                 const selected = routeOption.routeKey === selectedRouteKey;
 
                 return {

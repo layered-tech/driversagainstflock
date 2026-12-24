@@ -51,7 +51,8 @@ internal val WatchViolet = Color(if (BuildConfig.NAVIGATOR) 0xFF8B7FB0 else 0xFF
 
 @Composable
 fun WatchApp(repository: WatchPresentation, ambient: Boolean, resumed: Boolean = true, resumeRevision: Int = 0, launchPage: Int = 0) {
-    val pager = rememberPagerState(pageCount = { 4 })
+    val pages = if (BuildConfig.NAVIGATOR) listOf(0, 2, 3) else listOf(0, 1, 2, 3)
+    val pager = rememberPagerState(pageCount = { pages.size })
     var selectedAreaId by remember { mutableIntStateOf(0) }
     var selectedChangeId by remember { mutableIntStateOf(0) }
     var dismissedRecapId by remember { mutableStateOf<String?>(null) }
@@ -71,7 +72,8 @@ fun WatchApp(repository: WatchPresentation, ambient: Boolean, resumed: Boolean =
         }
     }
     LaunchedEffect(snapshot?.sessionId, resumeRevision, launchPage) {
-        pager.scrollToPage(if (launchPage == 3) 3 else if (snapshot?.sessionId != null) 0 else launchPage.coerceIn(0, 3))
+        val target = if (launchPage == 3) 3 else if (snapshot?.sessionId != null) 0 else launchPage.coerceIn(0, 3)
+        pager.scrollToPage(pages.indexOf(target).coerceAtLeast(0))
         if (snapshot?.sessionId != null) { selectedAreaId = 0; selectedChangeId = 0 }
     }
     val endedAt = repository.endedAt
@@ -97,12 +99,13 @@ fun WatchApp(repository: WatchPresentation, ambient: Boolean, resumed: Boolean =
         (recapAmbientStartedAt?.let { started -> now - started } ?: 0) } ?: 0
     val recapKey = recapId ?: endedAt?.let { "pending:$it" }
     val recapWaiting = recap == null || recap.optString("status") in setOf("none", "initializing")
-    val showRecap = endedAt != null && recapKey != null && dismissedRecapId != recapKey &&
+    val showRecap = !BuildConfig.NAVIGATOR && endedAt != null && recapKey != null && dismissedRecapId != recapKey &&
         recapElapsed >= 3_000 && (recapInteracted || recapElapsed < (if (recapWaiting) 60_000 else 23_000)) &&
         (recapAmbientStartedAt?.let { now - it < 120_000 } != false)
     MaterialTheme(colors = Colors(primary = Brand, background = Color.Black, onBackground = Color.White)) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            HorizontalPager(state = pager, userScrollEnabled = !ambient, modifier = Modifier.fillMaxSize().testTag("watch-pager")) { page ->
+            HorizontalPager(state = pager, userScrollEnabled = !ambient, modifier = Modifier.fillMaxSize().testTag("watch-pager")) { index ->
+                val page = pages[index]
                 val idleCamera = snapshot?.cameraAlert?.takeIf {
                     it.optString("id") != repository.dismissedCameraId &&
                         now - (it.optionalLong("sourceAt") ?: 0) < STALE_AFTER_MS

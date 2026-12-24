@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import {
     DuoText as Text,
     DuoTextInput as TextInput,
@@ -195,14 +196,16 @@ export function MapSearchOverlay({
 
                                 <RouteEntryFields state={state} ui={searchUi} />
 
-                                <View className="mt-3">
-                                    <AdvancedRouteSettings
-                                        settings={advancedRouteSettings}
-                                        onChange={setAdvancedRouteSettings}
-                                        loading={directionsRouteIsLoading}
-                                        testIDPrefix={`map-directions-${searchSource}`}
-                                    />
-                                </View>
+                                {product.slug !== 'navigator' ? (
+                                    <View className="mt-3">
+                                        <AdvancedRouteSettings
+                                            settings={advancedRouteSettings}
+                                            onChange={setAdvancedRouteSettings}
+                                            loading={directionsRouteIsLoading}
+                                            testIDPrefix={`map-directions-${searchSource}`}
+                                        />
+                                    </View>
+                                ) : null}
 
                                 {directionsPlaceIsLoading ? (
                                     <View

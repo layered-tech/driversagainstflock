@@ -1,4 +1,5 @@
 import { getFiniteNumber } from '@shared/automotive/location.js';
+import { getAutoPlayRouteTitle } from '@shared/automotive/template-state.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -69,6 +70,7 @@ function guidanceHarness() {
         setAutoPlayState() {},
         formatDirectionsDistance: String,
         formatDirectionsDuration: String,
+        getAutoPlayRouteTitle,
         getAutoPlayDestinationDistanceMeters: () => 100,
         autoDriveIsEnabled: true,
     };

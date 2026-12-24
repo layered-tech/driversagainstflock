@@ -349,8 +349,11 @@ export function createGuidanceCards({
                             <Text
                                 className={`shrink-0 text-[11px] font-bold uppercase leading-[13px] tracking-[0.66px] ${
                                     routeStyle.textClassName
-                                }`}
+                                } ${routeStyle.isRoadLabel ? 'max-w-[50%]' : ''}`}
                                 includeFontPadding={false}
+                                numberOfLines={
+                                    routeStyle.isRoadLabel ? 1 : undefined
+                                }
                             >
                                 {routeStyle.label}
                             </Text>

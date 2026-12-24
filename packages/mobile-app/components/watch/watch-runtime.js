@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import { requireOptionalNativeModule } from 'expo';
 import * as Crypto from 'expo-crypto';
 import Constants from 'expo-constants';
@@ -64,6 +65,7 @@ import {
 
 let initialized = false;
 export function initializeWatchRuntime() {
+    const isNavigator = product.slug === 'navigator';
     if (
         initialized ||
         !['android', 'ios'].includes(Platform.OS) ||
@@ -116,7 +118,8 @@ export function initializeWatchRuntime() {
                 projectWatchCamera(
                     getWatchUpcomingAlerts(),
                     sourceAt,
-                    getWatchCameraPreferences().alertsEnabled &&
+                    !isNavigator &&
+                        getWatchCameraPreferences().alertsEnabled &&
                         state.drivingModeIsActive &&
                         !getSharedNavigationRerouting(),
                 ),
@@ -148,14 +151,19 @@ export function initializeWatchRuntime() {
                           progress,
                       )
                     : null,
-                scorecard: getScorecardActiveDriveSummary(),
+                scorecard: isNavigator
+                    ? null
+                    : getScorecardActiveDriveSummary(),
                 cameraAlert,
-                areas: getWatchAreas(),
-                recap: projectWatchRecap(getScorecardRuntimeSnapshot()),
-                currentPrivacyScore: projectWatchPrivacyScore(
-                    getScorecardRuntimeSnapshot(),
-                ),
-                cameraAlertsEnabled: getWatchCameraPreferences().alertsEnabled,
+                areas: isNavigator ? null : getWatchAreas(),
+                recap: isNavigator
+                    ? null
+                    : projectWatchRecap(getScorecardRuntimeSnapshot()),
+                currentPrivacyScore: isNavigator
+                    ? null
+                    : projectWatchPrivacyScore(getScorecardRuntimeSnapshot()),
+                cameraAlertsEnabled:
+                    !isNavigator && getWatchCameraPreferences().alertsEnabled,
             });
         },
         async publish(snapshot) {
@@ -171,7 +179,8 @@ export function initializeWatchRuntime() {
                 cameraCuePlanner,
                 speed,
                 hapticsEnabled: watchHapticsEnabled(),
-                cameraAlertsEnabled: getWatchCameraPreferences().alertsEnabled,
+                cameraAlertsEnabled:
+                    !isNavigator && getWatchCameraPreferences().alertsEnabled,
             });
         },
     });
@@ -189,7 +198,7 @@ export function initializeWatchRuntime() {
     addAcceptedDeviceLocationListener(update);
     addSharedMapPreferencesStateListener(update);
     subscribeSharedNavigationRerouting(update);
-    subscribeScorecardRuntime(update);
+    if (!isNavigator) subscribeScorecardRuntime(update);
     subscribeWatchHaptics(update);
     subscribeWatchCameraPreferences(update);
     subscribeWatchSharedState(update);
@@ -199,39 +208,43 @@ export function initializeWatchRuntime() {
     loadWatchCameraPreferences()
         .then(update)
         .catch(() => {});
-    refreshWatchAreas()
-        .then(update)
-        .catch(() => {});
+    if (!isNavigator)
+        refreshWatchAreas()
+            .then(update)
+            .catch(() => {});
     transport.addListener('onStateRequested', () => {
         if (sharedRoutingStateCanPublish()) publisher.update({ force: true });
-        refreshWatchAreas().catch(() => {});
+        if (!isNavigator) refreshWatchAreas().catch(() => {});
     });
-    transport.addListener('onAreaOpened', ({ areaId }) => {
-        markWatchAreaRead(Number(areaId))
-            .then(async (read) => {
-                if (read) await transport.confirmAreaRead(Number(areaId));
-                update();
+    if (!isNavigator) {
+        transport.addListener('onAreaOpened', ({ areaId }) => {
+            markWatchAreaRead(Number(areaId))
+                .then(async (read) => {
+                    if (read) await transport.confirmAreaRead(Number(areaId));
+                    update();
+                })
+                .catch(() => {});
+        });
+        transport
+            .pendingAreaReads()
+            .then((areaIds) => {
+                areaIds.forEach((areaId) => {
+                    markWatchAreaRead(areaId)
+                        .then(async (read) => {
+                            if (read) await transport.confirmAreaRead(areaId);
+                            update();
+                        })
+                        .catch(() => {});
+                });
             })
             .catch(() => {});
-    });
-    transport
-        .pendingAreaReads()
-        .then((areaIds) => {
-            areaIds.forEach((areaId) => {
-                markWatchAreaRead(areaId)
-                    .then(async (read) => {
-                        if (read) await transport.confirmAreaRead(areaId);
-                        update();
-                    })
-                    .catch(() => {});
-            });
-        })
-        .catch(() => {});
+    }
     AppState.addEventListener('change', (state) => {
         if (state === 'active') update();
     });
     // A heartbeat reports transport liveness without changing active source timestamps.
     setInterval(update, 5_000);
-    setInterval(() => refreshWatchAreas().catch(() => {}), 15 * 60_000);
+    if (!isNavigator)
+        setInterval(() => refreshWatchAreas().catch(() => {}), 15 * 60_000);
     update();
 }

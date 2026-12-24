@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import { createBackgroundPoliceRefresh } from '@shared/map-alerts/police-background.js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -89,6 +90,10 @@ export async function refreshBackgroundAlertsForLocationAsync(context) {
     const deliveredLocation = getDeliveredLocation(context);
     const policeAlertsCenter = getWazePoliceAlertsCenter(deliveredLocation);
     const refreshPolice = preparePoliceRefresh(policeAlertsCenter);
+    if (product.slug === 'navigator') {
+        if (refreshPolice) await Promise.allSettled([refreshPolice()]);
+        return;
+    }
     const sharedRoutingState = await getSharedRoutingStateForBackgroundAsync();
     const routeOption = sharedRoutingState.drivingModeIsActive
         ? getSelectedDirectionsRouteOption(sharedRoutingState.directionsRoute)

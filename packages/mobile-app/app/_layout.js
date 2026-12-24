@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import mobilePalette from '@shared/mobile-ui/palette';
 import 'react-native-gesture-handler';
 
@@ -8,7 +9,7 @@ import {
     usePersistentMapEnabled,
 } from '../components/map/persistent-map-host';
 import { Drawer } from 'expo-router/drawer';
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
@@ -49,7 +50,18 @@ export { CrashReportingErrorBoundary as ErrorBoundary } from '../components/root
 
 installNetworkDebugFetchMonitor();
 
+const isNavigator = product.slug === 'navigator';
+const AccountProvider = isNavigator ? Fragment : AuthProvider;
+
 function DafFeatureProviders({ children }) {
+    if (isNavigator) {
+        return (
+            <UserToursProvider>
+                <DuoTypographyProvider>{children}</DuoTypographyProvider>
+            </UserToursProvider>
+        );
+    }
+
     return (
         <ScorecardProvider>
             <ContributeProvider>
@@ -98,8 +110,8 @@ function RootLayoutContents() {
         <GestureHandlerRootView style={{ flex: 1 }}>
             <SafeAreaProvider initialMetrics={initialWindowMetrics}>
                 <BottomSheetModalProvider>
-                    <AuthProvider>
-                        <AuthCallbackHandler />
+                    <AccountProvider>
+                        {!isNavigator ? <AuthCallbackHandler /> : null}
                         <E2EMapApiMockHandler />
                         <SystemBars />
                         <SharedMapStateProvider>
@@ -171,52 +183,65 @@ function RootLayoutContents() {
                                                     title: 'Map',
                                                 }}
                                             />
-                                            <Drawer.Screen
-                                                name="scorecard"
-                                                options={{
-                                                    drawerLabel: 'Scorecard',
-                                                    drawerIcon: ({
-                                                        color,
-                                                        size,
-                                                    }) => (
-                                                        <Icon
-                                                            color={color}
-                                                            name="gauge"
-                                                            size={size}
-                                                        />
-                                                    ),
-                                                    popToTopOnBlur: true,
-                                                    title: 'Scorecard',
-                                                }}
-                                            />
-                                            <Drawer.Screen
-                                                name="areas"
-                                                options={{
-                                                    title: 'My areas',
-                                                    popToTopOnBlur: true,
-                                                }}
-                                            />
+                                            {!isNavigator ? (
+                                                <Drawer.Screen
+                                                    name="scorecard"
+                                                    options={{
+                                                        drawerLabel:
+                                                            'Scorecard',
+                                                        drawerIcon: ({
+                                                            color,
+                                                            size,
+                                                        }) => (
+                                                            <Icon
+                                                                color={color}
+                                                                name="gauge"
+                                                                size={size}
+                                                            />
+                                                        ),
+                                                        popToTopOnBlur: true,
+                                                        title: 'Scorecard',
+                                                    }}
+                                                />
+                                            ) : (
+                                                []
+                                            )}
+                                            {!isNavigator ? (
+                                                <Drawer.Screen
+                                                    name="areas"
+                                                    options={{
+                                                        title: 'My areas',
+                                                        popToTopOnBlur: true,
+                                                    }}
+                                                />
+                                            ) : (
+                                                []
+                                            )}
                                             <Drawer.Screen
                                                 name="watch-settings"
                                                 options={{ title: 'Watch' }}
                                             />
-                                            <Drawer.Screen
-                                                name="hotlist"
-                                                options={{
-                                                    drawerLabel: 'Hotlist',
-                                                    drawerIcon: ({
-                                                        color,
-                                                        size,
-                                                    }) => (
-                                                        <Icon
-                                                            color={color}
-                                                            name="clock"
-                                                            size={size}
-                                                        />
-                                                    ),
-                                                    title: 'Hotlist',
-                                                }}
-                                            />
+                                            {!isNavigator ? (
+                                                <Drawer.Screen
+                                                    name="hotlist"
+                                                    options={{
+                                                        drawerLabel: 'Hotlist',
+                                                        drawerIcon: ({
+                                                            color,
+                                                            size,
+                                                        }) => (
+                                                            <Icon
+                                                                color={color}
+                                                                name="clock"
+                                                                size={size}
+                                                            />
+                                                        ),
+                                                        title: 'Hotlist',
+                                                    }}
+                                                />
+                                            ) : (
+                                                []
+                                            )}
                                             <Drawer.Screen
                                                 name="faqs"
                                                 options={{
@@ -304,49 +329,63 @@ function RootLayoutContents() {
                                                     title: 'About & Legal',
                                                 }}
                                             />
-                                            <Drawer.Screen
-                                                name="contribute"
-                                                options={{
-                                                    drawerItemStyle: {
-                                                        display: 'none',
-                                                    },
-                                                    popToTopOnBlur: true,
-                                                    swipeEnabled: false,
-                                                    title: 'Contribute',
-                                                }}
-                                            />
-                                            <Drawer.Screen
-                                                name="edits"
-                                                options={{
-                                                    drawerItemStyle: {
-                                                        display: 'none',
-                                                    },
-                                                    popToTopOnBlur: true,
-                                                    swipeEnabled: false,
-                                                    title: 'Your edits',
-                                                }}
-                                            />
-                                            <Drawer.Screen
-                                                name="camera-marker-preview"
-                                                options={{
-                                                    drawerItemStyle: {
-                                                        display: 'none',
-                                                    },
-                                                    swipeEnabled: false,
-                                                    title: 'Camera marker preview',
-                                                }}
-                                            />
+                                            {!isNavigator ? (
+                                                <Drawer.Screen
+                                                    name="contribute"
+                                                    options={{
+                                                        drawerItemStyle: {
+                                                            display: 'none',
+                                                        },
+                                                        popToTopOnBlur: true,
+                                                        swipeEnabled: false,
+                                                        title: 'Contribute',
+                                                    }}
+                                                />
+                                            ) : (
+                                                []
+                                            )}
+                                            {!isNavigator ? (
+                                                <Drawer.Screen
+                                                    name="edits"
+                                                    options={{
+                                                        drawerItemStyle: {
+                                                            display: 'none',
+                                                        },
+                                                        popToTopOnBlur: true,
+                                                        swipeEnabled: false,
+                                                        title: 'Your edits',
+                                                    }}
+                                                />
+                                            ) : (
+                                                []
+                                            )}
+                                            {!isNavigator ? (
+                                                <Drawer.Screen
+                                                    name="camera-marker-preview"
+                                                    options={{
+                                                        drawerItemStyle: {
+                                                            display: 'none',
+                                                        },
+                                                        swipeEnabled: false,
+                                                        title: 'Camera marker preview',
+                                                    }}
+                                                />
+                                            ) : (
+                                                []
+                                            )}
                                         </Drawer>
                                     </PersistentMapHost>
                                     <DebugDrawer
                                         onClose={handleCloseDebugDrawer}
                                         visible={debugDrawerIsVisible}
                                     />
-                                    <ScorecardArrivalRecap />
+                                    {!isNavigator ? (
+                                        <ScorecardArrivalRecap />
+                                    ) : null}
                                 </FirstLaunchSupportGate>
                             </DafFeatureProviders>
                         </SharedMapStateProvider>
-                    </AuthProvider>
+                    </AccountProvider>
                 </BottomSheetModalProvider>
             </SafeAreaProvider>
         </GestureHandlerRootView>

@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import mobilePalette from '@shared/mobile-ui/palette';
 import { PersistentDrawerStateContext } from '../map/persistent-map-host';
 import { useContext, useEffect } from 'react';
@@ -64,13 +65,19 @@ function DrawerNavigationItem({
         <DrawerItem
             accessibilityLabel={label}
             activeBackgroundColor={
-                isDarkMode ? `${mobilePalette.green500}2e` : mobilePalette.green050
+                isDarkMode
+                    ? `${mobilePalette.green500}2e`
+                    : mobilePalette.green050
             }
-            activeTintColor={isDarkMode ? mobilePalette.green300 : mobilePalette.green700}
+            activeTintColor={
+                isDarkMode ? mobilePalette.green300 : mobilePalette.green700
+            }
             focused={isFocused}
             icon={({ color }) => <AppDrawerIcon color={color} name={icon} />}
             inactiveBackgroundColor="transparent"
-            inactiveTintColor={isDarkMode ? mobilePalette.ink050 : mobilePalette.ink900}
+            inactiveTintColor={
+                isDarkMode ? mobilePalette.ink050 : mobilePalette.ink900
+            }
             label={
                 badge
                     ? ({ color }) => (
@@ -150,7 +157,9 @@ export function AppDrawerContent({ onOpenDebugDrawer, ...props }) {
         setPersistentDrawerOpen,
     ]);
     const isDarkMode = colorScheme === 'dark';
-    const drawerTintColor = isDarkMode ? mobilePalette.ink050 : mobilePalette.ink900;
+    const drawerTintColor = isDarkMode
+        ? mobilePalette.ink050
+        : mobilePalette.ink900;
     const authButtonBackgroundColor = isDarkMode
         ? `${mobilePalette.green500}24`
         : 'rgba(23, 23, 23, 0.12)';
@@ -247,7 +256,7 @@ export function AppDrawerContent({ onOpenDebugDrawer, ...props }) {
 
     return (
         <View
-            className="flex-1 bg-white dark:bg-daf-surface-dark"
+            className="dark:bg-daf-surface-dark flex-1 bg-white"
             testID={drawerIsOpen ? 'app-drawer-open' : undefined}
         >
             <DrawerContentScrollView
@@ -256,12 +265,16 @@ export function AppDrawerContent({ onOpenDebugDrawer, ...props }) {
             >
                 {scorecardIsHydrated && secureStorageIsAvailable ? (
                     <View
-                        className={`border-b border-daf-border px-5 pb-4 pt-2 dark:border-daf-border-dark ${duo ? '-mx-3' : ''}`}
+                        className={`dark:border-daf-border-dark border-b border-daf-border px-5 pb-4 pt-2 ${duo ? '-mx-3' : ''}`}
                     >
                         <View className="flex-row items-center gap-3">
-                            <View className="h-[46px] w-[46px] items-center justify-center rounded-dafPill bg-daf-brand/10 dark:bg-daf-brand/15">
+                            <View className="bg-daf-brand/10 dark:bg-daf-brand/15 h-[46px] w-[46px] items-center justify-center rounded-dafPill">
                                 <Icon
-                                    color={isDarkMode ? mobilePalette.green400 : mobilePalette.green700}
+                                    color={
+                                        isDarkMode
+                                            ? mobilePalette.green400
+                                            : mobilePalette.green700
+                                    }
                                     name="ghost"
                                     size={24}
                                 />
@@ -324,7 +337,7 @@ export function AppDrawerContent({ onOpenDebugDrawer, ...props }) {
                     ))}
                 </View>
 
-                <View className="mx-5 my-2.5 h-px bg-daf-border dark:bg-daf-border-dark" />
+                <View className="dark:bg-daf-border-dark mx-5 my-2.5 h-px bg-daf-border" />
                 <Text className="px-5 pb-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-daf-text-tertiary dark:text-neutral-400">
                     Help &amp; legal
                 </Text>
@@ -345,7 +358,7 @@ export function AppDrawerContent({ onOpenDebugDrawer, ...props }) {
 
                 {isAuthenticated ? (
                     <View className="mt-3">
-                        <View className="mx-5 mb-2.5 h-px bg-daf-border dark:bg-daf-border-dark" />
+                        <View className="dark:bg-daf-border-dark mx-5 mb-2.5 h-px bg-daf-border" />
                         <Text className="px-5 pb-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-daf-text-tertiary dark:text-neutral-400">
                             Your account
                         </Text>
@@ -380,7 +393,7 @@ export function AppDrawerContent({ onOpenDebugDrawer, ...props }) {
 
                 {showDebugDrawerAction || showCrashlyticsDebugActions ? (
                     <View className="mt-3">
-                        <View className="mx-5 mb-2.5 h-px bg-daf-border dark:bg-daf-border-dark" />
+                        <View className="dark:bg-daf-border-dark mx-5 mb-2.5 h-px bg-daf-border" />
                         <Text className="px-5 pb-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-daf-text-tertiary dark:text-neutral-400">
                             Developer
                         </Text>
@@ -460,9 +473,9 @@ export function AppDrawerContent({ onOpenDebugDrawer, ...props }) {
                     </View>
                 ) : null}
 
-                {!isAuthenticated ? (
+                {product.slug !== 'navigator' && !isAuthenticated ? (
                     <View className="mt-3">
-                        <View className="mx-5 mb-2.5 h-px bg-daf-border dark:bg-daf-border-dark" />
+                        <View className="dark:bg-daf-border-dark mx-5 mb-2.5 h-px bg-daf-border" />
                         <DrawerItem
                             accessibilityLabel="Login with OpenStreetMap"
                             activeBackgroundColor={authButtonBackgroundColor}
@@ -507,7 +520,7 @@ export function AppDrawerContent({ onOpenDebugDrawer, ...props }) {
                     </View>
                 ) : null}
                 <Text
-                    className="text-center font-dafMono text-[11px] text-daf-text-tertiary dark:text-neutral-400"
+                    className="font-dafMono text-center text-[11px] text-daf-text-tertiary dark:text-neutral-400"
                     testID="drawer-auth-footer-app-version"
                 >
                     {appVersion}

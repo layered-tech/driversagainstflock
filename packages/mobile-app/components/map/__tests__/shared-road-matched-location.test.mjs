@@ -13,6 +13,9 @@ function createHarness({
 } = {}) {
     const modules = new Map();
     function load(url) {
+        if (url.pathname.endsWith('.json')) {
+            return JSON.parse(readFileSync(url, 'utf8'));
+        }
         if (modules.has(url.href)) return modules.get(url.href).exports;
         const module = { exports: {} };
         modules.set(url.href, module);

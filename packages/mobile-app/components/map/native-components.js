@@ -208,47 +208,35 @@ export const NativeWindBottomSheetModal = forwardRef(
                 insets.right,
             ],
         );
-        const floatingContainerStyle = useAnimatedStyle(
-            () => ({
-                transform: [
-                    {
-                        translateY: centered
-                            ? (12 +
-                                  insets.top -
-                                  insets.bottom -
-                                  sheetPosition.value) /
-                              2
-                            : duoLayout.detached
-                              ? insets.top + 14 - sheetPosition.value
-                              : 0,
-                    },
-                ],
-            }),
-            [
-                centered,
-                duoLayout.detached,
-                insets.top,
-                insets.bottom,
-                sheetPosition,
+        const floatingContainerStyle = useAnimatedStyle(() => ({
+            transform: [
+                {
+                    translateY: centered
+                        ? (12 +
+                              insets.top -
+                              insets.bottom -
+                              sheetPosition.value) /
+                          2
+                        : duoLayout.detached
+                          ? insets.top + 14 - sheetPosition.value
+                          : 0,
+                },
             ],
-        );
-        const backdropContainerStyle = useAnimatedStyle(
-            () => ({
-                transform: [
-                    {
-                        translateY: centered
-                            ? -(
-                                  12 +
-                                  insets.top -
-                                  insets.bottom -
-                                  sheetPosition.value
-                              ) / 2
-                            : 0,
-                    },
-                ],
-            }),
-            [centered, insets.top, insets.bottom, sheetPosition],
-        );
+        }));
+        const backdropContainerStyle = useAnimatedStyle(() => ({
+            transform: [
+                {
+                    translateY: centered
+                        ? -(
+                              12 +
+                              insets.top -
+                              insets.bottom -
+                              sheetPosition.value
+                          ) / 2
+                        : 0,
+                },
+            ],
+        }));
         const floatingStyleRef = useRef(floatingContainerStyle);
         floatingStyleRef.current = floatingContainerStyle;
         const backdropStyleRef = useRef(backdropContainerStyle);
@@ -317,7 +305,9 @@ export const NativeWindBottomSheetModal = forwardRef(
                     props.backgroundStyle,
                     duoDevice || tabletDevice
                         ? {
-                              backgroundColor: dark ? mobilePalette.ink900 : '#FFFFFF',
+                              backgroundColor: dark
+                                  ? mobilePalette.ink900
+                                  : '#FFFFFF',
                               borderTopLeftRadius: duoLayout.detached
                                   ? floatingRadius
                                   : 22,

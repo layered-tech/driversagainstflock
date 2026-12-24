@@ -99,6 +99,14 @@ class DirectionsRouter
             throw DirectionsException::badRequest('Directions are too far apart.');
         }
 
+        if (($payload['routing_mode'] ?? null) === 'navigation') {
+            $routes = $provider instanceof GraphHopperClient
+                ? $provider->navigationRoutes($routeControlCoordinates, $continueStraight)
+                : [$provider->route($routeControlCoordinates, ['type' => 'MultiPolygon', 'coordinates' => []], $continueStraight)];
+
+            return ['ok' => true, 'result' => ['navigation_routes' => $routes]];
+        }
+
         $searchDistance = $avoidBuffer;
         $source = $this->poiSourceFactory->make();
         $maxAttempts = (int) config('directions.expansion_attempts');

@@ -1,8 +1,13 @@
+import product from '@shared/mobile-app/product';
 import { createGuidanceCards } from '@shared/map-ui/driving/guidance-cards';
 import { DuoText } from '../design-system/duo-typography';
 import { Icon } from '../design-system/icon';
 import { DafButton } from '../design-system/primitives';
-import { dafSemanticColors, getDafTheme } from '../design-system/tokens';
+import {
+    dafSemanticColors,
+    getDafTheme,
+    getNavigatorRouteStyle,
+} from '../design-system/tokens';
 import {
     DIRECTIONS_ROUTE_PRIVATE,
     getDirectionsManeuverCoordinate,
@@ -11,6 +16,17 @@ import { ManeuverIcon } from './maneuver-icon';
 import { NativeWindBottomSheetTouchableOpacity } from './native-components';
 
 function getRoutePresentation(option, theme) {
+    if (product.slug === 'navigator') {
+        const style = getNavigatorRouteStyle(option?.routeKey);
+        return {
+            label: option?.routeLabel ?? 'Direct',
+            isRoadLabel: true,
+            icon: 'navigation',
+            iconColor: style.color,
+            badgeClassName: style.badgeClassName,
+            textClassName: style.textClassName,
+        };
+    }
     if (option?.routeKey === DIRECTIONS_ROUTE_PRIVATE) {
         return {
             label: 'Private',

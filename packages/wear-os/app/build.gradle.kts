@@ -47,6 +47,7 @@ android {
     defaultConfig {
         applicationId = identity["androidPackage"] as String
         buildConfigField("boolean", "NAVIGATOR", navigator.toString())
+        manifestPlaceholders["cameraFeaturesEnabled"] = !navigator
         buildConfigField("String", "SHORT_NAME", "\"${identity["shortName"]}\"")
         minSdk = 30
         targetSdk = 37

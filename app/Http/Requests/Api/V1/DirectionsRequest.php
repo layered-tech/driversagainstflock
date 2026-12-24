@@ -17,6 +17,7 @@ class DirectionsRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'routing_mode' => ['sometimes', 'string', 'in:navigation'],
             'start' => ['required', 'array'],
             'start.latitude' => ['required', 'numeric', 'between:-90,90'],
             'start.longitude' => ['required', 'numeric', 'between:-180,180'],

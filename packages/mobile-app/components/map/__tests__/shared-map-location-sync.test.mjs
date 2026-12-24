@@ -8,9 +8,12 @@ const require = createRequire(import.meta.url);
 const { transformSync } = require('@babel/core');
 const transformModulesCommonJs = require('@babel/plugin-transform-modules-commonjs');
 
-function loadStore() {
+function loadStore(product) {
     const modules = new Map();
     function load(url) {
+        if (url.pathname.endsWith('.json')) {
+            return JSON.parse(readFileSync(url, 'utf8'));
+        }
         if (modules.has(url.href)) {
             return modules.get(url.href).exports;
         }
@@ -22,7 +25,10 @@ function loadStore() {
             plugins: [transformModulesCommonJs],
         }).code;
         new Function('require', 'module', 'exports', source)(
-            (specifier) => load(resolveTestModule(specifier, url)),
+            (specifier) =>
+                product && specifier === '@shared/mobile-app/product'
+                    ? product
+                    : load(resolveTestModule(specifier, url)),
             module,
             module.exports,
         );
@@ -166,4 +172,21 @@ test('every map surface subscribes directly and never echoes rendered locations'
         source,
         /setUserLocation\(\s*\(currentLocation\) =>\s*currentLocation \?\? storedUserLocation/,
     );
+});
+
+test('legacy preferences cannot restore Navigator camera layers on shared surfaces', () => {
+    const store = loadStore({ slug: 'navigator' });
+    const preferences = {
+        surveillanceMarkersVisible: true,
+        markerClustersEnabled: true,
+        cameraConesVisible: true,
+        preferPrivateRoutes: true,
+    };
+    store.setSharedMapPreferencesState({
+        ...preferences,
+        mapTrafficEnabled: true,
+    });
+    const state = store.getSharedMapPreferencesState();
+    for (const key of Object.keys(preferences)) assert.equal(state[key], false);
+    assert.equal(state.mapTrafficEnabled, true);
 });

@@ -34,11 +34,12 @@ class DirectionsController extends Controller
         try {
             $result = $router->route($payload);
 
+            $primaryRoute = $result['result']['navigation_routes'][0] ?? $result['result']['route'] ?? [];
             Log::info('Directions request completed.', [
                 'status' => 200,
                 'elapsed_ms' => $this->elapsedMilliseconds($startedAt),
-                'route_distance_meters' => data_get($result, 'result.route.distance'),
-                'route_duration_seconds' => data_get($result, 'result.route.duration'),
+                'route_distance_meters' => $primaryRoute['distance'] ?? null,
+                'route_duration_seconds' => $primaryRoute['duration'] ?? null,
                 'fastest_route_node_count' => data_get($result, 'result.fastest_route_node_count'),
             ]);
 

@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import { usePersistentMapEnabled } from './map/persistent-map-host';
 import { NativeNavigationAction } from './root/native-navigation';
 import { useDuoDevice } from './root/duo-device-context';
@@ -643,8 +644,11 @@ export default function LocationMapScreen({
         [policeAlerts],
     );
     const directionsRouteFeatureCollection = useMemo(
-        () => makeDirectionsRouteFeatureCollection(directionsRoute),
-        [directionsRoute],
+        () =>
+            makeDirectionsRouteFeatureCollection(directionsRoute, {
+                isNavigating: isDrivingMode,
+            }),
+        [directionsRoute, isDrivingMode],
     );
     const directionsDebugFeatureCollection = useMemo(
         () =>
@@ -865,7 +869,18 @@ export default function LocationMapScreen({
                         : 'flex-1 bg-white dark:bg-neutral-950'
                 }
             >
-                <MapCanvas onLayout={handleMapViewportLayout} />
+                <MapCanvas
+                    onLayout={handleMapViewportLayout}
+                    onRouteSelect={
+                        product.slug === 'navigator' &&
+                        screenIsFocused &&
+                        routeComparisonIsActive &&
+                        directionsRoute.routeOptions?.length > 1 &&
+                        !searchController.directionsRouteIsLoading
+                            ? searchController.handleDirectionsRouteSelect
+                            : undefined
+                    }
+                />
                 {screenIsFocused ? (
                     <>
                         {SHOW_MAP_DEBUG_CONTROLS &&
@@ -1062,7 +1077,7 @@ export default function LocationMapScreen({
                     </>
                 ) : null}
                 <SearchResultsSheet />
-                <MarkerDetailsSheet />
+                {product.slug !== 'navigator' ? <MarkerDetailsSheet /> : null}
                 <SelectedPlaceSheet />
                 {!isDrivingMode ? <DirectionsRouteSheet /> : null}
                 <MapLayerSheet />
@@ -1072,30 +1087,34 @@ export default function LocationMapScreen({
                     route={directionsRoute}
                     visible={routeExportIsAvailable && routeExportIsVisible}
                 />
-                <ContributeStartSheet
-                    bottomSheetBackgroundStyle={
-                        presentation.bottomSheetBackgroundStyle
-                    }
-                    bottomSheetHandleIndicatorStyle={
-                        presentation.bottomSheetHandleIndicatorStyle
-                    }
-                    insets={safeAreaInsets}
-                    mapPreferencesAreLoaded={mapPreferencesAreLoaded}
-                    renderBackdrop={renderBackdrop}
-                />
-                <ContributePlacementSheet
-                    tourTargets={contributeTourTargets}
-                    bottomSheetBackgroundStyle={
-                        presentation.bottomSheetBackgroundStyle
-                    }
-                    bottomSheetHandleIndicatorStyle={
-                        presentation.bottomSheetHandleIndicatorStyle
-                    }
-                    insets={safeAreaInsets}
-                    locationController={locationController}
-                    mapPreferencesAreLoaded={mapPreferencesAreLoaded}
-                    screenIsFocused={screenIsFocused}
-                />
+                {product.slug !== 'navigator' ? (
+                    <>
+                        <ContributeStartSheet
+                            bottomSheetBackgroundStyle={
+                                presentation.bottomSheetBackgroundStyle
+                            }
+                            bottomSheetHandleIndicatorStyle={
+                                presentation.bottomSheetHandleIndicatorStyle
+                            }
+                            insets={safeAreaInsets}
+                            mapPreferencesAreLoaded={mapPreferencesAreLoaded}
+                            renderBackdrop={renderBackdrop}
+                        />
+                        <ContributePlacementSheet
+                            tourTargets={contributeTourTargets}
+                            bottomSheetBackgroundStyle={
+                                presentation.bottomSheetBackgroundStyle
+                            }
+                            bottomSheetHandleIndicatorStyle={
+                                presentation.bottomSheetHandleIndicatorStyle
+                            }
+                            insets={safeAreaInsets}
+                            locationController={locationController}
+                            mapPreferencesAreLoaded={mapPreferencesAreLoaded}
+                            screenIsFocused={screenIsFocused}
+                        />
+                    </>
+                ) : null}
             </View>
         </MapScreenProviders>
     );

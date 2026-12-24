@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import {
     getAdvancedRouteSettingsKey,
     normalizeAdvancedRouteSettings,
@@ -8,6 +9,16 @@ import {
 } from './debug-overlays';
 import { locationUpdateIsStale } from './location-watch-options';
 import { getSharedMapLocationKey } from './shared-map-location-key';
+
+const productPreferences =
+    product.slug === 'navigator'
+        ? {
+              surveillanceMarkersVisible: false,
+              markerClustersEnabled: false,
+              cameraConesVisible: false,
+              preferPrivateRoutes: false,
+          }
+        : {};
 
 const DEFAULT_SHARED_MAP_PREFERENCES_STATE = {
     advancedRouteSettings: normalizeAdvancedRouteSettings(),
@@ -26,6 +37,7 @@ const DEFAULT_SHARED_MAP_PREFERENCES_STATE = {
     preferPrivateRoutes: false,
     policeAlertsVisible: false,
     userLocation: null,
+    ...productPreferences,
 };
 
 let sharedMapPreferencesState = DEFAULT_SHARED_MAP_PREFERENCES_STATE;
@@ -108,6 +120,7 @@ export function setSharedMapPreferencesState(nextState) {
     const normalizedState = {
         ...sharedMapPreferencesState,
         ...nextState,
+        ...productPreferences,
     };
 
     if (

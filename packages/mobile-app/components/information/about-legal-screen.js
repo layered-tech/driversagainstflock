@@ -6,6 +6,9 @@ import { useRouter } from 'expo-router';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { Icon } from '../design-system/icon';
 import { dafSemanticColors } from '../design-system/tokens';
+import { getLegalDocumentMetadata } from './information-page-state';
+import { privacyPage } from './privacy-content';
+import { termsPage } from './terms-content';
 import { InformationHeader } from './information-screen';
 
 const appVersion =
@@ -50,7 +53,7 @@ export function AboutLegalScreen() {
 
     return (
         <View
-            className="flex-1 bg-daf-surface-page dark:bg-mobile-ink950"
+            className="dark:bg-mobile-ink950 flex-1 bg-daf-surface-page"
             testID="about-legal-screen"
         >
             <InformationHeader title="About & Legal" />
@@ -81,7 +84,11 @@ export function AboutLegalScreen() {
                         <AboutLegalRow
                             icon="circle-help"
                             onPress={() => router.navigate('/faqs')}
-                            subtitle="Six answers about data, privacy and legality"
+                            subtitle={
+                                product.slug === 'navigator'
+                                    ? 'About Navigator and privacy'
+                                    : 'Six answers about data, privacy and legality'
+                            }
                             title="FAQ"
                             tone="help"
                         />
@@ -105,13 +112,18 @@ export function AboutLegalScreen() {
                         <AboutLegalRow
                             icon="shield-check"
                             onPress={() => router.navigate('/privacy-policy')}
-                            subtitle="Last updated September 2026"
+                            subtitle={
+                                getLegalDocumentMetadata(privacyPage)
+                                    .updatedLabel
+                            }
                             title="Privacy Policy"
                         />
                         <AboutLegalRow
                             icon="flag"
                             onPress={() => router.navigate('/terms-of-use')}
-                            subtitle="Effective June 2026"
+                            subtitle={
+                                getLegalDocumentMetadata(termsPage).updatedLabel
+                            }
                             title="Terms of Use"
                         />
                     </View>

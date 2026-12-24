@@ -11,13 +11,13 @@ data class WatchSnapshot(val json: JSONObject) {
     val revision = json.getLong("revision")
     val navigation = json.getJSONObject("navigation")
     val scorecard = json.getJSONObject("scorecard")
-    val cameraAlert: JSONObject? = json.optJSONObject("cameraAlert")
-    val areas: JSONObject? = json.optJSONObject("areas")
+    val cameraAlert: JSONObject? = if (BuildConfig.NAVIGATOR) null else json.optJSONObject("cameraAlert")
+    val areas: JSONObject? = if (BuildConfig.NAVIGATOR) null else json.optJSONObject("areas")
     val recap: JSONObject? = json.optJSONObject("recap")
     val currentPrivacyScore: Int? = json.optionalLong("currentPrivacyScore")?.toInt()
     val publishedAt = json.getLong("publishedAt")
     val hapticsEnabled = json.optBoolean("hapticsEnabled", true)
-    val cameraAlertsEnabled = json.optBoolean("cameraAlertsEnabled", false)
+    val cameraAlertsEnabled = !BuildConfig.NAVIGATOR && json.optBoolean("cameraAlertsEnabled", false)
     val sessionId: String? = navigation.optionalString("sessionId")
     fun sourceAge(now: Long): Long? = navigation.optionalLong("sourceAt")?.let { now - it }
     fun stale(now: Long): Boolean = sourceAge(now)?.let { it >= STALE_AFTER_MS || it < -5_000 } ?: true

@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import {
     AVOID_BUFFER_STEP_METERS,
     AVOIDANCE_MODE_OPTIONS,
@@ -18,7 +19,9 @@ const CHOICE_TITLES = {
 const MAP_OPTION_TOGGLES = [
     ['weatherEnabled', 'Rain and snow effects', true],
     ['policeAlertsVisible', 'Police reports (Waze)', false],
-    ['preferPrivateRoutes', 'Prefer private routes', false],
+    ...(product.slug === 'navigator'
+        ? []
+        : [['preferPrivateRoutes', 'Prefer private routes', false]]),
 ];
 
 export function createAutoPlayMapOptionsTemplate({
@@ -325,15 +328,19 @@ export function createAutoPlayMapOptionsTemplate({
                 onPress: () => openChoices('light'),
             },
             ...toggles,
-            {
-                type: 'default',
-                browsable: true,
-                title: { text: CHOICE_TITLES.route },
-                detailedText: {
-                    text: `${getStoredAdvancedRouteSettings(preferences).avoidBufferMeters} m`,
-                },
-                onPress: () => openChoices('route'),
-            },
+            ...(product.slug === 'navigator'
+                ? []
+                : [
+                      {
+                          type: 'default',
+                          browsable: true,
+                          title: { text: CHOICE_TITLES.route },
+                          detailedText: {
+                              text: `${getStoredAdvancedRouteSettings(preferences).avoidBufferMeters} m`,
+                          },
+                          onPress: () => openChoices('route'),
+                      },
+                  ]),
         ];
         return { type: 'default', items };
     }

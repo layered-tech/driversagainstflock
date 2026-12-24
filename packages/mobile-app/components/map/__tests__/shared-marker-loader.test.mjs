@@ -31,12 +31,17 @@ const geo = new Function(
     `${geoFunctions}\nreturn { getMarkerBoundsKey, getMarkerRequestBoundsSpan, markerRequestBoundsAreLoadable };`,
 )(normalizeLongitude, 12, 12);
 
-function createHarness({ stored = null, readCache } = {}) {
+function createHarness({
+    stored = null,
+    readCache,
+    product = require('@shared/mobile-app/product'),
+} = {}) {
     const timers = new Map();
     const requests = [];
     const cleanups = [];
     let timerId = 0;
     const dependencies = {
+        '@shared/mobile-app/product': product,
         react: {
             useRef: () => ({ current: null }),
             useSyncExternalStore: (subscribe, getSnapshot) => {
@@ -657,4 +662,18 @@ test('late disk hydration cannot overwrite the newer viewport', async () => {
         String(boundsHelpers.expandBoundsForMarkerRequest(elsewhere).sw_lat),
     );
     harness.cleanups.forEach((cleanup) => cleanup());
+});
+
+test('Navigator never schedules or hydrates ALPR markers on phone or car', async () => {
+    const harness = createHarness({
+        product: { slug: 'navigator' },
+        readCache: () => assert.fail('unexpected camera cache read'),
+    });
+    for (const shared of [false, true]) {
+        const loader = harness.useMarkerLoader({ shared });
+        loader().scheduleMarkerLoad(bounds, 0);
+        await harness.flushTimers();
+        assert.equal(loader().markerPoints.length, 0);
+    }
+    assert.equal(harness.requests.length, 0);
 });

@@ -23,6 +23,7 @@ module.exports = function mobileTailwind(
         presets: [require('nativewind/preset'), createUiTheme(colors)],
         theme: {
             extend: {
+                elevation: { 4: '4' },
                 boxShadow: {
                     areaCard: '0 6px 20px rgba(11, 14, 18, 0.08)',
                     areaCardDark: '0 8px 26px rgba(0, 0, 0, 0.45)',

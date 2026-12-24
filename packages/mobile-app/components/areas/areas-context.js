@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import { startAreaUpdates } from './area-updates-runtime';
 import {
     createContext,
@@ -23,7 +24,9 @@ const syncWatchAreas = (force = false) => {
         refreshWatchAreas({ force }).catch(() => {});
 };
 
-const AreasContext = createContext(null);
+const AreasContext = createContext(
+    product.slug === 'navigator' ? { unreadCount: 0 } : null,
+);
 export function AreasProvider({ children }) {
     const [areas, setAreas] = useState([]);
     const [cachedAreas, setCachedAreas] = useState([]);

@@ -5,7 +5,16 @@ import test from 'node:test';
 
 const workspace = new URL('../../../../../', import.meta.url);
 const packageName = '@iternio/react-native-auto-play';
-const version = '0.14.1';
+const version = '0.14.5';
+const androidRoot =
+    'android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay';
+
+function installedSource(path) {
+    return readFileSync(
+        new URL(path, import.meta.resolve(packageName + '/package.json')),
+        'utf8',
+    );
+}
 
 test('both apps and their shared packages resolve the same locked Auto Play release', () => {
     const lock = JSON.parse(
@@ -70,16 +79,50 @@ test('the generated Auto Play package exposes runtime and native entrypoints', (
 });
 
 test('the installed Android parser combines per-button and group flags', () => {
-    const parser = readFileSync(
-        new URL(
-            'android/src/main/java/com/margelo/nitro/swe/iternio/reactnativeautoplay/template/Parser.kt',
-            import.meta.resolve(packageName + '/package.json'),
-        ),
-        'utf8',
+    const parser = installedSource(androidRoot + '/template/Parser.kt');
+    assert.match(
+        installedSource('nitrogen/generated/shared/c++/NitroMapButton.hpp'),
+        /std::optional<double> flags/,
     );
     assert.match(
         parser,
         /val buttonFlags = \(button.flags\?\.toInt\(\) \?: 0\) or flags/,
     );
     assert.equal(parser.match(/setFlags\(buttonFlags\)/g)?.length, 2);
+});
+
+test('Android search keeps its delegate across results and honors the keyboard option', () => {
+    const screen = installedSource(androidRoot + '/AndroidAutoScreen.kt');
+    const search = installedSource(androidRoot + '/template/SearchTemplate.kt');
+    assert.match(
+        screen,
+        /is SearchTemplateConfig -> AndroidAutoTemplate\.getTemplate\(moduleName\) as\? SearchTemplate/,
+    );
+    assert.match(search, /manager\.top !== screen/);
+    assert.match(search, /it\.callback === this/);
+    assert.match(
+        search,
+        /config\.showKeyboardByDefault\?\.let \{ setShowKeyboardByDefault\(it\) \}/,
+    );
+    assert.match(
+        installedSource(
+            'nitrogen/generated/shared/c++/SearchTemplateConfig.hpp',
+        ),
+        /std::optional<bool> showKeyboardByDefault/,
+    );
+});
+
+test('the iOS scene delivers links to Expo and Auto Play', () => {
+    const scene = installedSource(
+        'ios/scenes/WindowApplicationSceneDelegate.swift',
+    );
+    assert.match(scene, /openURLContexts: connectionOptions\.urlContexts/);
+    assert.match(
+        scene,
+        /application\.delegate\?\.application\?\(application, open: urlContext\.url/,
+    );
+    assert.match(
+        scene,
+        /NitroLinkingManager\.shared\(\)\.openURL\(urlContext, scene: scene\)/,
+    );
 });

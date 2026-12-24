@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import { fetchMobileApi } from '../../lib/mobile-user';
 import { useRef, useSyncExternalStore } from 'react';
 import {
@@ -512,6 +513,7 @@ export function createMarkerLoader() {
     };
 
     const scheduleMarkerLoad = (bounds, delay = MARKER_LOAD_DEBOUNCE_MS) => {
+        if (product.slug === 'navigator') return;
         if (!bounds) {
             return;
         }

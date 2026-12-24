@@ -21,6 +21,7 @@ function createDeferred() {
 }
 
 function createBackgroundAlertRefreshHarness({
+    product = require('@shared/mobile-app/product'),
     getSharedMapPreferencesState = () => ({
         mapPreferencesAreLoaded: false,
         policeAlertsVisible: false,
@@ -47,6 +48,7 @@ function createBackgroundAlertRefreshHarness({
         sourceType: 'module',
     }).code;
     const mockedModules = {
+        '@shared/mobile-app/product': product,
         '@shared/map-alerts/police-background.js': require('@shared/map-alerts/police-background.js'),
         './background-alert-budget': {
             BACKGROUND_ALERT_STORAGE_RETRY_DELAY_MS: storageRetryDelayMs,
@@ -252,4 +254,16 @@ describe('background alert refresh', () => {
         assert.equal(calls.mapPreferenceReads, 2);
         assert.equal(calls.wazeRefreshes, 1);
     });
+});
+
+test('Navigator refreshes police reports without requesting ALPR data', async () => {
+    const { backgroundAlertRefresh, calls } =
+        createBackgroundAlertRefreshHarness({
+            product: { slug: 'navigator' },
+        });
+    await backgroundAlertRefresh.refreshBackgroundAlertsForLocationAsync(
+        locationContext,
+    );
+    assert.equal(calls.alprRefreshes, 0);
+    assert.equal(calls.wazeRefreshes, 1);
 });

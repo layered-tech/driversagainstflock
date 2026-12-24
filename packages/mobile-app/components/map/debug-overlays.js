@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 export const DEBUG_OVERLAY_SAFE_AREA = 'safeArea';
 export const DEBUG_OVERLAY_CAMERA_FOCUS = 'cameraFocus';
 export const DEBUG_OVERLAY_CAMERA = 'camera';
@@ -18,7 +19,7 @@ export const DEBUG_OVERLAY_KEYS = [
     DEBUG_OVERLAY_ANDROID_AUTO_LOCATION,
     DEBUG_OVERLAY_ELECTRONIC_HORIZON,
     DEBUG_OVERLAY_WAZE,
-    DEBUG_OVERLAY_ALPR_PRESENCE,
+    ...(product.slug === 'navigator' ? [] : [DEBUG_OVERLAY_ALPR_PRESENCE]),
     DEBUG_OVERLAY_UPCOMING_ALERTS,
 ];
 

@@ -17,6 +17,9 @@ const nativeModules = {
 };
 
 function loadMapModule(url) {
+    if (url.pathname.endsWith('.json')) {
+        return JSON.parse(readFileSync(url, 'utf8'));
+    }
     const nativeModule = nativeModules[url.pathname.split('/').at(-1)];
     if (nativeModule) {
         return nativeModule;
@@ -43,7 +46,8 @@ function loadMapModule(url) {
     }).code;
     new Function('require', 'module', 'exports', source)(
         (specifier) =>
-            nativeModules[specifier + '.js'] ?? loadMapModule(resolveTestModule(specifier, url)),
+            nativeModules[specifier + '.js'] ??
+            loadMapModule(resolveTestModule(specifier, url)),
         module,
         module.exports,
     );

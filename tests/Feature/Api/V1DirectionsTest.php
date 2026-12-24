@@ -1204,3 +1204,57 @@ it('rejects oversized starting road hints', function () {
     $this->postJson('/api/v1/directions', $payload)->assertUnprocessable()->assertJsonValidationErrors('start.road_hint');
     Http::assertNothingSent();
 });
+
+it('returns navigation choices in one GraphHopper request without camera processing', function () {
+    $response = graphHopperDirectionsResponse([[-122.676, 45.523], [-122.658, 45.512]]);
+    $response['paths'][0]['details'] = [
+        'distance' => [[0, 1, 400], [1, 2, 700], [2, 3, 500]],
+        'street_ref' => [[0, 1, 'I 94'], [1, 2, null], [2, 3, 'I 94, US 18']],
+        'street_name' => [[0, 1, 'Freeway'], [1, 2, 'Main Street'], [2, 3, 'Freeway']],
+    ];
+    foreach ([400000, 480000] as $time) {
+        $path = $response['paths'][0];
+        $path['time'] = $time;
+        $path['points']['coordinates'][1][0] -= $time / 100000000;
+        $path['details']['time'] = [[0, 1, $time]];
+        $response['paths'][] = $path;
+    }
+    Http::fake(['http://graphhopper.test:8080/route' => Http::response($response)]);
+
+    $this->postJson('/api/v1/directions', [
+        'routing_mode' => 'navigation',
+        'start' => ['longitude' => -122.676, 'latitude' => 45.523],
+        'end' => ['longitude' => -122.658, 'latitude' => 45.512],
+    ])->assertOk()
+        ->assertJsonCount(3, 'result.navigation_routes')
+        ->assertJsonPath('result.navigation_routes.0.duration', 321)
+        ->assertJsonPath('result.navigation_routes.0.main_roads', ['I 94', 'Main Street'])
+        ->assertJsonPath('result.navigation_routes.1.timing_segments.0.duration', 400)
+        ->assertJsonPath('result.navigation_routes.2.duration', 480)
+        ->assertJsonPath('result.navigation_routes.2.maneuvers.0.instruction', 'Head east')
+        ->assertJsonMissingPath('result.routes')
+        ->assertJsonMissingPath('result.navigation_routes.0.camera_candidates');
+
+    Http::assertSentCount(1);
+    Http::assertSent(fn ($request): bool => $request['algorithm'] === 'alternative_route'
+        && $request['details'] === ['time', 'distance', 'street_ref', 'street_name']
+        && $request['alternative_route.max_paths'] === 3
+        && $request['pass_through'] === false
+        && ! isset($request['custom_model']));
+});
+
+it('keeps intermediate navigation stops on a single route without avoidance', function () {
+    Http::fake(['http://graphhopper.test:8080/route' => Http::response(graphHopperDirectionsResponse([
+        [-122.676, 45.523], [-122.66, 45.52], [-122.658, 45.512],
+    ]))]);
+
+    $this->postJson('/api/v1/directions', directionsRequestPayload([
+        'routing_mode' => 'navigation',
+        'waypoints' => [['longitude' => -122.66, 'latitude' => 45.52]],
+    ]))->assertOk()->assertJsonCount(1, 'result.navigation_routes');
+
+    Http::assertSentCount(1);
+    Http::assertSent(fn ($request): bool => count($request['points']) === 3
+        && $request['pass_through'] === true
+        && ! isset($request['algorithm']));
+});

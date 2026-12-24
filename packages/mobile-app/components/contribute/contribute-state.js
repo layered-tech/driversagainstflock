@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import { router } from 'expo-router';
 import {
     createContext,
@@ -36,7 +37,11 @@ import { useContributeTour } from './use-contribute-tour';
 
 const CONTRIBUTE_DRAFT_AUTOSAVE_DELAY_MS = 1000;
 
-const ContributeContext = createContext(null);
+const ContributeContext = createContext(
+    product.slug === 'navigator'
+        ? { contributePlacementIsActive: false, pins: [] }
+        : null,
+);
 
 function createDefaultChangeset() {
     return {

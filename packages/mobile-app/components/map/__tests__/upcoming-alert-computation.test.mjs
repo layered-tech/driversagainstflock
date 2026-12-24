@@ -17,7 +17,9 @@ const source = transformSync(
     { babelrc: false, configFile: false, plugins: [transformModulesCommonJs] },
 ).code;
 
-function createAlertHookHarness() {
+function createAlertHookHarness(
+    product = require('@shared/mobile-app/product'),
+) {
     const values = [];
     let cursor = 0;
     const counts = { paths: 0, alerts: 0 };
@@ -57,6 +59,7 @@ function createAlertHookHarness() {
     };
     const emptyNodes = Object.freeze([]);
     const modules = {
+        '@shared/mobile-app/product': product,
         react,
         'react-native': { AppState: { currentState: 'active' } },
         './directions': { getSelectedDirectionsRouteOption: (route) => route },
@@ -81,7 +84,7 @@ function createAlertHookHarness() {
             getElectronicHorizonAlprPathStateKey: ({ routePathKey }) =>
                 routePathKey,
             getSharedElectronicHorizonAlprCoverageComplete: () => null,
-            getSharedElectronicHorizonAlprNodes: () => emptyNodes,
+            getSharedElectronicHorizonAlprNodes: () => [{ id: 'alpr' }],
         },
         './location-watch-options': { shouldRefreshLocationData: () => true },
         './map-performance-signposts': { recordMapPerformanceSignpost() {} },
@@ -177,4 +180,20 @@ test('unrelated renders reuse paths and alerts while source changes invalidate t
     assert.deepEqual(harness.counts, { paths: 3, alerts: 4 });
     harness.render(input);
     assert.deepEqual(harness.counts, { paths: 4, alerts: 5 });
+});
+
+test('Navigator ignores cached ALPRs while computing upcoming police reports', () => {
+    const result = createAlertHookHarness({ slug: 'navigator' }).render({
+        enabled: true,
+        directionsRoute: {
+            coordinates: [
+                [0, 0],
+                [0.01, 0],
+            ],
+        },
+        policeAlerts: [{ id: 'police-1' }],
+        userLocation: { latitude: 0, longitude: 0 },
+    });
+    assert.deepEqual(result.alprNodes, []);
+    assert.deepEqual(result.upcomingAlerts, [{ id: 'police-1' }]);
 });

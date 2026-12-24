@@ -160,8 +160,10 @@ export function WatchSettingsScreen() {
                     {appleWatch ? 'Apple Watch' : 'Watch'}
                 </Text>
                 {overMap ? (
-                    <Text className="text-[13px] text-daf-text-secondary dark:text-mobile-ink300">
-                        Haptics and camera alerts on your wrist
+                    <Text className="dark:text-mobile-ink300 text-[13px] text-daf-text-secondary">
+                        {product.slug === 'navigator'
+                            ? 'Maneuver haptics on your wrist'
+                            : 'Haptics and camera alerts on your wrist'}
                     </Text>
                 ) : null}
             </View>
@@ -170,7 +172,7 @@ export function WatchSettingsScreen() {
                     <Pressable
                         accessibilityLabel="Close watch settings"
                         accessibilityRole="button"
-                        className="h-11 w-11 items-center justify-center rounded-dafPill active:bg-daf-surface-alt dark:active:bg-daf-surface-dark"
+                        className="dark:active:bg-daf-surface-dark h-11 w-11 items-center justify-center rounded-dafPill active:bg-daf-surface-alt"
                         onPress={close}
                         testID="watch-settings-close"
                     >
@@ -186,7 +188,7 @@ export function WatchSettingsScreen() {
                 className={`${cardClassName} flex-row items-center gap-3.5 px-4 py-3.5`}
                 testID="watch-connection-card"
             >
-                <View className="h-11 w-11 shrink-0 items-center justify-center rounded-dafMd bg-daf-brand/10 dark:bg-daf-brand/15">
+                <View className="bg-daf-brand/10 dark:bg-daf-brand/15 h-11 w-11 shrink-0 items-center justify-center rounded-dafMd">
                     <Icon color={theme.text.brand} name="watch" size={22} />
                 </View>
                 <View className="min-w-0 flex-1 gap-[3px]">
@@ -200,13 +202,13 @@ export function WatchSettingsScreen() {
                     </Text>
                 </View>
                 <View
-                    className="shrink-0 flex-row items-center gap-1.5 rounded-dafPill border border-daf-border bg-daf-surface-alt px-[11px] py-[5px] dark:border-daf-border-dark dark:bg-mobile-ink800"
+                    className="dark:border-daf-border-dark dark:bg-mobile-ink800 shrink-0 flex-row items-center gap-1.5 rounded-dafPill border border-daf-border bg-daf-surface-alt px-[11px] py-[5px]"
                     testID="watch-connection-status"
                 >
                     <View
                         className={`h-[7px] w-[7px] rounded-full ${watchConnected ? 'bg-daf-success' : 'bg-daf-text-tertiary'}`}
                     />
-                    <Text className="text-[12px] font-semibold text-daf-text-secondary dark:text-mobile-ink300">
+                    <Text className="dark:text-mobile-ink300 text-[12px] font-semibold text-daf-text-secondary">
                         {watchConnected ? 'Connected' : 'Disconnected'}
                     </Text>
                 </View>
@@ -235,11 +237,14 @@ export function WatchSettingsScreen() {
                             onValueChange={(value) =>
                                 setWatchHapticsEnabled(value).catch(saveFailed)
                             }
-                            trackColor={{ false: mobilePalette.ink300, true: mobilePalette.green500 }}
+                            trackColor={{
+                                false: mobilePalette.ink300,
+                                true: mobilePalette.green500,
+                            }}
                             testID="watch-haptics-toggle"
                         />
                     </View>
-                    <View className="mx-4 h-px bg-daf-border dark:bg-daf-border-dark" />
+                    <View className="dark:bg-daf-border-dark mx-4 h-px bg-daf-border" />
                     <Pressable
                         accessibilityLabel="Preview patterns on watch"
                         accessibilityRole="button"
@@ -278,32 +283,37 @@ export function WatchSettingsScreen() {
                     </Pressable>
                 </View>
             </SettingSection>
-            <SettingSection title="Camera alerts">
-                <View className={cardClassName}>
-                    <View className="flex-row items-center gap-3.5 px-4 py-3.5">
-                        <SettingCopy title="Alert on wrist">
-                            {appleWatch
-                                ? 'Three quick taps plus the camera type, road, and distance — about 0.5 mi ahead.'
-                                : 'Three quick ticks plus the camera type, road, and distance — about 0.5 mi ahead.'}
-                        </SettingCopy>
-                        <Switch
-                            accessibilityLabel="Alert on wrist"
-                            value={cameraPreferences.alertsEnabled}
-                            onValueChange={(alertsEnabled) =>
-                                setWatchCameraPreferences({
-                                    alertsEnabled,
-                                }).catch(saveFailed)
-                            }
-                            trackColor={{ false: mobilePalette.ink300, true: mobilePalette.green500 }}
-                            testID="watch-camera-alerts-toggle"
-                        />
+            {product.slug !== 'navigator' ? (
+                <SettingSection title="Camera alerts">
+                    <View className={cardClassName}>
+                        <View className="flex-row items-center gap-3.5 px-4 py-3.5">
+                            <SettingCopy title="Alert on wrist">
+                                {appleWatch
+                                    ? 'Three quick taps plus the camera type, road, and distance — about 0.5 mi ahead.'
+                                    : 'Three quick ticks plus the camera type, road, and distance — about 0.5 mi ahead.'}
+                            </SettingCopy>
+                            <Switch
+                                accessibilityLabel="Alert on wrist"
+                                value={cameraPreferences.alertsEnabled}
+                                onValueChange={(alertsEnabled) =>
+                                    setWatchCameraPreferences({
+                                        alertsEnabled,
+                                    }).catch(saveFailed)
+                                }
+                                trackColor={{
+                                    false: mobilePalette.ink300,
+                                    true: mobilePalette.green500,
+                                }}
+                                testID="watch-camera-alerts-toggle"
+                            />
+                        </View>
                     </View>
-                </View>
-                <Text className={`px-1 ${captionClassName}`}>
-                    Alert distance and camera types follow your Alerts settings.
-                    The watch adds no thresholds of its own.
-                </Text>
-            </SettingSection>
+                    <Text className={`px-1 ${captionClassName}`}>
+                        Alert distance and camera types follow your Alerts
+                        settings. The watch adds no thresholds of its own.
+                    </Text>
+                </SettingSection>
+            ) : null}
         </View>
     );
 
@@ -335,8 +345,8 @@ export function WatchSettingsScreen() {
         <View
             className={
                 pane
-                    ? 'absolute overflow-hidden rounded-dafXl border border-daf-border-glass bg-white shadow-areaSheet dark:border-daf-border-glass-dark dark:bg-mobile-ink900'
-                    : 'flex-1 bg-daf-surface-page dark:bg-mobile-ink950'
+                    ? 'shadow-areaSheet dark:border-daf-border-glass-dark dark:bg-mobile-ink900 absolute overflow-hidden rounded-dafXl border border-daf-border-glass bg-white'
+                    : 'dark:bg-mobile-ink950 flex-1 bg-daf-surface-page'
             }
             style={
                 pane

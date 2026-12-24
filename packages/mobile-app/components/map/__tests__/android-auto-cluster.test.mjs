@@ -281,6 +281,7 @@ test('the cluster keeps only the selected route line and hides waypoint pins', (
     const resolve = (isClusterMapSurface) =>
         evaluateDeclaration('directionsRouteFeatureCollection', {
             useMemo: (fn) => fn(),
+            autoPlayState: { isNavigating: true },
             makeDirectionsRouteFeatureCollection: () => ({
                 type: 'FeatureCollection',
                 features: [traveled, selected, alternate],

@@ -53,11 +53,11 @@ test('every catalog path and Metro-aware variant resolves to an existing npm scr
     );
     assert.equal(
         searchCatalog('apk staging daf')[0].script,
-        'build:android:staging-apk',
+        'daf:build:android:staging-apk',
     );
     assert.equal(
         searchCatalog('staging app bundle')[0].script,
-        'build:android:staging',
+        'daf:build:android:staging',
     );
     assert.equal(searchCatalog('Wear OS navigator').length, 1);
     assert.ok(
@@ -87,7 +87,7 @@ test('submission shortcuts target the correct workspace and store profile', (t) 
         const script = `submit:${target}:${appEnv}`;
         assert.deepEqual(npmArgs(action), [
             'run',
-            navigator ? `submit:navigator:${target}:${appEnv}` : script,
+            `${navigator ? 'navigator' : 'daf'}:${script}`,
         ]);
         assert.equal(
             scripts()[action.script],
@@ -144,9 +144,7 @@ test('only the ready managed Metro for that product changes the previewed launch
     const ready = [{ product: 'Navigator', state: 'Ready', port: 8082 }];
     assert.deepEqual(npmArgs(resolveAction(nav, ready)), [
         'run',
-        'navigator:android',
-        '--',
-        '--no-bundler',
+        'navigator:android:no-bundler',
     ]);
     assert.deepEqual(npmArgs(resolveAction(daf, ready)), [
         'run',
@@ -158,7 +156,7 @@ test('only the ready managed Metro for that product changes the previewed launch
         npmArgs(
             resolveAction(daf, [{ ...ready[0], product: 'DAF', port: 8081 }]),
         ),
-        ['run', 'android:no-bundler'],
+        ['run', 'daf:android:no-bundler'],
     );
 });
 
@@ -477,4 +475,50 @@ test('tmux isolates checkouts, reuses both interactive services and saves comman
         );
         await reopened.stop(next);
     });
+});
+
+test('Navigator shortcuts stay in their workspace and target Android profiles', () => {
+    const workspace = 'apps/navigator/mobile';
+    const app = scripts(workspace);
+    const root = scripts();
+    for (const [name, command] of Object.entries(root)) {
+        if (!name.startsWith('navigator:')) continue;
+        const match = command.match(
+            /^npm run -w apps\/navigator\/mobile (\S+) --$/,
+        );
+        assert.ok(match && app[match[1]], name);
+    }
+    const { build } = JSON.parse(
+        readFileSync(join(repo, workspace, 'eas.json')),
+    );
+    for (const environment of ['local', 'staging', 'production']) {
+        const key = 'prebuild:' + environment;
+        assert.ok(
+            catalog.some((action) => action.script === 'navigator:' + key),
+        );
+        assert.match(app[key], /prebuild --clean --platform android$/);
+        if (environment === 'local') continue;
+        for (const suffix of ['', '-apk']) {
+            const profile = environment + suffix;
+            const script = 'build:android:' + profile;
+            assert.ok(
+                catalog.some(
+                    (action) => action.script === 'navigator:' + script,
+                ),
+            );
+            assert.ok(app[script].includes('APP_ENV=' + environment));
+            assert.ok(app[script].includes('--profile ' + profile + ' '));
+            assert.equal(
+                build[profile].android.buildType,
+                suffix ? 'apk' : 'app-bundle',
+            );
+        }
+    }
+    assert.match(app['android:no-bundler'], /8082\/status/);
+    assert.match(app['android:no-bundler'], /packager-status:running/);
+    assert.match(
+        app['android:no-bundler'],
+        /expo run:android --port 8082 --device/,
+    );
+    assert.doesNotMatch(app['android:no-bundler'], /--no-bundler/);
 });

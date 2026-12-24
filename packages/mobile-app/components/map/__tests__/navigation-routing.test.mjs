@@ -17,6 +17,9 @@ const nativeModules = {
 };
 
 function loadMapModule(url) {
+    if (url.pathname.endsWith('.json')) {
+        return JSON.parse(readFileSync(url, 'utf8'));
+    }
     const nativeModule = nativeModules[url.pathname.split('/').at(-1)];
     if (nativeModule) {
         return nativeModule;
@@ -783,6 +786,7 @@ function loadGuidanceCards(
         }).code;
     const element = (type, props) => ({ type, props });
     const mocked = {
+        '@shared/mobile-app/product': require('@shared/mobile-app/product'),
         '@shared/mobile-ui/palette': require('@shared/mobile-ui/palette'),
         react: { useMemo: (factory) => factory() },
         'react-native-gesture-handler': {

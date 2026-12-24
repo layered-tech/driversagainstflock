@@ -11,32 +11,39 @@ function mobile(...path) {
     return ['DAF', 'Mobile', ...path];
 }
 
-add(mobile('Start Metro'), 'start:metro', { port: 8081, project: daf });
+add(mobile('Start Metro'), 'daf:start:metro', { port: 8081, project: daf });
 add(mobile('Android', 'Build and launch'), 'android', {
     workspace: daf,
-    withMetro: { script: 'android:no-bundler', workspace: null },
+    withMetro: { script: 'daf:android:no-bundler', workspace: null },
 });
 add(mobile('iOS', 'Build and launch'), 'ios', {
     workspace: daf,
-    withMetro: { script: 'ios:no-bundler', workspace: null },
+    withMetro: { script: 'daf:ios:no-bundler', workspace: null },
 });
 
 for (const environment of ['Local', 'Staging', 'Production']) {
     const profile = environment.toLowerCase();
-    add(
-        mobile('Regenerate native projects', environment),
-        `prebuild:${profile}`,
-        {
-            note: 'Runs expo prebuild --clean and replaces generated native projects.',
-        },
-    );
+    for (const product of ['DAF', 'Navigator']) {
+        const prefix = product.toLowerCase();
+        add(
+            [product, 'Mobile', 'Regenerate native projects', environment],
+            `${prefix}:prebuild:${profile}`,
+            {
+                note: 'Runs expo prebuild --clean and replaces generated native projects.',
+            },
+        );
+        if (profile === 'local') continue;
+        add(
+            [product, 'Mobile', 'Android', environment, 'APK'],
+            `${prefix}:build:android:${profile}-apk`,
+        );
+        add(
+            [product, 'Mobile', 'Android', environment, 'App bundle'],
+            `${prefix}:build:android:${profile}`,
+        );
+    }
     if (profile === 'local') continue;
-    add(mobile('Android', environment, 'APK'), `build:android:${profile}-apk`);
-    add(
-        mobile('Android', environment, 'App bundle'),
-        `build:android:${profile}`,
-    );
-    add(mobile('iOS', environment), `build:ios:${profile}`);
+    add(mobile('iOS', environment), `daf:build:ios:${profile}`);
 
     const track = profile === 'staging' ? 'internal' : 'production';
     const play = {
@@ -45,25 +52,25 @@ for (const environment of ['Local', 'Staging', 'Production']) {
     };
     add(
         mobile('Submit', 'Android', environment),
-        `submit:android:${profile}`,
+        `daf:submit:android:${profile}`,
         play,
     );
-    add(mobile('Submit', 'iOS', environment), `submit:ios:${profile}`, {
+    add(mobile('Submit', 'iOS', environment), `daf:submit:ios:${profile}`, {
         extensions: ['.ipa'],
         note: 'App Store Connect · TestFlight.',
     });
     add(
         ['Navigator', 'Mobile', 'Submit', 'Android', environment],
-        `submit:navigator:android:${profile}`,
+        `navigator:submit:android:${profile}`,
         play,
     );
 }
 
-add(mobile('Tests', 'Unit tests'), 'node:test');
+add(mobile('Tests', 'Unit tests'), 'daf:node:test');
 for (const [name, script] of [
-    ['All', 'e2e'],
-    ['Android', 'e2e:android'],
-    ['iOS', 'e2e:ios'],
+    ['All', 'daf:e2e'],
+    ['Android', 'daf:e2e:android'],
+    ['iOS', 'daf:e2e:ios'],
 ]) {
     add(mobile('Tests', 'Maestro', name), script);
 }
@@ -78,7 +85,7 @@ for (const [version, suffix] of [
     ]) {
         add(
             ['DAF', 'Android Auto', 'Launch head unit', version, layout],
-            `android:auto${flag}${suffix}`,
+            `daf:android:auto${flag}${suffix}`,
         );
     }
 }
@@ -92,44 +99,47 @@ for (const [name, suffix] of [
 ]) {
     add(
         ['DAF', 'Android Auto', 'Driving scenarios', 'Landscape', name],
-        `e2e:android-auto${suffix}`,
+        `daf:e2e:android-auto${suffix}`,
     );
     if (suffix !== ':alpr') {
         add(
             ['DAF', 'Android Auto', 'Driving scenarios', 'Portrait', name],
-            `e2e:android-auto${suffix}:portrait`,
+            `daf:e2e:android-auto${suffix}:portrait`,
         );
     }
 }
 add(
     ['DAF', 'Android Auto', 'Driving scenarios', 'Portrait', 'Between drives'],
-    'e2e:android-auto:between-drives',
+    'daf:e2e:android-auto:between-drives',
 );
 
-add(['DAF', 'CarPlay', 'Replay GPS route'], 'carplay:gpx');
-add(['DAF', 'CarPlay', 'Clear simulated GPS'], 'carplay:gps:clear');
-add(['DAF', 'CarPlay', 'Capture screenshot'], 'carplay:screenshot');
+add(['DAF', 'CarPlay', 'Replay GPS route'], 'daf:carplay:gpx');
+add(['DAF', 'CarPlay', 'Clear simulated GPS'], 'daf:carplay:gps:clear');
+add(['DAF', 'CarPlay', 'Capture screenshot'], 'daf:carplay:screenshot');
 for (const [name, suffix] of [
     ['All', ''],
     ['Route choices', ':route-choices'],
     ['Navigation UI', ':ui'],
     ['ALPR', ':alpr'],
 ]) {
-    add(['DAF', 'CarPlay', 'End-to-end tests', name], `e2e:carplay${suffix}`);
+    add(
+        ['DAF', 'CarPlay', 'End-to-end tests', name],
+        `daf:e2e:carplay${suffix}`,
+    );
 }
 
 for (const [label, script] of [
-    ['Build and launch development', 'build:wear:dev'],
-    ['Build staging', 'build:wear:staging'],
-    ['Build production', 'build:wear:production'],
-    ['Install debug watch face', 'build:wear:debug-face'],
-    ['Run unit tests', 'test:wear'],
-    ['Run emulator tests', 'test:wear:emulator'],
+    ['Build and launch development', 'daf:build:wear:dev'],
+    ['Build staging', 'daf:build:wear:staging'],
+    ['Build production', 'daf:build:wear:production'],
+    ['Install debug watch face', 'daf:build:wear:debug-face'],
+    ['Run unit tests', 'daf:test:wear'],
+    ['Run emulator tests', 'daf:test:wear:emulator'],
 ]) {
     add(['DAF', 'Wear OS', label], script);
 }
-add(['DAF', 'Apple Watch', 'Build development'], 'build:watch:dev');
-add(['DAF', 'Apple Watch', 'Build staging'], 'build:watch:staging');
+add(['DAF', 'Apple Watch', 'Build development'], 'daf:build:watch:dev');
+add(['DAF', 'Apple Watch', 'Build staging'], 'daf:build:watch:staging');
 
 add(['Navigator', 'Mobile', 'Start Metro'], 'navigator:start', {
     port: 8082,
@@ -139,7 +149,7 @@ add(
     ['Navigator', 'Mobile', 'Android', 'Build and launch'],
     'navigator:android',
     {
-        withMetro: { args: ['--no-bundler'] },
+        withMetro: { script: 'navigator:android:no-bundler' },
     },
 );
 add(['Navigator', 'Mobile', 'Tests', 'Workspace tests'], 'test', {

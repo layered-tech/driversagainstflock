@@ -19,13 +19,13 @@
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/daf/watch/" />
             </intent-filter>
         </service>
-        <service android:name=".WatchAreasTileService" android:exported="true"
+        <service android:name=".WatchAreasTileService" android:enabled="${cameraFeaturesEnabled}" android:exported="true"
             android:label="My Areas" android:description="@string/tile_description"
             android:icon="@drawable/app_logo"
             android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
             <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
         </service>
-        <service android:name=".WatchComplicationService" android:exported="true"
+        <service android:name=".WatchComplicationService" android:enabled="${cameraFeaturesEnabled}" android:exported="true"
             android:label="@string/complication_area_changes" android:icon="@drawable/app_logo"
             android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
             <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" /></intent-filter>
@@ -34,7 +34,7 @@
             <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
                 android:value="900" />
         </service>
-        <service android:name=".WatchPrivacyScoreComplicationService" android:exported="true"
+        <service android:name=".WatchPrivacyScoreComplicationService" android:enabled="${cameraFeaturesEnabled}" android:exported="true"
             android:label="@string/complication_privacy_score" android:icon="@drawable/app_logo"
             android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
             <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" /></intent-filter>

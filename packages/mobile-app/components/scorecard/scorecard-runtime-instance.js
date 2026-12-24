@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import {
     addAutoPlaySessionStateListener,
     getAutoPlaySessionState,
@@ -88,6 +89,7 @@ runtime = createScorecardRuntime({
 let runtimeIsInitialized = false;
 
 export function initializeScorecardRuntime() {
+    if (product.slug === 'navigator') return Promise.resolve();
     if (runtimeIsInitialized) {
         return runtime.hydrate();
     }

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 const require = createRequire(import.meta.url);
 const { transformSync } = require('@babel/core');
 
-function harness() {
+function harness(product = require('@shared/mobile-app/product')) {
     const modules = new Map();
     let sharedLocation = null;
     let rawLocation = null;
@@ -16,6 +16,7 @@ function harness() {
     let locationListener;
     let updates = 0;
     const mocks = {
+        '@shared/mobile-app/product': product,
         expo: {
             requireOptionalNativeModule: () => ({
                 addListener() {},
@@ -298,4 +299,15 @@ test('watch pairs shared guidance with its own source time, not a newer raw fix'
     const nav = watch.read().navigation;
     assert.equal(nav.maneuver.kind, 'right');
     assert.equal(nav.sourceAt, 5000);
+});
+
+test('Navigator watch keeps navigation without area, camera or scorecard data', () => {
+    const watch = harness({ slug: 'navigator' });
+    const snapshot = watch.read();
+    assert.equal(snapshot.navigation.status, 'idle');
+    assert.equal(snapshot.cameraAlertsEnabled, false);
+    assert.equal(snapshot.cameraAlert, null);
+    assert.equal(snapshot.recap, null);
+    assert.equal(snapshot.areas, null);
+    assert.equal(snapshot.currentPrivacyScore, null);
 });

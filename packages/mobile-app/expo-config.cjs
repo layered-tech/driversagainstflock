@@ -101,6 +101,8 @@ function createAppConfig({
                 'expo-build-properties',
                 {
                     android: {
+                        // Match the Kotlin plugin selected by AGP 9.2.1.
+                        kotlinVersion: '2.2.10',
                         // Auto Play instantiates its Nitro implementations through JNI class names.
                         extraProguardRules:
                             '-keep class com.margelo.nitro.swe.iternio.reactnativeautoplay.Hybrid* { *; }',

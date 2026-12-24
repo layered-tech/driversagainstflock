@@ -39,7 +39,7 @@ export function NetworkDebugOverlay() {
 
     return (
         <View className="self-start" style={{ width: overlayWidth }}>
-            <View className="elevation-[3] gap-1 rounded-md border border-neutral-950/10 bg-neutral-950/90 p-2 shadow-[0px_2px_8px_rgba(0,0,0,0.16)]">
+            <View className="elevation gap-1 rounded-md border border-neutral-950/10 bg-neutral-950/90 p-2 shadow-[0px_2px_8px_rgba(0,0,0,0.16)]">
                 {visibleRequests.length > 0 ? (
                     visibleRequests.map((request) => (
                         <View

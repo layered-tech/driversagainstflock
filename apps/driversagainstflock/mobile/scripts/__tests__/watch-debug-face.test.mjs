@@ -53,7 +53,7 @@ function descendants(node, tag) {
 
 test('root npm command installs only the debug watch face', () => {
     assert.equal(
-        rootPackage.scripts['build:wear:debug-face'],
+        rootPackage.scripts['daf:build:wear:debug-face'],
         'npm run -w apps/driversagainstflock/mobile build:wear:debug-face --',
     );
     const { scripts } = JSON.parse(

@@ -212,7 +212,7 @@ export const MAP_LIGHT_PRESET_OPTIONS = [
 
 export const MAP_CONTROL_BUTTON_SIZE = 48;
 export const MAP_CONTROL_SURFACE_CLASS_NAME =
-    'h-12 w-12 items-center justify-center rounded-dafSm border p-0 shadow-[0px_4px_14px_rgba(11,14,18,0.18)] elevation-[4]';
+    'h-12 w-12 items-center justify-center rounded-dafSm border p-0 shadow-[0px_4px_14px_rgba(11,14,18,0.18)] elevation-4';
 export const MAP_CONTROL_BUTTON_CLASS_NAME = `${MAP_CONTROL_SURFACE_CLASS_NAME} active:opacity-[0.82]`;
 export const MAP_CONTROL_EDGE_OFFSET = 12;
 export const MAP_SEARCH_TOP_OFFSET = 12;

@@ -23,7 +23,28 @@ class GraphHopperClient implements DirectionsProvider
      */
     public function route(array $coordinates, array $exclusionZone, bool $continueStraight = true): array
     {
+        return $this->requestRoutes($coordinates, $exclusionZone, $continueStraight, false)[0];
+    }
+
+    /**
+     * @param  array<int, array{longitude: float, latitude: float, heading?: float, road_hint?: string}>  $coordinates
+     * @return list<array<string, mixed>>
+     */
+    public function navigationRoutes(array $coordinates, bool $continueStraight = true): array
+    {
+        return $this->requestRoutes($coordinates, [], count($coordinates) > 2 && $continueStraight, true);
+    }
+
+    /**
+     * @param  array<int, array{longitude: float, latitude: float, heading?: float, road_hint?: string}>  $coordinates
+     * @param  array<string, mixed>  $exclusionZone
+     * @return list<array<string, mixed>>
+     */
+    private function requestRoutes(array $coordinates, array $exclusionZone, bool $continueStraight, bool $navigation): array
+    {
         $startedAt = microtime(true);
+        // GraphHopper only supports alternative paths for two points.
+        $alternatives = $navigation && count($coordinates) === 2;
         $hasExclusionZone = ($exclusionZone['coordinates'] ?? []) !== [];
         $body = [
             'points' => array_map(
@@ -35,10 +56,15 @@ class GraphHopperClient implements DirectionsProvider
             'instructions' => true,
             'calc_points' => true,
             'points_encoded' => false,
-            'details' => ['time', 'distance'],
+            'details' => $navigation ? ['time', 'distance', 'street_ref', 'street_name'] : ['time', 'distance'],
             'pass_through' => $continueStraight,
             'timeout_ms' => (int) config('services.graphhopper.route_timeout_milliseconds'),
         ];
+
+        if ($alternatives) {
+            $body['algorithm'] = 'alternative_route';
+            $body['alternative_route.max_paths'] = 3;
+        }
 
         if (isset($coordinates[0]['heading'])) {
             $body['headings'] = [$coordinates[0]['heading']];
@@ -111,7 +137,20 @@ class GraphHopperClient implements DirectionsProvider
             throw GraphHopperException::response($response->status());
         }
 
-        $route = $this->normalize($responseData);
+        $paths = $responseData['paths'] ?? [];
+        if (! is_array($paths) || ! is_array($paths[0] ?? null)) {
+            throw GraphHopperException::invalidResponse();
+        }
+
+        $route = $this->normalize($paths[0], $navigation);
+        $routes = [$route];
+        if ($alternatives) {
+            foreach (array_slice($paths, 1, 2) as $path) {
+                if (is_array($path)) {
+                    $routes[] = $this->normalize($path, true);
+                }
+            }
+        }
 
         Log::info('GraphHopper directions response normalized.', array_merge($responseLogContext, [
             'coordinate_count' => count($route['coordinates']),
@@ -119,7 +158,7 @@ class GraphHopperClient implements DirectionsProvider
             'duration_seconds' => $route['duration'],
         ]));
 
-        return $route;
+        return $routes;
     }
 
     /**
@@ -159,12 +198,11 @@ class GraphHopperClient implements DirectionsProvider
     }
 
     /**
-     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $path
      * @return array{coordinates: array<int, array<int, float>>, distance: float|null, duration: float|null, maneuvers: array<int, array<string, mixed>>}
      */
-    private function normalize(array $data): array
+    private function normalize(array $path, bool $navigation): array
     {
-        $path = Arr::get($data, 'paths.0', []);
         $coordinates = Arr::get($path, 'points.coordinates', []);
 
         if (! is_array($coordinates)) {
@@ -181,6 +219,7 @@ class GraphHopperClient implements DirectionsProvider
         }
 
         return [
+            ...$navigation ? ['main_roads' => $this->mainRoads($path)] : [],
             'coordinates' => $coordinates,
             'distance' => is_numeric($path['distance'] ?? null) ? (float) $path['distance'] : null,
             'duration' => is_numeric($path['time'] ?? null) ? (float) $path['time'] / 1000 : null,
@@ -190,6 +229,44 @@ class GraphHopperClient implements DirectionsProvider
             ...is_array($path['details']['time'] ?? null)
                 ? ['timing_segments' => $this->normalizeTimingSegments($path['details']['time'])] : [],
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $path
+     * @return list<string>
+     */
+    private function mainRoads(array $path): array
+    {
+        $details = $path['details'] ?? [];
+        $refs = array_column(Arr::wrap($details['street_ref'] ?? null), 2, 0);
+        $names = array_column(Arr::wrap($details['street_name'] ?? null), 2, 0);
+        $distances = [];
+        $ref = $name = null;
+
+        // Detail ranges start at geometry indices. Null explicitly ends a road.
+        foreach (Arr::wrap($details['distance'] ?? null) as $edge) {
+            if (! is_array($edge) || ! is_int($edge[0] ?? null) || ! is_numeric($edge[2] ?? null) || $edge[2] <= 0) {
+                continue;
+            }
+
+            $index = $edge[0];
+            if (array_key_exists($index, $refs)) {
+                $ref = $refs[$index];
+            }
+            if (array_key_exists($index, $names)) {
+                $name = $names[$index];
+            }
+
+            $road = is_string($ref) && trim($ref) !== '' ? explode(',', $ref)[0] : $name;
+            if (is_string($road) && trim($road) !== '') {
+                $road = trim($road);
+                $distances[$road] = ($distances[$road] ?? 0) + $edge[2];
+            }
+        }
+
+        arsort($distances);
+
+        return array_map('strval', array_slice(array_keys($distances), 0, 3));
     }
 
     /**

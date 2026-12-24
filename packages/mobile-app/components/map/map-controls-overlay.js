@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import mobilePalette from '@shared/mobile-ui/palette';
 import { ActivityIndicator, View } from 'react-native';
 import { ContributeEntryButton } from '../contribute/contribute-entry-button';
@@ -235,7 +236,7 @@ export function MapControlsOverlay({
                 )}
             </MapControlButton>
 
-            {showContributeEntryButton ? (
+            {product.slug !== 'navigator' && showContributeEntryButton ? (
                 <ContributeEntryButton isDarkMapLayer={isDarkMapLayer} />
             ) : null}
 

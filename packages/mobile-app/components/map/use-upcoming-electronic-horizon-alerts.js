@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { getSelectedDirectionsRouteOption } from './directions';
@@ -101,13 +102,14 @@ export function useUpcomingElectronicHorizonAlerts({
     const alertPathStateRef = useRef({ coordinates, pathStateKey });
     const persistentRoadMatchingWatchIsActive =
         usePersistentRoadMatchingWatchIsActive();
+    const alprEnabled = enabled && product.slug !== 'navigator';
     const [alprNodes, setAlprNodes] = useState(
-        enabled
+        alprEnabled
             ? getSharedElectronicHorizonAlprNodes()
             : EMPTY_ELECTRONIC_HORIZON_ALPR_NODES,
     );
     const [alprCoverageComplete, setAlprCoverageComplete] = useState(
-        enabled ? getSharedElectronicHorizonAlprCoverageComplete() : null,
+        alprEnabled ? getSharedElectronicHorizonAlprCoverageComplete() : null,
     );
 
     alertPathStateRef.current = { coordinates, pathStateKey };
@@ -124,7 +126,7 @@ export function useUpcomingElectronicHorizonAlerts({
 
         const currentPathState = alertPathStateRef.current;
 
-        if (!enabled || currentPathState.coordinates.length < 2) {
+        if (!alprEnabled || currentPathState.coordinates.length < 2) {
             return;
         }
 
@@ -132,21 +134,21 @@ export function useUpcomingElectronicHorizonAlerts({
             coordinates: currentPathState.coordinates,
             primaryPathKey: currentPathState.pathStateKey,
         });
-    }, [enabled, persistentRoadMatchingWatchIsActive]);
+    }, [alprEnabled, persistentRoadMatchingWatchIsActive]);
 
     useEffect(() => {
-        if (enabled) {
+        if (alprEnabled) {
             refreshAlprNodesIfStale();
         }
     }, [
         coordinatePathStateKey,
-        enabled,
+        alprEnabled,
         pathStateKey,
         refreshAlprNodesIfStale,
     ]);
 
     useEffect(() => {
-        if (!enabled) {
+        if (!alprEnabled) {
             setAlprNodes(EMPTY_ELECTRONIC_HORIZON_ALPR_NODES);
             setAlprCoverageComplete(null);
 
@@ -182,7 +184,7 @@ export function useUpcomingElectronicHorizonAlerts({
             clearInterval(intervalId);
             appStateSubscription.remove();
         };
-    }, [enabled, refreshAlprNodesIfStale]);
+    }, [alprEnabled, refreshAlprNodesIfStale]);
 
     const upcomingAlertComputation = useMemo(() => {
         if (!enabled) {

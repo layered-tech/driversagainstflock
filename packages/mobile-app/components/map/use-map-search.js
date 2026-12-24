@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import { useIsFocused, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
@@ -1145,6 +1146,10 @@ export function useMapSearch({
     ]);
 
     const handleMapPress = useCallback(() => {
+        if (product.slug === 'navigator') {
+            return;
+        }
+
         if (selectedSearchResult && !placeSheetIsOpenRef.current) {
             presentPlaceSheet();
             return;

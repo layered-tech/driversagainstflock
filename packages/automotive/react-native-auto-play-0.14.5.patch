@@ -224,39 +224,90 @@ index 9a99dee0..ae9385ec 100644
          SceneStore.setState(
              moduleName: SceneStore.windowSceneModuleName,
              state: .diddisappear
+diff --git a/lib-cjs/utils/NitroMapButton.js b/lib-cjs/utils/NitroMapButton.js
+index e5621425..dc78ec98 100644
+--- a/lib-cjs/utils/NitroMapButton.js
++++ b/lib-cjs/utils/NitroMapButton.js
+@@ -8,7 +8,7 @@ const convert = (template, mapButtons) => {
+         return undefined;
+     }
+     return mapButtons?.map((button) => {
+-        const { type } = button;
++        const { type, flags } = button;
+         const onPress = button.type === 'custom' ? () => button.onPress(template) : undefined;
+         if (button.image.type === 'glyph') {
+             const backgroundColor = react_native_1.Platform.OS === 'android'
+@@ -19,12 +19,14 @@ const convert = (template, mapButtons) => {
+             const fontScale = button.image.fontScale ?? (react_native_1.Platform.OS === 'android' ? 1.0 : 0.65);
+             return {
+                 type,
++                flags,
+                 onPress,
+                 image: NitroImage_1.NitroImageUtil.convert({ ...button.image, backgroundColor, fontScale }),
+             };
+         }
+         return {
+             type,
++            flags,
+             onPress,
+             image: NitroImage_1.NitroImageUtil.convert(button.image),
+         };
 diff --git a/lib/templates/SearchTemplate.d.ts b/lib/templates/SearchTemplate.d.ts
-index f9fb3062..cead9d83 100644
+index f9fb3062..63944e2a 100644
 --- a/lib/templates/SearchTemplate.d.ts
 +++ b/lib/templates/SearchTemplate.d.ts
-@@ -21,6 +21,8 @@ export interface NitroSearchTemplateConfig extends TemplateConfig {
+@@ -21,6 +21,11 @@ export interface NitroSearchTemplateConfig extends TemplateConfig {
       * @namespace Android
       */
      searchHint?: string;
-+    /** Android only. Whether to open the keyboard as soon as search appears. */
++    /**
++     * Open the keyboard as soon as search appears. Defaults to true.
++     * @namespace Android
++     */
 +    showKeyboardByDefault?: boolean;
      /**
       * Called when the user types on the keyboard. Should be debounced to avoid excessive calls to backend.
       * @param searchText the text that the user has entered into the search bar
 diff --git a/lib/types/Button.d.ts b/lib/types/Button.d.ts
-index ba9cf5dd..d5038a39 100644
+index ba9cf5dd..a9c55d3f 100644
 --- a/lib/types/Button.d.ts
 +++ b/lib/types/Button.d.ts
-@@ -1,6 +1,7 @@
+@@ -1,5 +1,10 @@
  import type { AutoImage } from './Image';
  export type MapButton<T = unknown> = {
-     type: 'custom';
++    /**
++     * flags are combined with `hideControls`; use `Flag.Persistent` to keep this button visible
++     * @namespace Android - ignored on iOS
++     */
 +    flags?: Flags | 0;
+     type: 'custom';
      image: AutoImage;
      onPress: (template: T) => void;
- };
-@@ -12,6 +13,7 @@ export type ButtonStyle = 'normal' | 'confirm' | 'cancel';
+@@ -11,6 +16,11 @@ export type ButtonStyle = 'normal' | 'confirm' | 'cancel';
+  * @namespace iOS - this button will always be shown, no matter if the device has a touch screen or not
   */
  export type MapPanButton = {
-     type: 'pan';
++    /**
++     * flags are combined with `hideControls`; use `Flag.Persistent` to keep this button visible
++     * @namespace Android - ignored on iOS
++     */
 +    flags?: Flags | 0;
+     type: 'pan';
      image: AutoImage;
  };
- type BaseButton<T = unknown> = {
+diff --git a/lib/types/Image.d.ts b/lib/types/Image.d.ts
+index 1b95bed8..15dfd59c 100644
+--- a/lib/types/Image.d.ts
++++ b/lib/types/Image.d.ts
+@@ -114,7 +114,7 @@ export type AutoImage = LocalAutoImage | {
+ export type WithoutRemoteImages<T> = T extends {
+     type: 'remote';
+     uri: string;
+-} ? never : T extends (...args: never[]) => unknown ? T : T extends object ? {
++} ? never : T extends number | ((...args: never[]) => unknown) ? T : T extends object ? {
+     [K in keyof T]: WithoutRemoteImages<T[K]>;
+ } : T;
+ /**
 diff --git a/lib/utils/NitroMapButton.d.ts b/lib/utils/NitroMapButton.d.ts
 index db443663..bc47362f 100644
 --- a/lib/utils/NitroMapButton.d.ts
@@ -270,7 +321,7 @@ index db443663..bc47362f 100644
  export declare const NitroMapButton: {
      convert: <T>(template: T, mapButtons?: MapButtons<T>) => Array<NitroMapButton> | undefined;
 diff --git a/lib/utils/NitroMapButton.js b/lib/utils/NitroMapButton.js
-index f8efa4e7..28e3403d 100644
+index f8efa4e7..9fbd9979 100644
 --- a/lib/utils/NitroMapButton.js
 +++ b/lib/utils/NitroMapButton.js
 @@ -5,7 +5,7 @@ const convert = (template, mapButtons) => {
@@ -282,49 +333,21 @@ index f8efa4e7..28e3403d 100644
          const onPress = button.type === 'custom' ? () => button.onPress(template) : undefined;
          if (button.image.type === 'glyph') {
              const backgroundColor = Platform.OS === 'android'
-@@ -17,12 +17,14 @@ const convert = (template, mapButtons) => {
+@@ -16,12 +16,14 @@ const convert = (template, mapButtons) => {
+             const fontScale = button.image.fontScale ?? (Platform.OS === 'android' ? 1.0 : 0.65);
              return {
                  type,
-                 onPress,
 +                flags,
+                 onPress,
                  image: NitroImageUtil.convert({ ...button.image, backgroundColor, fontScale }),
              };
          }
          return {
              type,
-             onPress,
 +            flags,
+             onPress,
              image: NitroImageUtil.convert(button.image),
          };
-     });
-diff --git a/lib-cjs/utils/NitroMapButton.js b/lib-cjs/utils/NitroMapButton.js
-index e5621425..c348df04 100644
---- a/lib-cjs/utils/NitroMapButton.js
-+++ b/lib-cjs/utils/NitroMapButton.js
-@@ -8,7 +8,7 @@ const convert = (template, mapButtons) => {
-         return undefined;
-     }
-     return mapButtons?.map((button) => {
--        const { type } = button;
-+        const { type, flags } = button;
-         const onPress = button.type === 'custom' ? () => button.onPress(template) : undefined;
-         if (button.image.type === 'glyph') {
-             const backgroundColor = react_native_1.Platform.OS === 'android'
-@@ -20,12 +20,14 @@ const convert = (template, mapButtons) => {
-             return {
-                 type,
-                 onPress,
-+                flags,
-                 image: NitroImage_1.NitroImageUtil.convert({ ...button.image, backgroundColor, fontScale }),
-             };
-         }
-         return {
-             type,
-             onPress,
-+            flags,
-             image: NitroImage_1.NitroImageUtil.convert(button.image),
-         };
-     });
 diff --git a/nitrogen/generated/android/c++/JNitroMapButton.hpp b/nitrogen/generated/android/c++/JNitroMapButton.hpp
 index bc391587..72c5167b 100644
 --- a/nitrogen/generated/android/c++/JNitroMapButton.hpp
@@ -683,40 +706,64 @@ index 202db5e5..05a5513d 100644
        if (!JSIConverter<std::function<void(const std::string&)>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "onSearchTextSubmitted")))) return false;
        return true;
 diff --git a/src/templates/SearchTemplate.ts b/src/templates/SearchTemplate.ts
-index 25d1d9b9..f674e7b2 100644
+index 25d1d9b9..4bda1c0c 100644
 --- a/src/templates/SearchTemplate.ts
 +++ b/src/templates/SearchTemplate.ts
-@@ -32,6 +32,8 @@ export interface NitroSearchTemplateConfig extends TemplateConfig {
+@@ -32,6 +32,11 @@ export interface NitroSearchTemplateConfig extends TemplateConfig {
     * @namespace Android
     */
    searchHint?: string;
-+  /** Android only. Whether to open the keyboard as soon as search appears. */
++  /**
++   * Open the keyboard as soon as search appears. Defaults to true.
++   * @namespace Android
++   */
 +  showKeyboardByDefault?: boolean;
    /**
     * Called when the user types on the keyboard. Should be debounced to avoid excessive calls to backend.
     * @param searchText the text that the user has entered into the search bar
 diff --git a/src/types/Button.ts b/src/types/Button.ts
-index 460fabda..34ea5ff5 100644
+index 460fabda..42932f31 100644
 --- a/src/types/Button.ts
 +++ b/src/types/Button.ts
-@@ -2,6 +2,7 @@ import type { AutoImage } from './Image';
+@@ -1,6 +1,11 @@
+ import type { AutoImage } from './Image';
  
  export type MapButton<T = unknown> = {
-   type: 'custom';
++  /**
++   * flags are combined with `hideControls`; use `Flag.Persistent` to keep this button visible
++   * @namespace Android - ignored on iOS
++   */
 +  flags?: Flags | 0;
+   type: 'custom';
    image: AutoImage;
    onPress: (template: T) => void;
- };
-@@ -15,6 +16,7 @@ export type ButtonStyle = 'normal' | 'confirm' | 'cancel';
+@@ -14,6 +19,11 @@ export type ButtonStyle = 'normal' | 'confirm' | 'cancel';
+  * @namespace iOS - this button will always be shown, no matter if the device has a touch screen or not
   */
  export type MapPanButton = {
-   type: 'pan';
++  /**
++   * flags are combined with `hideControls`; use `Flag.Persistent` to keep this button visible
++   * @namespace Android - ignored on iOS
++   */
 +  flags?: Flags | 0;
+   type: 'pan';
    image: AutoImage;
  };
- 
+diff --git a/src/types/Image.ts b/src/types/Image.ts
+index 2f0eda29..76298beb 100644
+--- a/src/types/Image.ts
++++ b/src/types/Image.ts
+@@ -133,7 +133,7 @@ export type AutoImage =
+  */
+ export type WithoutRemoteImages<T> = T extends { type: 'remote'; uri: string }
+   ? never
+-  : T extends (...args: never[]) => unknown
++  : T extends number | ((...args: never[]) => unknown)
+     ? T
+     : T extends object
+       ? { [K in keyof T]: WithoutRemoteImages<T[K]> }
 diff --git a/src/utils/NitroMapButton.ts b/src/utils/NitroMapButton.ts
-index be30e5c2..97d2c962 100644
+index be30e5c2..70cbe662 100644
 --- a/src/utils/NitroMapButton.ts
 +++ b/src/utils/NitroMapButton.ts
 @@ -8,6 +8,7 @@ export type NitroMapButton = {
@@ -736,19 +783,19 @@ index be30e5c2..97d2c962 100644
      const onPress = button.type === 'custom' ? () => button.onPress(template) : undefined;
  
      if (button.image.type === 'glyph') {
-@@ -32,6 +33,7 @@ const convert = <T>(template: T, mapButtons?: MapButtons<T>): Array<NitroMapButt
+@@ -31,6 +32,7 @@ const convert = <T>(template: T, mapButtons?: MapButtons<T>): Array<NitroMapButt
+ 
        return {
          type,
-         onPress,
 +        flags,
+         onPress,
          image: NitroImageUtil.convert({ ...button.image, backgroundColor, fontScale }),
        };
-     }
-@@ -39,6 +41,7 @@ const convert = <T>(template: T, mapButtons?: MapButtons<T>): Array<NitroMapButt
+@@ -38,6 +40,7 @@ const convert = <T>(template: T, mapButtons?: MapButtons<T>): Array<NitroMapButt
+ 
      return {
        type,
-       onPress,
 +      flags,
+       onPress,
        image: NitroImageUtil.convert(button.image),
      };
-   });

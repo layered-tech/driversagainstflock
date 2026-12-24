@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import * as Linking from 'expo-linking';
 import {
     createContext,
@@ -44,7 +45,9 @@ import {
 import { scorecardSecureStorageIsAvailable } from './scorecard-storage';
 import { getRegularGasPriceForState } from './state-gas-prices';
 
-const ScorecardContext = createContext(null);
+const ScorecardContext = createContext(
+    product.slug === 'navigator' ? { isHydrated: false } : null,
+);
 
 export function ScorecardProvider({ children }) {
     const { isHydrated, persistedRevision, scorecardState, stateRevision } =

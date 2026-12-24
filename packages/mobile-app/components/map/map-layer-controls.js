@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import mobilePalette from '@shared/mobile-ui/palette';
 import { DuoText as Text } from '../design-system/duo-typography';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -38,7 +39,10 @@ function SettingSwitchRow({ label, onValueChange, testID, value }) {
                 className="shrink-0"
                 onValueChange={onValueChange}
                 thumbColor="#ffffff"
-                trackColor={{ false: mobilePalette.lightBorderStrong, true: mobilePalette.green500 }}
+                trackColor={{
+                    false: mobilePalette.lightBorderStrong,
+                    true: mobilePalette.green500,
+                }}
                 value={value}
                 testID={testID}
             />
@@ -177,10 +181,12 @@ export function MapLayerSheet() {
     };
 
     const handleResetPress = () => {
-        setCameraConesVisible(true);
-        setMarkerClustersEnabled(true);
-        setPreferPrivateRoutes(false);
-        setSurveillanceMarkersVisible(true);
+        if (product.slug !== 'navigator') {
+            setCameraConesVisible(true);
+            setMarkerClustersEnabled(true);
+            setPreferPrivateRoutes(false);
+            setSurveillanceMarkersVisible(true);
+        }
         setMapTrafficEnabled(false);
         setPoliceAlertsVisible(false);
     };
@@ -236,7 +242,7 @@ export function MapLayerSheet() {
             {paneHeaderControls ? heading : null}
             <NativeWindBottomSheetScrollView
                 ref={tourScrollRef}
-                className="bg-white dark:bg-daf-surface-dark"
+                className="dark:bg-daf-surface-dark bg-white"
                 contentContainerStyle={{
                     paddingBottom: tablet ? 24 : insets.bottom + 16,
                     paddingHorizontal: tablet ? 16 : 24,
@@ -256,30 +262,36 @@ export function MapLayerSheet() {
                     {!paneHeaderControls ? heading : null}
 
                     <View className="gap-0.5">
-                        <SettingSwitchRow
-                            label="Show surveillance markers"
-                            onValueChange={handleSurveillanceMarkersChange}
-                            testID="map-surveillance-markers-toggle"
-                            value={surveillanceMarkersVisible}
-                        />
-                        <SettingSwitchRow
-                            label="Cluster nearby markers"
-                            onValueChange={handleMarkerClustersChange}
-                            testID="map-marker-clusters-toggle"
-                            value={markerClustersEnabled}
-                        />
-                        <SettingSwitchRow
-                            label="Camera direction cones"
-                            onValueChange={handleCameraConesChange}
-                            testID="map-camera-cones-toggle"
-                            value={cameraConesVisible}
-                        />
-                        <SettingSwitchRow
-                            label="Prefer private routes"
-                            onValueChange={setPreferPrivateRoutes}
-                            testID="map-prefer-private-routes-toggle"
-                            value={preferPrivateRoutes}
-                        />
+                        {product.slug !== 'navigator' ? (
+                            <>
+                                <SettingSwitchRow
+                                    label="Show surveillance markers"
+                                    onValueChange={
+                                        handleSurveillanceMarkersChange
+                                    }
+                                    testID="map-surveillance-markers-toggle"
+                                    value={surveillanceMarkersVisible}
+                                />
+                                <SettingSwitchRow
+                                    label="Cluster nearby markers"
+                                    onValueChange={handleMarkerClustersChange}
+                                    testID="map-marker-clusters-toggle"
+                                    value={markerClustersEnabled}
+                                />
+                                <SettingSwitchRow
+                                    label="Camera direction cones"
+                                    onValueChange={handleCameraConesChange}
+                                    testID="map-camera-cones-toggle"
+                                    value={cameraConesVisible}
+                                />
+                                <SettingSwitchRow
+                                    label="Prefer private routes"
+                                    onValueChange={setPreferPrivateRoutes}
+                                    testID="map-prefer-private-routes-toggle"
+                                    value={preferPrivateRoutes}
+                                />
+                            </>
+                        ) : null}
                         <SettingSwitchRow
                             label="Traffic overlays"
                             onValueChange={setMapTrafficEnabled}
@@ -318,8 +330,8 @@ export function MapLayerSheet() {
                                     }}
                                     className={`${tablet ? 'min-h-[80px] rounded-dafLg p-3' : 'min-h-[104px] rounded-dafMd p-2'} flex-row items-center gap-3 border active:opacity-[0.82] ${
                                         isSelected
-                                            ? 'border-daf-brand bg-daf-brand/10 dark:border-daf-brand dark:bg-daf-brand/15'
-                                            : 'border-daf-border bg-white dark:border-daf-border-dark dark:bg-daf-surface-dark'
+                                            ? 'bg-daf-brand/10 dark:bg-daf-brand/15 border-daf-brand dark:border-daf-brand'
+                                            : 'dark:border-daf-border-dark dark:bg-daf-surface-dark border-daf-border bg-white'
                                     }`}
                                     onPress={() =>
                                         handleMapLayerSelect(mapLayer.styleURL)
@@ -327,7 +339,7 @@ export function MapLayerSheet() {
                                     testID={`map-layer-option-${mapLayer.key}`}
                                 >
                                     <View
-                                        className={`${tablet ? 'h-14 w-14' : 'h-[84px] w-32'} overflow-hidden rounded-dafSm border border-daf-border bg-daf-surface-alt dark:border-daf-border-dark dark:bg-daf-surface-inverse`}
+                                        className={`${tablet ? 'h-14 w-14' : 'h-[84px] w-32'} dark:border-daf-border-dark overflow-hidden rounded-dafSm border border-daf-border bg-daf-surface-alt dark:bg-daf-surface-inverse`}
                                     >
                                         <MapLayerPreview mapLayer={mapLayer} />
                                     </View>
@@ -361,7 +373,7 @@ export function MapLayerSheet() {
                     <TourTarget
                         id="time-of-day"
                         targets={tourTargets}
-                        className="gap-3 rounded-dafMd border border-daf-border bg-white p-4 dark:border-daf-border-dark dark:bg-daf-surface-dark"
+                        className="dark:border-daf-border-dark dark:bg-daf-surface-dark gap-3 rounded-dafMd border border-daf-border bg-white p-4"
                     >
                         <View className="flex-row items-center justify-between gap-3">
                             <Text className="text-base font-semibold text-daf-text-primary dark:text-white">
@@ -371,7 +383,7 @@ export function MapLayerSheet() {
                                 Auto-safe
                             </DafChip>
                         </View>
-                        <View className="flex-row overflow-hidden rounded-dafMd border border-daf-border bg-white dark:border-daf-border-dark dark:bg-daf-surface-inverse">
+                        <View className="dark:border-daf-border-dark flex-row overflow-hidden rounded-dafMd border border-daf-border bg-white dark:bg-daf-surface-inverse">
                             {MAP_LIGHT_PRESET_OPTIONS.map(
                                 (lightPresetOption, index) => {
                                     const isSelected =
@@ -388,7 +400,7 @@ export function MapLayerSheet() {
                                             }}
                                             className={`min-h-11 flex-1 items-center justify-center px-1 active:opacity-[0.82] ${
                                                 index > 0
-                                                    ? 'border-l border-daf-border dark:border-daf-border-dark'
+                                                    ? 'dark:border-daf-border-dark border-l border-daf-border'
                                                     : ''
                                             } ${
                                                 isSelected

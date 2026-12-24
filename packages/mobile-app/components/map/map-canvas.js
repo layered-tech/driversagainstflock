@@ -3,6 +3,7 @@ import mobilePalette from '@shared/mobile-ui/palette';
 import { PoliceReportLayer } from '@shared/map-alerts/police-report-layer';
 import { NavigationMapCanvas } from '@shared/map-ui/map-canvas';
 import { LocationPuck } from '@shared/map-ui/location-puck';
+import { navigatorRouteStyles } from '../design-system/tokens';
 import { renderAlprMarkerLayers } from './alpr-marker-layers';
 import {
     CameraViewConeModels,
@@ -34,7 +35,6 @@ import {
     APP_ENVIRONMENT,
     MAPBOX_ACCESS_TOKEN,
     MAPBOX_STANDARD_STYLE_IMPORT_ID,
-    MAPBOX_STANDARD_STYLE_URL,
     MAPBOX_TRAFFIC_SOURCE_ID,
     MAPBOX_TRAFFIC_SOURCE_LAYER_ID,
     MAPBOX_TRAFFIC_SOURCE_URL,
@@ -289,26 +289,22 @@ const ELECTRONIC_HORIZON_DEBUG_PROBABILITY_FILTER = [
     'probability',
 ];
 const CAMERA_CONE_HIDDEN_FILTER = ['==', ['get', '__cameraConeVisible'], true];
-function navigatorBasemap(dark) {
-    return {
-        theme: 'monochrome',
-        colorLand: dark
-            ? mobilePalette.darkMapLand
-            : mobilePalette.lightMapLand,
-        colorGreenspaces: dark
-            ? mobilePalette.darkMapPark
-            : mobilePalette.lightMapPark,
-        colorWater: dark
-            ? mobilePalette.darkMapWater
-            : mobilePalette.lightMapWater,
-        colorRoads: dark ? mobilePalette.darkMapRoad : '#ffffff',
-    };
-}
+const navigatorRouteColorExpression =
+    product.slug === 'navigator'
+        ? [
+              'match',
+              ['get', 'routeKey'],
+              ...Object.entries(navigatorRouteStyles).flatMap(
+                  ([key, style]) => [key, style.color],
+              ),
+              navigatorRouteStyles.direct.color,
+          ]
+        : null;
 
 const MAP_ROUTE_PALETTES = {
     light: {
         alternateCasing: '#ffffff',
-        alternateLine: mobilePalette.ink300,
+        alternateLine: navigatorRouteColorExpression ?? mobilePalette.ink300,
         clusterFill: mobilePalette.alert500,
         clusterStroke: mobilePalette.alert600,
         clusterText: '#ffffff',
@@ -320,7 +316,8 @@ const MAP_ROUTE_PALETTES = {
     },
     duskNight: {
         alternateCasing: mobilePalette.ink950,
-        alternateLine: mobilePalette.darkInactiveRoute,
+        alternateLine:
+            navigatorRouteColorExpression ?? mobilePalette.darkInactiveRoute,
         clusterFill: mobilePalette.alert500,
         clusterStroke: mobilePalette.alert100,
         clusterText: '#ffffff',
@@ -465,6 +462,7 @@ export function renderMarkerPointLayers({
 export const MapCanvas = memo(function MapCanvas({
     children,
     onLayout,
+    onRouteSelect,
     weatherEffectsEnabled = true,
 } = {}) {
     const { userLocation } = useMapLocationContext();
@@ -554,15 +552,9 @@ export const MapCanvas = memo(function MapCanvas({
     const styleImportConfig = useMemo(
         () => ({
             ...MAPBOX_STANDARD_DRIVING_BASEMAP_CONFIG,
-            ...(product.slug === 'navigator' &&
-            mapStyleURL === MAPBOX_STANDARD_STYLE_URL
-                ? navigatorBasemap(
-                      mapLightPresetUsesDarkAppearance(mapLightPreset),
-                  )
-                : {}),
             lightPreset: mapLightPreset,
         }),
-        [mapLightPreset, mapStyleURL],
+        [mapLightPreset],
     );
     const isDuskNightMapLightPreset =
         mapLightPresetUsesDarkAppearance(mapLightPreset);
@@ -581,7 +573,9 @@ export const MapCanvas = memo(function MapCanvas({
     const markerClusteredSourceID = 'map-markers-clustered-source';
     const markerUnclusteredSourceID = 'map-markers-unclustered-source';
     const selectedDirectionsRouteColorExpression = useMemo(
-        () => makeSelectedDirectionsRouteColorExpression(mapRoutePalette),
+        () =>
+            navigatorRouteColorExpression ??
+            makeSelectedDirectionsRouteColorExpression(mapRoutePalette),
         [mapRoutePalette],
     );
     const locationBoundCameraFollowProps = nativeCameraFollowProps;
@@ -1131,7 +1125,10 @@ export const MapCanvas = memo(function MapCanvas({
             mapboxLogoPosition={mapboxLogoPosition}
             cameraIsLocked={cameraIsLocked}
             isDrivingMode={isDrivingMode}
-            hideCompassDuringNavigation={hideCompassDuringNavigation}
+            hideCompassDuringNavigation={
+                hideCompassDuringNavigation ||
+                (product.slug === 'navigator' && navigationSurface === 'phone')
+            }
             mapCompassPosition={mapCompassPosition}
             handleMapCameraChanged={handleMapCameraChanged}
             handleMapFinishedLoading={handleMapFinishedLoading}
@@ -1463,6 +1460,7 @@ export const MapCanvas = memo(function MapCanvas({
                           isDuskNightMapLightPreset,
                           mapLayerSlots,
                           mapRoutePalette,
+                          onRouteSelect,
                           selectedDirectionsRouteColorExpression,
                       }
                     : null

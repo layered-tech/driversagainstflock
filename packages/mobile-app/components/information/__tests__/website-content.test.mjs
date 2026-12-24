@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
+import * as legal from '../../../../legal/documents.js';
+import { loadTourModule } from '../../map/__tests__/tour-test-helpers.mjs';
 import { contributePage, faqItems } from '../community-content.js';
 import { privacyPage } from '../privacy-content.js';
 import { termsPage } from '../terms-content.js';
@@ -23,27 +25,58 @@ function getWebsiteArray(fileName, variableName) {
 }
 
 describe('website information screens', () => {
-    test('copy the Terms of Use source exactly', () => {
-        assert.deepEqual(
-            termsPage.summary,
-            getWebsiteArray('Terms.vue', 'tldr'),
-        );
-        assert.deepEqual(
-            termsPage.sections,
-            getWebsiteArray('Terms.vue', 'termsSections'),
-        );
-        assert.equal(termsPage.badgeLabels[0], 'Effective June 2026');
-    });
+    for (const [kind, mobilePage] of [
+        ['terms', termsPage],
+        ['privacy', privacyPage],
+    ]) {
+        test(`${kind} shares one document across the website and both app identities`, () => {
+            const navigator = loadTourModule(
+                new URL(`../${kind}-content.js`, import.meta.url),
+                {
+                    '@shared/mobile-app/product': { slug: 'navigator' },
+                    '../../../legal/documents.js': legal,
+                },
+            )[`${kind}Page`];
+            assert.match(mobilePage.intro, /LayeredTech, LLC/);
+            assert.match(mobilePage.intro, /Drivers Against Flock/);
+            assert.doesNotMatch(JSON.stringify(mobilePage), /Navigator/);
+            const shared = legal.legalShareContent(navigator, 'Navigator');
+            assert.equal(shared.url, undefined);
+            assert.match(shared.message, /Navigator —/);
+            assert.ok(shared.message.includes(navigator.badgeLabels[0]));
+            assert.ok(shared.message.includes(legal.supportEmail));
+            assert.equal(
+                legal.legalShareContent(mobilePage, 'Drivers Against Flock')
+                    .url,
+                'https://driversagainstflock.com/' +
+                    (kind === 'privacy' ? 'privacy-policy' : 'terms-of-use'),
+            );
+            assert.match(JSON.stringify(mobilePage), /Scorecard/);
+            assert.doesNotMatch(JSON.stringify(mobilePage), /Navigator —/);
+            assert.match(JSON.stringify(navigator), /Navigator —/);
+            assert.doesNotMatch(
+                JSON.stringify(navigator),
+                /ALPR|Scorecard|My Areas|OAuth|Not there|camera avoidance|OpenStreetMap login/i,
+            );
+            for (const [app, page] of [
+                ['driversagainstflock', mobilePage],
+                ['navigator', navigator],
+            ]) {
+                assert.deepEqual(page, legal.legalDocument(kind, app));
+                assert.equal(
+                    new Set(page.sections.map((s) => s.id)).size,
+                    page.sections.length,
+                );
+                if (kind === 'terms')
+                    page.sections.forEach((s, i) =>
+                        assert.ok(s.title.startsWith(i + 1 + '. ')),
+                    );
+            }
+        });
+    }
 
-    test('copy the Privacy Policy source exactly', () => {
-        assert.deepEqual(
-            privacyPage.summary,
-            getWebsiteArray('Privacy.vue', 'tldr'),
-        );
-        assert.deepEqual(
-            privacyPage.sections,
-            getWebsiteArray('Privacy.vue', 'privacySections'),
-        );
+    test('keeps the contribution license and privacy disclosures', () => {
+        assert.match(JSON.stringify(termsPage), /grant LayeredTech, LLC/);
         const privacyCopy = JSON.stringify(privacyPage);
 
         assert.match(privacyCopy, /encrypted storage on your phone/);
@@ -67,7 +100,9 @@ describe('website information screens', () => {
             /explicit DAF drives only|explicit guided or user-started free drive/,
         );
 
-        assert.equal(privacyPage.badgeLabels[0], 'Last updated December 2026');
+        assert.match(privacyCopy, /GraphHopper/);
+        assert.match(privacyCopy, /encrypted push token/);
+        assert.match(privacyCopy, /separate device record/);
     });
 
     test('copy the landing-page FAQs and support details exactly', () => {

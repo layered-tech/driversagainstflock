@@ -67,6 +67,42 @@ test('landscape configs use only the main display for both DHU versions', () => 
     );
 });
 
+test('Navigator starts its explicit launcher activity before forwarding to DHU', (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'dhu-navigator-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    mkdirSync(join(root, '2.1'));
+    writeFileSync(
+        join(root, '2.1', 'desktop-head-unit'),
+        '#!/bin/bash\necho "Version: 2.1-mac-arm64"\n',
+        { mode: 0o755 },
+    );
+    writeFileSync(
+        join(root, 'adb'),
+        `#!/bin/bash
+echo "$*" >> "$DHU_TEST_LOG"
+if [[ "$1 $2 $3" == "shell pm path" ]]; then echo package:/base.apk; fi
+`,
+        { mode: 0o755 },
+    );
+    const log = join(root, 'calls');
+    const result = spawnSync('bash', [launcher, '2.1', 'landscape'], {
+        encoding: 'utf8',
+        env: {
+            ...process.env,
+            ANDROID_AUTO_DHU_ROOT: root,
+            ANDROID_AUTO_PHONE_PACKAGE: 'org.layeredtech.navigator',
+            DHU_TEST_LOG: log,
+            PATH: `${root}:${process.env.PATH}`,
+        },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n'), [
+        'shell pm path org.layeredtech.navigator',
+        'shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n org.layeredtech.navigator/.MainActivity',
+        'forward tcp:5277 tcp:5277',
+    ]);
+});
+
 test('launches each version with its config and rejects mismatches before ADB', () => {
     const root = mkdtempSync(join(tmpdir(), 'dhu-launcher-'));
     const log = join(root, 'calls');
@@ -89,6 +125,7 @@ test('launches each version with its config and rejects mismatches before ADB', 
                 env: {
                     ...process.env,
                     ANDROID_AUTO_DHU_ROOT: root,
+                    ANDROID_AUTO_PHONE_PACKAGE: '',
                     DHU_TEST_LOG: log,
                     PATH: `${root}:${process.env.PATH}`,
                 },

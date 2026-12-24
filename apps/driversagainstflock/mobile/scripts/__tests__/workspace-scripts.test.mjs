@@ -8,22 +8,26 @@ const root = readManifest('../../../../../package.json');
 const app = readManifest('../../package.json');
 
 test('root DAF shortcuts forward arguments to their app workspace scripts', () => {
-    const mobile =
-        /^(start|prebuild|android|ios|build:|carplay:|node:test|test:wear|e2e)/;
     for (const [name, command] of Object.entries(root.scripts)) {
-        if (!mobile.test(name)) continue;
-        assert.ok(app.scripts[name], name);
+        if (!command.includes('npm run -w apps/driversagainstflock/mobile '))
+            continue;
+        assert.ok(name.startsWith('daf:'), name);
+        const script = name.slice('daf:'.length);
+        assert.ok(app.scripts[script], name);
         assert.ok(
             command.includes(
-                `npm run -w apps/driversagainstflock/mobile ${name} --`,
+                `npm run -w apps/driversagainstflock/mobile ${script} --`,
             ),
             name,
         );
     }
-    assert.match(root.scripts.start, /EXPO_OFFLINE=\$\{EXPO_OFFLINE:-1\}/);
-    assert.match(root.scripts['android:no-bundler'], / -- --device$/);
     assert.match(
-        root.scripts['build:ios:production'],
+        root.scripts['daf:start'],
+        /EXPO_OFFLINE=\$\{EXPO_OFFLINE:-1\}/,
+    );
+    assert.match(root.scripts['daf:android:no-bundler'], / -- --device$/);
+    assert.match(
+        root.scripts['daf:build:ios:production'],
         / -- --non-interactive$/,
     );
 });

@@ -24,6 +24,7 @@ function elements(node, predicate) {
 }
 
 function createMapSheetHarness({
+    slug = 'driversagainstflock',
     progress = { status: 'pending' },
     tablet = false,
     width = tablet ? 1194 : 390,
@@ -68,6 +69,7 @@ function createMapSheetHarness({
     const { MapLayerSheet } = loadTourModule(
         new URL('../map-layer-controls.js', import.meta.url),
         {
+            '@shared/mobile-app/product': { slug },
             react: hooks.react,
             'react-native': {
                 Platform: { OS: 'ios', isPad: tablet },
@@ -359,4 +361,21 @@ describe('Map options first-visit tour', () => {
         action.props.onPress();
         assert.deepEqual(actions, ['download']);
     });
+});
+
+test('Navigator map settings omit surveillance and private routing on phone and tablet', () => {
+    for (const tablet of [false, true]) {
+        const sheet = createMapSheetHarness({
+            slug: 'navigator',
+            tablet,
+        }).render();
+        const labels = elements(sheet, (node) => node.type === 'Switch').map(
+            (node) => node.props.accessibilityLabel,
+        );
+        assert.deepEqual(labels, [
+            'Traffic overlays',
+            'Rain and snow effects',
+            'Police reports (Waze)',
+        ]);
+    }
 });

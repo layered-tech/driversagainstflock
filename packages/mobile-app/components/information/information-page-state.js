@@ -1,10 +1,13 @@
 import product from '@shared/mobile-app/product';
-export const FAQ_FILTERS = [
-    { id: 'all', label: 'All' },
-    { id: 'privacy', label: 'Privacy' },
-    { id: 'camera-data', label: 'Camera data' },
-    { id: 'legal', label: 'Legal' },
-];
+export const FAQ_FILTERS =
+    product.slug === 'navigator'
+        ? []
+        : [
+              { id: 'all', label: 'All' },
+              { id: 'privacy', label: 'Privacy' },
+              { id: 'camera-data', label: 'Camera data' },
+              { id: 'legal', label: 'Legal' },
+          ];
 
 const FAQ_CATEGORY_IDS_BY_QUESTION = {
     'A camera is missing or in the wrong spot — how do I fix it?': [

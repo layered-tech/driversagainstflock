@@ -28,7 +28,7 @@ test('builds an installable staging APK without changing the staging AAB', () =>
 
 test('exposes a root package shortcut for the staging APK profile', () => {
     assert.equal(
-        rootPackage.scripts['build:android:staging-apk'],
+        rootPackage.scripts['daf:build:android:staging-apk'],
         'npm run -w apps/driversagainstflock/mobile build:android:staging-apk --',
     );
     assert.equal(

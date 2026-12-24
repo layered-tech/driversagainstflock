@@ -37,7 +37,7 @@ if [[ -n "${ANDROID_AUTO_PHONE_PACKAGE:-}" ]]; then
         echo "Install $ANDROID_AUTO_PHONE_PACKAGE on the selected phone first." >&2
         exit 1
     }
-    adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$ANDROID_AUTO_PHONE_PACKAGE" >/dev/null
+    adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$ANDROID_AUTO_PHONE_PACKAGE/.MainActivity" >/dev/null
     echo "Select Navigator in the Android Auto app launcher."
 fi
 adb forward tcp:5277 tcp:5277

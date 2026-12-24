@@ -1,4 +1,42 @@
 {
+    "cli": {
+        "appVersionSource": "remote"
+    },
+    "build": {
+        "staging": {
+            "autoIncrement": true,
+            "distribution": "internal",
+            "environment": "preview",
+            "env": {
+                "APP_ENV": "staging"
+            },
+            "android": {
+                "buildType": "app-bundle"
+            }
+        },
+        "staging-apk": {
+            "extends": "staging",
+            "android": {
+                "buildType": "apk"
+            }
+        },
+        "production": {
+            "autoIncrement": true,
+            "environment": "production",
+            "env": {
+                "APP_ENV": "production"
+            },
+            "android": {
+                "buildType": "app-bundle"
+            }
+        },
+        "production-apk": {
+            "extends": "production",
+            "android": {
+                "buildType": "apk"
+            }
+        }
+    },
     "submit": {
         "testing": {
             "android": {

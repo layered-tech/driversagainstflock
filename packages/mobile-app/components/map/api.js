@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import { fetchMobileApi } from '../../lib/mobile-user';
 import { addCrashlyticsLog } from '../../lib/crashlytics';
 import {
@@ -886,7 +887,7 @@ export async function getDirections({
             avoidBufferMeters:
                 normalizedAdvancedRouteSettings.avoidBufferMeters,
             waypointCount: Array.isArray(waypoints) ? waypoints.length : 0,
-            profileCount: 1,
+            profileCount: product.slug === 'navigator' ? 0 : 1,
         },
         message: 'Directions requested',
     });
@@ -894,13 +895,17 @@ export async function getDirections({
     try {
         const response = await fetchMobileApi(buildApiURL('v1/directions'), {
             body: JSON.stringify({
-                ...getAdvancedRouteSettingsRequestPayload(
-                    normalizedAdvancedRouteSettings,
-                ),
+                ...(product.slug === 'navigator'
+                    ? { routing_mode: 'navigation' }
+                    : {
+                          ...getAdvancedRouteSettingsRequestPayload(
+                              normalizedAdvancedRouteSettings,
+                          ),
+                          profile: [GENERIC_ALPR_PROFILE],
+                          show_zone: showZone === true,
+                      }),
                 continue_straight: true,
                 end,
-                profile: [GENERIC_ALPR_PROFILE],
-                show_zone: showZone === true,
                 start,
                 waypoints: Array.isArray(waypoints) ? waypoints : [],
             }),

@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import test from 'node:test';
-import vm from 'node:vm';
-import { createAutoPlayMapOptionsTemplate } from '../../auto-play-map-options.js';
+import { loadTourModule } from './tour-test-helpers.mjs';
+import * as settings from '../advanced-route-settings.js';
 import {
     AVOIDANCE_MODE_OPTIONS,
     getAdvancedRouteSettingsRequestPayload,
 } from '../advanced-route-settings.js';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+import { createAutoPlayMapOptionsTemplate } from '../../auto-play-map-options.js';
 
 function createHarness({ loaded = true, failPush = false } = {}) {
     let preferences = {
@@ -550,4 +552,27 @@ test('route actions are inert while preferences are not loaded and failed child 
     const writes = harness.writes.length;
     failed.config.sections.items[1].onPress();
     assert.equal(harness.writes.length, writes);
+});
+
+test('Navigator car templates keep map lighting, weather and police only alongside layers', async () => {
+    const { createAutoPlayMapOptionsTemplate } = loadTourModule(
+        new URL('../../auto-play-map-options.js', import.meta.url),
+        {
+            '@shared/mobile-app/product': { slug: 'navigator' },
+            './map/advanced-route-settings.js': settings,
+        },
+    );
+    const { template, pushPromise } = createAutoPlayMapOptionsTemplate(
+        createHarness().options,
+    );
+    await pushPromise;
+    assert.deepEqual(
+        template.config.sections.items.map((item) => item.title.text),
+        [
+            'Map layer',
+            "Map's Time of Day",
+            'Rain and snow effects',
+            'Police reports (Waze)',
+        ],
+    );
 });

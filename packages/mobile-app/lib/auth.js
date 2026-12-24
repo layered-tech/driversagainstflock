@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import * as WebBrowser from 'expo-web-browser';
 import {
     createContext,
@@ -39,7 +40,9 @@ import { addCrashlyticsLog, setCrashlyticsAuthProvider } from './crashlytics';
 
 WebBrowser.maybeCompleteAuthSession();
 
-const AuthContext = createContext(null);
+const AuthContext = createContext(
+    product.slug === 'navigator' ? { isAuthenticated: false } : null,
+);
 
 const OSM_WRITE_SCOPE = 'write_api';
 

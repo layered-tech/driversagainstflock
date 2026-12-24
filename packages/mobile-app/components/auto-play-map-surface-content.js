@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import { useAutomotiveRouteCamera } from '@shared/automotive/use-route-camera';
 import { AutomotiveMapView } from '@shared/automotive/map-view';
 import * as Location from 'expo-location';
@@ -2241,6 +2242,7 @@ export function AutoPlayMapSurfaceContent({
     });
     useAutoPlayScorecardArrivalAlert({
         enabled:
+            product.slug !== 'navigator' &&
             isRootMapSurface &&
             rendersAppOverlays &&
             !routePreviewIsActive &&
@@ -2252,7 +2254,11 @@ export function AutoPlayMapSurfaceContent({
                 debugOverlaysAreVisible &&
                 debugOverlayVisibility?.[DEBUG_OVERLAY_ALPR_PRESENCE] === true,
             markerLoader,
-            enabled: isRootMapSurface && isDrivingMode && controller.isMapReady,
+            enabled:
+                product.slug !== 'navigator' &&
+                isRootMapSurface &&
+                isDrivingMode &&
+                controller.isMapReady,
             blocked: Boolean(
                 routePreviewIsActive ||
                 searchResultsMapIsActive ||
@@ -2272,6 +2278,7 @@ export function AutoPlayMapSurfaceContent({
     const directionsRouteFeatureCollection = useMemo(() => {
         const collection = makeDirectionsRouteFeatureCollection(
             displayedDirectionsRoute,
+            { isNavigating: autoPlayState.isNavigating },
         );
 
         return isClusterMapSurface
@@ -2282,7 +2289,11 @@ export function AutoPlayMapSurfaceContent({
                   ),
               }
             : collection;
-    }, [displayedDirectionsRoute, isClusterMapSurface]);
+    }, [
+        autoPlayState.isNavigating,
+        displayedDirectionsRoute,
+        isClusterMapSurface,
+    ]);
     const directionsDebugFeatureCollection = useMemo(
         () =>
             makeDirectionsDebugFeatureCollection(

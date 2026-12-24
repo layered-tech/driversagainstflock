@@ -13,7 +13,11 @@ const payload = {
 function runtime(
     environment,
     mocks = false,
-    { save = async () => {}, encrypted = true } = {},
+    {
+        save = async () => {},
+        encrypted = true,
+        product = require('@shared/mobile-app/product'),
+    } = {},
 ) {
     let options;
     const requests = [],
@@ -31,6 +35,7 @@ function runtime(
         },
     );
     const modules = {
+        '@shared/mobile-app/product': product,
         '../../lib/place-search-session': {},
         '../../lib/private-cache-storage': {
             privateCacheStorageIsEncrypted: () => encrypted,
@@ -169,4 +174,10 @@ test('write diagnostics preserve storage rejection and the encrypted-storage req
         () => unavailable.options.save('private-state'),
         /Encrypted storage unavailable/,
     );
+});
+
+test('Navigator cannot submit queued car confirmations', async () => {
+    const h = runtime('production', false, { product: { slug: 'navigator' } });
+    await assert.rejects(h.options.send(payload), /disabled/);
+    assert.deepEqual(h.requests, []);
 });

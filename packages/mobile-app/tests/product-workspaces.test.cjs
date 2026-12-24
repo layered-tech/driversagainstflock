@@ -13,10 +13,22 @@ function routes(root) {
         .sort();
 }
 
-test('both routers expose every shared screen and special route export', () => {
-    const expected = routes(shared);
-    assert.ok(expected.includes('+native-intent.js'));
+test('DAF exposes every shared screen and Navigator only exposes navigation and support', () => {
+    const allRoutes = routes(shared);
+    assert.ok(allRoutes.includes('+native-intent.js'));
+    const navigatorRoutes = [
+        '+native-intent.js',
+        '_layout.js',
+        'about-and-legal.js',
+        'contribute-to-daf.js',
+        'faqs.js',
+        'index.js',
+        'privacy-policy.js',
+        'terms-of-use.js',
+        'watch-settings.js',
+    ];
     for (const app of [daf, navigator]) {
+        const expected = app === navigator ? navigatorRoutes : allRoutes;
         assert.deepEqual(routes(app), expected);
         for (const route of expected) {
             const source = readFileSync(path.join(app, 'app', route), 'utf8');
@@ -110,4 +122,16 @@ test('Navigator retains the native puck geometry with its own material', () => {
     assert.equal(face.emissiveTexture, undefined);
     assert.ok(face.emissiveFactor[1] > face.emissiveFactor[2]);
     assert.ok(face.emissiveFactor[2] > face.emissiveFactor[0]);
+});
+
+test('Navigator Wear OS skips the Scorecard page, area tile and camera complications', () => {
+    const wear = path.resolve(shared, '../wear-os/app');
+    const source = name => readFileSync(path.join(wear, name), 'utf8');
+    const app = source('src/main/java/org/driversagainstflock/watch/WatchApp.kt');
+    assert.match(app, /if \(BuildConfig.NAVIGATOR\) listOf\(0, 2, 3\) else listOf\(0, 1, 2, 3\)/);
+    assert.match(source('build.gradle.kts'), /manifestPlaceholders\["cameraFeaturesEnabled"\] = !navigator/);
+    const manifest = source('src/main/AndroidManifest.xml');
+    for (const service of ['WatchAreasTileService', 'WatchComplicationService', 'WatchPrivacyScoreComplicationService']) {
+        assert.ok(manifest.includes(`android:name=".${service}" android:enabled="\${cameraFeaturesEnabled}"`));
+    }
 });

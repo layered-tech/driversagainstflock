@@ -124,12 +124,12 @@ describe('Mobile help and legal design', () => {
 
     test('builds concise legal metadata and jump lists from legal content', () => {
         assert.deepEqual(getLegalDocumentMetadata(privacyPage), {
-            sectionCountLabel: '12 sections',
-            updatedLabel: 'Last updated December 2026',
+            sectionCountLabel: '15 sections',
+            updatedLabel: 'Last updated December 23, 2026',
         });
         assert.deepEqual(getLegalDocumentMetadata(termsPage), {
             sectionCountLabel: '18 sections',
-            updatedLabel: 'Effective June 2026',
+            updatedLabel: 'Effective December 23, 2026',
         });
         assert.equal(termsPage.showIntro, false);
         assert.equal(termsPage.showSummary, false);
@@ -140,7 +140,7 @@ describe('Mobile help and legal design', () => {
                 {
                     id: 'about',
                     number: '01',
-                    title: 'About Drivers Against Flock',
+                    title: 'About the Services',
                 },
                 { id: 'eligibility', number: '02', title: 'Eligibility' },
             ],
@@ -167,6 +167,17 @@ describe('Mobile help and legal design', () => {
     });
 
     test('omits the open-source licenses item from About & Legal', () => {
+        for (const page of ['privacyPage', 'termsPage']) {
+            assert.ok(
+                aboutLegalScreenSource.includes(
+                    `getLegalDocumentMetadata(${page}).updatedLabel`,
+                ),
+            );
+        }
+        assert.doesNotMatch(
+            aboutLegalScreenSource,
+            /subtitle="(Effective|Last updated)/,
+        );
         assert.match(aboutLegalScreenSource, /title="Privacy Policy"/);
         assert.match(aboutLegalScreenSource, /title="Terms of Use"/);
         assert.doesNotMatch(aboutLegalScreenSource, /Open-source licenses/);

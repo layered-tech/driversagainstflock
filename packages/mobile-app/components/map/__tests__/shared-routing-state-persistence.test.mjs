@@ -62,6 +62,7 @@ function createSharedRoutingStateHarness({
         sourceType: 'module',
     }).code;
     const mockedModules = {
+        '@shared/mobile-app/product': require('@shared/mobile-app/product'),
         '@shared/navigation-core/drive-session.js': {
             createDriveSession,
         },

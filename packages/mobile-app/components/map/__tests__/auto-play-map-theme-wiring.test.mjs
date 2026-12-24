@@ -276,3 +276,12 @@ describe('Auto Play map theme wiring', () => {
         );
     });
 });
+
+test('the shared canvas keeps Mapbox Standard colors across light presets', () => {
+    assert.match(mapCanvasSource, /lightPreset: mapLightPreset/);
+    assert.match(mapCanvasSource, /config=\{styleImportConfig\}/);
+    assert.doesNotMatch(
+        mapCanvasSource,
+        /\b(?:theme|colorLand|colorGreenspaces|colorWater|colorRoads):/,
+    );
+});

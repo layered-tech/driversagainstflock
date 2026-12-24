@@ -132,7 +132,7 @@ export function LocationDebugOverlay({ location }) {
             className="self-start"
             style={{ width: LOCATION_DEBUG_OVERLAY_WIDTH }}
         >
-            <View className="elevation-[3] gap-1 rounded-md border border-neutral-950/10 bg-neutral-950/90 p-2 shadow-[0px_2px_8px_rgba(0,0,0,0.16)]">
+            <View className="elevation gap-1 rounded-md border border-neutral-950/10 bg-neutral-950/90 p-2 shadow-[0px_2px_8px_rgba(0,0,0,0.16)]">
                 <Text className="text-[10px] font-bold uppercase text-neutral-300">
                     Location
                 </Text>

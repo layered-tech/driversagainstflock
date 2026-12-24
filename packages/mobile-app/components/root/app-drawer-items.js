@@ -1,8 +1,13 @@
+import product from '@shared/mobile-app/product';
 export const PRIMARY_DRAWER_ITEMS = [
     { icon: 'map', label: 'Map', routeName: 'index' },
-    { icon: 'gauge', label: 'Scorecard', routeName: 'scorecard' },
-    { icon: 'flame', label: 'Hotlist', routeName: 'hotlist' },
-    { icon: 'map-pin', label: 'My areas', routeName: 'areas' },
+    ...(product.slug === 'navigator'
+        ? []
+        : [
+              { icon: 'gauge', label: 'Scorecard', routeName: 'scorecard' },
+              { icon: 'flame', label: 'Hotlist', routeName: 'hotlist' },
+              { icon: 'map-pin', label: 'My areas', routeName: 'areas' },
+          ]),
     { icon: 'watch', label: 'Watch', routeName: 'watch-settings' },
 ];
 

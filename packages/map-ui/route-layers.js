@@ -1,7 +1,40 @@
 import Mapbox from '@rnmapbox/maps';
+import { projectCoordinateOntoRoute } from '../navigation-core/route-projection.js';
 
 const SELECTED_DIRECTIONS_ROUTE_FILTER = ['==', ['get', 'selected'], true];
 const ALTERNATE_DIRECTIONS_ROUTE_FILTER = ['!=', ['get', 'selected'], true];
+
+function getPressedRoute(event, routes) {
+    // Mapbox can report the same route for both its casing and its line.
+    const hits = new Set(
+        event.features?.map((feature) => feature.properties?.routeKey),
+    );
+    const candidates = routes.filter(
+        ({ properties }) =>
+            !properties.traveled && hits.has(properties.routeKey),
+    );
+    if (candidates.length < 2) return candidates[0];
+
+    let nearest;
+    let nearestDistance = Infinity;
+    for (const route of candidates) {
+        const projection = projectCoordinateOntoRoute(
+            route.geometry.coordinates,
+            event.coordinates,
+            { tieToleranceMeters: 0 },
+        );
+        if (!projection) continue;
+        const distance = projection.distanceFromRouteMeters;
+        if (
+            distance < nearestDistance ||
+            (distance === nearestDistance && route.properties.selected)
+        ) {
+            nearest = route;
+            nearestDistance = distance;
+        }
+    }
+    return nearest;
+}
 
 export function RouteLayers({
     directionsRouteFeatureCollection,
@@ -9,13 +42,25 @@ export function RouteLayers({
     isDuskNightMapLightPreset,
     mapLayerSlots,
     mapRoutePalette,
+    onRouteSelect,
     selectedDirectionsRouteColorExpression,
 }) {
+    function handleRoutePress(event) {
+        const route = getPressedRoute(
+            event,
+            directionsRouteFeatureCollection.features,
+        );
+        if (route && !route.properties.selected) {
+            onRouteSelect(route.properties.routeKey);
+        }
+    }
+
     return (
         <Mapbox.ShapeSource
             id="directions-route-source"
             key={`directions-route-source-${locationPuckMapLoadEpoch}`}
             shape={directionsRouteFeatureCollection}
+            onPress={onRouteSelect ? handleRoutePress : undefined}
         >
             <Mapbox.LineLayer
                 id="directions-route-alternate-casing"

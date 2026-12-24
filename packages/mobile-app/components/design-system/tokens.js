@@ -142,6 +142,34 @@ export const dafSemanticColors = {
     speedOver: dafColors.ink[900],
 };
 
+export const navigatorRouteStyles = {
+    direct: {
+        color: mobilePalette.azure500,
+        lineClassName: 'bg-mobile-azure500',
+        borderClassName: 'border-mobile-azure500',
+        badgeClassName: 'bg-mobile-azure500/15 dark:bg-mobile-azure500/20',
+        textClassName: 'text-mobile-azure600 dark:text-mobile-azure100',
+    },
+    'alternate-1': {
+        color: mobilePalette.green500,
+        lineClassName: 'bg-mobile-green500',
+        borderClassName: 'border-mobile-green500',
+        badgeClassName: 'bg-mobile-green500/15 dark:bg-mobile-green500/20',
+        textClassName: 'text-mobile-green700 dark:text-mobile-green300',
+    },
+    'alternate-2': {
+        color: mobilePalette.amber500,
+        lineClassName: 'bg-mobile-amber500',
+        borderClassName: 'border-mobile-amber500',
+        badgeClassName: 'bg-mobile-amber500/15 dark:bg-mobile-amber500/20',
+        textClassName: 'text-mobile-amber600 dark:text-mobile-amber100',
+    },
+};
+
+export function getNavigatorRouteStyle(routeKey) {
+    return navigatorRouteStyles[routeKey] ?? navigatorRouteStyles.direct;
+}
+
 export const dafSpacing = {
     0: 0,
     1: 4,

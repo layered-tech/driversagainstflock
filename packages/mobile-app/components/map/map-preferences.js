@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import {
     getLocationCoordinate,
     LOCATION_ZOOM_LEVEL,
@@ -135,19 +136,31 @@ export function getStoredMapTrafficEnabled(preferences) {
 }
 
 export function getStoredSurveillanceMarkersVisible(preferences) {
-    return preferences?.surveillanceMarkersVisible !== false;
+    return (
+        product.slug !== 'navigator' &&
+        preferences?.surveillanceMarkersVisible !== false
+    );
 }
 
 export function getStoredMarkerClustersEnabled(preferences) {
-    return preferences?.markerClustersEnabled !== false;
+    return (
+        product.slug !== 'navigator' &&
+        preferences?.markerClustersEnabled !== false
+    );
 }
 
 export function getStoredCameraConesVisible(preferences) {
-    return preferences?.cameraConesVisible !== false;
+    return (
+        product.slug !== 'navigator' &&
+        preferences?.cameraConesVisible !== false
+    );
 }
 
 export function getStoredPreferPrivateRoutes(preferences) {
-    return preferences?.preferPrivateRoutes === true;
+    return (
+        product.slug !== 'navigator' &&
+        preferences?.preferPrivateRoutes === true
+    );
 }
 
 export function getStoredPoliceAlertsVisible(preferences) {

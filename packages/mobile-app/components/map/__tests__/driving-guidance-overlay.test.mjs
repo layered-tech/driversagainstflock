@@ -107,6 +107,7 @@ function loadComponent(source, dependencies) {
         ],
     }).code;
     const mocks = {
+        '@shared/mobile-app/product': require('@shared/mobile-app/product'),
         '../design-system/primitives': { DafButton: 'Button' },
         './maneuver-icon': { ManeuverIcon: 'ManeuverIcon' },
         '../root/duo-device-context': { useDuoDevice: () => false },

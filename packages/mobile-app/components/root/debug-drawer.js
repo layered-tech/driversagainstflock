@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import { useRouter } from 'expo-router';
 import {
     faCamera,
@@ -152,7 +153,9 @@ export function DebugDrawer({ onClose, visible }) {
             label: 'Reset Scorecard tour',
             destination: 'Scorecard',
         },
-    ];
+    ].filter(
+        (item) => product.slug !== 'navigator' || item.id === 'map-options',
+    );
     const {
         debugOverlayVisibility,
         mapPreferencesAreLoaded,
@@ -440,23 +443,27 @@ export function DebugDrawer({ onClose, visible }) {
                 >
                     {renderSection(
                         'camera',
-                        'Camera & markers',
+                        product.slug === 'navigator'
+                            ? 'Camera'
+                            : 'Camera & markers',
                         [DEBUG_OVERLAY_CAMERA_FOCUS, DEBUG_OVERLAY_CAMERA],
-                        <>
-                            <Pressable
-                                accessibilityRole="button"
-                                className="rounded-md border border-neutral-200 p-3 dark:border-neutral-800"
-                                testID="debug-camera-marker-preview"
-                                onPress={() => {
-                                    onClose();
-                                    router.push('/camera-marker-preview');
-                                }}
-                            >
-                                <Text className="font-semibold text-neutral-950 dark:text-white">
-                                    Camera marker preview
-                                </Text>
-                            </Pressable>
-                        </>,
+                        product.slug !== 'navigator' ? (
+                            <>
+                                <Pressable
+                                    accessibilityRole="button"
+                                    className="rounded-md border border-neutral-200 p-3 dark:border-neutral-800"
+                                    testID="debug-camera-marker-preview"
+                                    onPress={() => {
+                                        onClose();
+                                        router.push('/camera-marker-preview');
+                                    }}
+                                >
+                                    <Text className="font-semibold text-neutral-950 dark:text-white">
+                                        Camera marker preview
+                                    </Text>
+                                </Pressable>
+                            </>
+                        ) : null,
                     )}
                     {renderSection(
                         'navigation',
@@ -510,11 +517,15 @@ export function DebugDrawer({ onClose, visible }) {
                         'Alerts & detection',
                         [
                             DEBUG_OVERLAY_UPCOMING_ALERTS,
-                            DEBUG_OVERLAY_ALPR_PRESENCE,
+                            ...(product.slug === 'navigator'
+                                ? []
+                                : [DEBUG_OVERLAY_ALPR_PRESENCE]),
                             DEBUG_OVERLAY_WAZE,
                         ],
                         <>
-                            <AlprPresenceDebugPane />
+                            {product.slug !== 'navigator' ? (
+                                <AlprPresenceDebugPane />
+                            ) : null}
                             <UpcomingAlertDebugPane />
                         </>,
                     )}

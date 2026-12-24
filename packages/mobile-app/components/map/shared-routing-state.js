@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import {
     getPrivateCacheItem,
     setPrivateCacheItem,
@@ -9,7 +10,9 @@ import { createMapPreferencesPersistenceScheduler } from './map-preferences-pers
 import { createDriveSession } from '@shared/navigation-core/drive-session.js';
 
 export const SHARED_ROUTING_STATE_STORAGE_KEY =
-    'driversagainstflock.sharedRoutingState.v1';
+    product.slug === 'navigator'
+        ? 'navigator.sharedRoutingState.v1'
+        : 'driversagainstflock.sharedRoutingState.v1';
 
 const sharedRoutingStatePersistenceScheduler =
     createMapPreferencesPersistenceScheduler({

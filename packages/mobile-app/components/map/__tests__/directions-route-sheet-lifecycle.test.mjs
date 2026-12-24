@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const { transformSync } = require('@babel/core');
 const { default: generate } = require('@babel/generator');
 
-function createDismissAction(ref, mountedRef, programmaticRef) {
+function searchActionSource(name) {
     const { ast } = transformSync(
         readFileSync(new URL('../use-map-search.js', import.meta.url), 'utf8'),
         { ast: true, babelrc: false, configFile: false },
@@ -18,16 +18,55 @@ function createDismissAction(ref, mountedRef, programmaticRef) {
     ).declaration;
     const action = hook.body.body
         .flatMap((node) => node.declarations ?? [])
-        .find((node) => node.id.name === 'dismissDirectionsRouteSheet');
+        .find((node) => node.id.name === name);
+    return generate(action.init).code;
+}
 
+function createDismissAction(ref, mountedRef, programmaticRef) {
     return new Function(
         'useCallback',
         'directionsRouteSheetRef',
         'directionsRouteSheetHasMountedRef',
         'directionsRouteSheetProgrammaticDismissRef',
-        `return ${generate(action.init).code};`,
+        `return ${searchActionSource('dismissDirectionsRouteSheet')};`,
     )((fn) => fn, ref, mountedRef, programmaticRef);
 }
+
+test('Navigator ignores blank map taps but still opens a tapped place pin', () => {
+    const calls = [];
+    const context = {
+        useCallback: (fn) => fn,
+        product: { slug: 'navigator' },
+        selectedSearchResult: {},
+        placeSheetIsOpenRef: { current: false },
+        presentPlaceSheet: () => calls.push('place'),
+        directionsRoute: {},
+        directionsRouteSheetRef: {
+            current: { present: () => calls.push('route') },
+        },
+    };
+    const actions = new Function(
+        ...Object.keys(context),
+        `return {
+            map: ${searchActionSource('handleMapPress')},
+            pin: ${searchActionSource('handleSelectedPlaceMarkerPress')}
+        };`,
+    );
+    const render = () => actions(...Object.values(context));
+    render().map();
+    assert.deepEqual(calls, []);
+    render().pin();
+    assert.deepEqual(calls, ['place']);
+    context.selectedSearchResult = null;
+    render().map();
+    assert.deepEqual(calls, ['place']);
+
+    context.product = { slug: 'driversagainstflock' };
+    render().map();
+    context.selectedSearchResult = {};
+    render().map();
+    assert.deepEqual(calls, ['place', 'route', 'place']);
+});
 
 function createInstalledModal() {
     const source = readFileSync(

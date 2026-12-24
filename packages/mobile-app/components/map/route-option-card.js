@@ -1,6 +1,10 @@
+import product from '@shared/mobile-app/product';
 import { Text, View } from 'react-native';
 import { Icon } from '../design-system/icon';
-import { dafSemanticColors } from '../design-system/tokens';
+import {
+    dafSemanticColors,
+    getNavigatorRouteStyle,
+} from '../design-system/tokens';
 import {
     DIRECTIONS_ROUTE_FASTEST,
     formatDirectionsArrivalTime,
@@ -19,6 +23,18 @@ export function getRoutePreviewOption({
     const distanceLabel = formatDirectionsDistance(routeOption.distance);
     const durationLabel = formatDirectionsDuration(routeOption.duration);
     const arrivalLabel = formatDirectionsArrivalTime(routeOption.duration);
+    if (product.slug === 'navigator') {
+        const routeStyle = getNavigatorRouteStyle(routeOption.routeKey);
+        return {
+            id: routeOption.routeKey,
+            title: routeOption.routeLabel,
+            icon: <Icon color={routeStyle.color} name="navigation" size={22} />,
+            routeStyle,
+            distanceLabel,
+            durationLabel,
+            arrivalLabel,
+        };
+    }
     const durationDelta =
         !isFastest && directRoute
             ? formatDirectionsDurationDelta(

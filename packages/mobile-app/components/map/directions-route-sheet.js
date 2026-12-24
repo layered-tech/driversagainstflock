@@ -1,3 +1,4 @@
+import product from '@shared/mobile-app/product';
 import mobilePalette from '@shared/mobile-ui/palette';
 import { DuoText as Text } from '../design-system/duo-typography';
 import { useDuoDevice } from '../root/duo-device-context';
@@ -116,9 +117,11 @@ export function DirectionsRouteSheet() {
         DIRECTIONS_ROUTE_PRIVATE,
     );
     const privateAvoidsCameras = skippedCameraCount > 0;
-    const routeSubtitle = `${routeCount} ${
-        routeCount === 1 ? 'route' : 'routes'
-    } - ${privateAvoidsCameras ? 1 : 0} avoids cameras`;
+    const routeCountLabel = `${routeCount} ${routeCount === 1 ? 'route' : 'routes'}`;
+    const routeSubtitle =
+        product.slug === 'navigator'
+            ? routeCountLabel
+            : `${routeCountLabel} - ${privateAvoidsCameras ? 1 : 0} avoids cameras`;
     const privateAddsDuration =
         privateRoute && directRoute
             ? formatDirectionsDuration(
@@ -193,27 +196,32 @@ export function DirectionsRouteSheet() {
                     onStart={handleStartDriving}
                     loading={directionsRouteIsLoading}
                 >
-                    <AdvancedRouteSettings
-                        settings={appliedAdvancedSettings}
-                        onApply={handleDirectionsAdvancedSettingsApply}
-                        loading={directionsRouteIsLoading}
-                        error={directionsRouteError}
-                    />
+                    {product.slug !== 'navigator' ? (
+                        <>
+                            <AdvancedRouteSettings
+                                settings={appliedAdvancedSettings}
+                                onApply={handleDirectionsAdvancedSettingsApply}
+                                loading={directionsRouteIsLoading}
+                                error={directionsRouteError}
+                            />
 
-                    <View className="flex-row items-center gap-2">
-                        <Icon
-                            color={mobilePalette.amber500}
-                            name="triangle-alert"
-                            size={15}
-                        />
-                        <Text className="min-w-0 flex-1 text-xs font-medium text-daf-text-secondary dark:text-neutral-300">
-                            Private adds{' '}
-                            <Text className="font-bold text-daf-text-primary dark:text-white">
-                                {privateAddsDuration || 'a few minutes'}
-                            </Text>{' '}
-                            to skip {skippedCameraCount} monitored points
-                        </Text>
-                    </View>
+                            <View className="flex-row items-center gap-2">
+                                <Icon
+                                    color={mobilePalette.amber500}
+                                    name="triangle-alert"
+                                    size={15}
+                                />
+                                <Text className="min-w-0 flex-1 text-xs font-medium text-daf-text-secondary dark:text-neutral-300">
+                                    Private adds{' '}
+                                    <Text className="font-bold text-daf-text-primary dark:text-white">
+                                        {privateAddsDuration || 'a few minutes'}
+                                    </Text>{' '}
+                                    to skip {skippedCameraCount} monitored
+                                    points
+                                </Text>
+                            </View>
+                        </>
+                    ) : null}
                 </RoutePreview>
             ) : null}
         </NativeWindBottomSheetModal>

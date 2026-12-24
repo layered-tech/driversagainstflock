@@ -198,10 +198,14 @@ export function getAutoPlayTripEstimateValues(routeOption) {
     };
 }
 
+export function getAutoPlayRouteTitle(label) {
+    return label.startsWith('Via ') ? label : `${label} route`;
+}
+
 export function getAutoPlayRouteChoiceText({ routeLabel, selectionSummary }) {
     const normalizedRouteLabel =
         String(routeLabel || 'Route').trim() || 'Route';
-    const routeTitle = `${normalizedRouteLabel} route`;
+    const routeTitle = getAutoPlayRouteTitle(normalizedRouteLabel);
     const normalizedSelectionSummary = String(selectionSummary || '').trim();
 
     return {
