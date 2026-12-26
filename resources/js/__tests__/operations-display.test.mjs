@@ -8,7 +8,7 @@ import {
     pulseSeconds,
     trafficSummary,
 } from '../Components/Operations/display.js';
-import { time } from '../Components/Operations/format.js';
+import { time, usageInterval } from '../Components/Operations/format.js';
 
 test('service flow speeds up with demand and stops without activity', () => {
     for (const rate of [null, undefined, 0, -1, NaN]) {
@@ -168,4 +168,13 @@ test('fullscreen inherits the dashboard palette', async () => {
         wall,
         /--(?:surface-page|panel|border|text-secondary):/,
     );
+});
+
+test('usage bars follow aligned intervals and mark the unfinished bucket', () => {
+    const at = Date.UTC(2026, 11, 25, 21, 31, 44) / 1000;
+    const stamp = (hour, minute) =>
+        time(Date.UTC(2026, 11, 25, hour, minute) / 1000).slice(0, 5);
+    assert.equal(usageInterval(at, 24, 29), stamp(9, 36) + '–' + stamp(10, 0));
+    assert.equal(usageInterval(at, 24, 0), stamp(21, 12) + '–now');
+    assert.equal(usageInterval(at, 1, 1), stamp(21, 30) + '–' + stamp(21, 31));
 });

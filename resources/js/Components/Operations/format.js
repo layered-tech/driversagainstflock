@@ -40,3 +40,10 @@ export function age(timestamp, at) {
 
 export const timeframeLabel = (minutes) =>
     minutes < 60 ? minutes + 'm' : minutes / 60 + 'h';
+
+export function usageInterval(at, minutes, bucketsAgo) {
+    const step = minutes * 60;
+    const start = (Math.floor(at / step) - bucketsAgo) * step;
+    const end = bucketsAgo === 0 ? 'now' : time(start + step).slice(0, 5);
+    return time(start).slice(0, 5) + '–' + end;
+}

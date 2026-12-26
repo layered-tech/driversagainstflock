@@ -86,7 +86,7 @@ const servers = computed(() => {
                 {{ snapshot.bucketMinutes }}m averages</span
             >
         </div>
-        <div class="hosts my-4 grid flex-1 gap-5">
+        <div class="hosts relative my-4 grid flex-1 gap-5">
             <div
                 v-for="server in servers"
                 :key="server.name"
@@ -107,9 +107,9 @@ const servers = computed(() => {
                 <div
                     v-for="[key, label, color] in resources"
                     :key="key"
-                    class="resource grid grid-cols-[auto_1fr_auto] items-center gap-4"
+                    class="resource grid items-center gap-4"
                 >
-                    <div class="min-w-20">
+                    <div>
                         <span class="text-sm text-daf-text-secondary"
                             >{{ label
                             }}<span
@@ -134,6 +134,9 @@ const servers = computed(() => {
                         </strong>
                     </div>
                     <UsageHistory
+                        :at="snapshot.at"
+                        :label="server.name + ' ' + label"
+                        :minutes="snapshot.bucketMinutes"
                         :values="server.series?.[key]"
                         :limit="server.limits?.[key]"
                         :color="color"
@@ -209,21 +212,31 @@ const servers = computed(() => {
 .value {
     @apply block font-display text-2xl font-semibold leading-tight;
 }
+.resource {
+    grid-template-columns: 8rem minmax(0, 1fr) 4rem;
+}
 .host + .host {
     @apply border-t border-daf-border pt-4;
 }
 @container (width >= 570px) {
     .hosts {
-        @apply grid-cols-2;
+        @apply grid-cols-2 gap-x-10;
+    }
+    .hosts::before {
+        content: '';
+        @apply absolute inset-y-0 left-1/2 border-l border-daf-border;
     }
     .host + .host {
-        @apply border-l border-t-0 pl-5 pt-0;
+        @apply border-t-0 pt-0;
     }
     .freshness {
         @apply grid-cols-5;
     }
 }
 @container (width < 860px) {
+    .resource {
+        grid-template-columns: 6rem minmax(0, 1fr) 4rem;
+    }
     .capacity {
         display: none;
     }
@@ -238,10 +251,8 @@ const servers = computed(() => {
     .disks {
         gap: 6px;
     }
-    .resource > div:first-child {
-        min-width: 64px;
-    }
     .resource {
+        grid-template-columns: 4.5rem minmax(0, 1fr) 3.75rem;
         --spark-height: 35px;
     }
     .value {
