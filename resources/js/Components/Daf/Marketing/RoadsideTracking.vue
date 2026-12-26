@@ -21,9 +21,9 @@
                     One drive. <br class="sm:hidden lg:block" />Three cameras.
                 </h2>
                 <p class="mt-5 text-daf-body-lg text-daf-text-secondary">
-                    Each flash captures the same license plate. The camera
-                    uploads the photo with a time and location. Together, those
-                    three sightings suggest a route.
+                    Each camera photographs the same license plate and records
+                    the time and location. At the police station, the list of
+                    sightings suggests a route.
                 </p>
                 <a
                     class="mt-3 inline-flex items-center gap-2 py-3 text-daf-body font-semibold text-daf-text-brand underline-offset-4 hover:underline"
@@ -37,7 +37,7 @@
                 <video
                     ref="video"
                     :poster="poster"
-                    aria-label="A red car winds over three hills. After each roadside camera flashes, Wi-Fi arcs show the photo uploading."
+                    aria-label="A red car passes three roadside cameras. Each camera sends a photo of the car’s plate to a rural police station, where a new sighting appears on a checklist."
                     class="block aspect-[64/45] w-full drop-shadow-[0_12px_16px_rgba(0,0,0,0.22)]"
                     loop
                     muted
