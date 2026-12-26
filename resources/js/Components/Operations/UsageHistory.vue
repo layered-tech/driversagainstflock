@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { number, usageInterval } from './format';
+import { number, usageInterval, usageTicks } from './format';
 
 const props = defineProps({
     label: { type: String, required: true },
@@ -22,6 +22,9 @@ const peak = computed(() => {
 
 const cursor = ref(null);
 const last = computed(() => (props.values?.length ?? 0) - 1);
+const ticks = computed(() =>
+    usageTicks(props.at, props.minutes, last.value + 1),
+);
 const selected = computed(() =>
     Math.min(cursor.value ?? last.value, last.value),
 );
@@ -56,7 +59,7 @@ function track(event) {
             :aria-valuenow="selected"
             :aria-valuetext="reading"
             aria-valuemin="0"
-            class="spark relative flex h-[var(--spark-height,3rem)] cursor-crosshair items-end gap-px border-b border-daf-border-strong"
+            class="spark relative mb-5 flex h-[var(--spark-height,3rem)] cursor-crosshair items-end gap-px border-b border-daf-border-strong"
             role="slider"
             tabindex="0"
             @blur="cursor = null"
@@ -80,6 +83,14 @@ function track(event) {
                 :style="{ height: Math.min(100, value ?? 0) + '%' }"
                 class="flex-1 rounded-t-sm"
             ></i>
+            <div
+                aria-hidden="true"
+                class="time-ticks pointer-events-none absolute inset-x-0 top-full mt-1 flex justify-between"
+            >
+                <time v-for="(tick, index) in ticks" :key="index">{{
+                    tick
+                }}</time>
+            </div>
             <output
                 v-if="cursor != null"
                 class="pointer-events-none absolute left-1/2 top-0 z-10 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded border border-daf-border bg-[var(--panel)] px-2 py-0.5 font-mono text-xs text-daf-text-primary"
@@ -98,3 +109,18 @@ function track(event) {
         </div>
     </div>
 </template>
+
+<style scoped>
+.spark {
+    container-type: inline-size;
+}
+.time-ticks {
+    font: 11px var(--font-mono);
+    color: var(--muted);
+}
+@container (width < 170px) {
+    .time-ticks time:not(:first-child, :last-child) {
+        display: none;
+    }
+}
+</style>

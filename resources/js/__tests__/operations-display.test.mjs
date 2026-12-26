@@ -8,7 +8,11 @@ import {
     pulseSeconds,
     trafficSummary,
 } from '../Components/Operations/display.js';
-import { time, usageInterval } from '../Components/Operations/format.js';
+import {
+    time,
+    usageInterval,
+    usageTicks,
+} from '../Components/Operations/format.js';
 
 test('service flow speeds up with demand and stops without activity', () => {
     for (const rate of [null, undefined, 0, -1, NaN]) {
@@ -177,4 +181,19 @@ test('usage bars follow aligned intervals and mark the unfinished bucket', () =>
     assert.equal(usageInterval(at, 24, 29), stamp(9, 36) + '–' + stamp(10, 0));
     assert.equal(usageInterval(at, 24, 0), stamp(21, 12) + '–now');
     assert.equal(usageInterval(at, 1, 1), stamp(21, 30) + '–' + stamp(21, 31));
+});
+
+test('usage time labels mark the first, middle thirds and latest bar starts', () => {
+    const at = Date.UTC(2026, 11, 25, 21, 31, 44) / 1000;
+    assert.deepEqual(
+        usageTicks(at, 24, 30),
+        [
+            [9, 36],
+            [13, 36],
+            [17, 12],
+            [21, 12],
+        ].map(([h, m]) =>
+            time(Date.UTC(2026, 11, 25, h, m) / 1000).slice(0, 5),
+        ),
+    );
 });

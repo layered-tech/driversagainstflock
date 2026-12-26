@@ -41,9 +41,21 @@ export function age(timestamp, at) {
 export const timeframeLabel = (minutes) =>
     minutes < 60 ? minutes + 'm' : minutes / 60 + 'h';
 
-export function usageInterval(at, minutes, bucketsAgo) {
+function usageStart(at, minutes, bucketsAgo) {
     const step = minutes * 60;
-    const start = (Math.floor(at / step) - bucketsAgo) * step;
-    const end = bucketsAgo === 0 ? 'now' : time(start + step).slice(0, 5);
+    return (Math.floor(at / step) - bucketsAgo) * step;
+}
+
+export function usageTicks(at, minutes, count) {
+    return [0, 1, 2, 3].map((tick) => {
+        const index = Math.round(((count - 1) * tick) / 3);
+        return time(usageStart(at, minutes, count - 1 - index)).slice(0, 5);
+    });
+}
+
+export function usageInterval(at, minutes, bucketsAgo) {
+    const start = usageStart(at, minutes, bucketsAgo);
+    const end =
+        bucketsAgo === 0 ? 'now' : time(start + minutes * 60).slice(0, 5);
     return time(start).slice(0, 5) + '–' + end;
 }
