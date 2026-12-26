@@ -12,6 +12,30 @@ use Tests\TestCase;
 
 uses(TestCase::class);
 
+it('serves the cached Mapbox overview without a live query and honors revalidation', function (): void {
+    $path = storage_path('framework/testing/markers.geojson');
+    File::ensureDirectoryExists(dirname($path));
+    File::put($path, '{"type":"FeatureCollection","features":[]}');
+    $cache = mock(MarkerFileCache::class);
+    $cache->shouldReceive('getOrCreatePath')->with(true)->twice()->andReturn($path);
+    $repository = mock(MapRepository::class);
+    $repository->shouldNotReceive('getPoints');
+    $controller = new MarkersController($repository, $cache);
+    $request = Request::create('/api/markers?format=geojson');
+
+    try {
+        $response = $controller($request);
+        expect($response)->toBeInstanceOf(BinaryFileResponse::class)
+            ->and($response->getFile()->getPathname())->toBe($path)
+            ->and($response->headers->get('Content-Type'))->toBe('application/geo+json');
+
+        $request->headers->set('If-Modified-Since', $response->headers->get('Last-Modified'));
+        expect($controller($request)->getStatusCode())->toBe(304);
+    } finally {
+        File::delete($path);
+    }
+});
+
 it('serves the marker file for requests without viewport bounds', function () {
     $path = storage_path('framework/testing/markers.json');
     File::ensureDirectoryExists(dirname($path));
@@ -69,7 +93,17 @@ it('limits oversized requests around the original center before querying', funct
     $result = app(MarkersController::class)($request);
     expect($result['reduced'])->toBeTrue()
         ->and($result['bounds'])->toHaveKeys(['sw_lng', 'sw_lat', 'ne_lng', 'ne_lat']);
-})->with([[null, 30], ['driving', 20], ['browsing', 30]]);
+})->with([[null, 30], ['driving', 20]]);
+
+it('queries the entire browsing viewport without a distance cutoff', function (): void {
+    $repository = mock(MapRepository::class);
+    $repository->shouldReceive('getPoints')->once()->with(-91.0, 40.0, -86.0, 44.0)->andReturn(['points' => []]);
+    $controller = new MarkersController($repository, mock(MarkerFileCache::class));
+    $result = $controller(Request::create('/api/markers?mode=browsing&sw_lng=-91&sw_lat=40&ne_lng=-86&ne_lat=44'));
+
+    expect($result['reduced'])->toBeFalse()
+        ->and($result['bounds'])->toBe(['sw_lng' => -91.0, 'sw_lat' => 40.0, 'ne_lng' => -86.0, 'ne_lat' => 44.0]);
+});
 
 it('rejects marker requests with inverted latitude bounds', function () {
     $controller = app(MarkersController::class);

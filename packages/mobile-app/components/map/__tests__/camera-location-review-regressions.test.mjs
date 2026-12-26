@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import test from 'node:test';
 import * as cameraLifecycle from '../location-puck-camera-follow-lifecycle.js';
 import { locationUpdateIsStale } from '../location-watch-options.js';
+import { resolveMarkerLoadBounds } from '../marker-load-bounds.js';
 
 const require = createRequire(import.meta.url);
 const { parse } = require('@babel/parser');
@@ -68,6 +69,91 @@ test('phone map attachment loads bounds reported before map readiness', () => {
     );
     loaded();
     assert.deepEqual(loads, [[bounds, 0]]);
+});
+
+test('phone and car follow use the vehicle while panning switches between live and file coverage at zoom eight', () => {
+    const viewport = { sw: [-93, 36], ne: [-80, 45] };
+    for (const path of [
+        '../use-map-location-controller.js',
+        '../../auto-play-map-surface-content.js',
+    ]) {
+        const currentZoomRef = { current: 7.9 };
+        const loads = [];
+        const showFile = [];
+        const schedule = callback(readSource(path), 'scheduleMarkerLoad', {
+            useCallback: (fn) => fn,
+            resolveMarkerLoadBounds,
+            currentZoomRef,
+            mapApiMocksAreEnabled: () => false,
+            isMapReadyRef: { current: true },
+            markerLoadsEnabledRef: { current: true },
+            phoneLocationUpdatesAreEnabled: true,
+            markersAreVisible: true,
+            isDrivingMode: true,
+            followLocationMode: { getRecenterIsNeeded: () => false },
+            locationTrackingModeRef: { current: 'follow' },
+            LOCATION_TRACKING_FOLLOW: 'follow',
+            userLocationRef: {
+                current: { latitude: 41.88, longitude: -87.63 },
+            },
+            mapBrowsingContextIsActiveRef: { current: false },
+            setMarkerFileIsActive: (visible) => showFile.push(visible),
+            scheduleSharedMarkerLoad: (bounds) => loads.push(bounds),
+        });
+        schedule(viewport);
+        schedule(viewport, 0, { manualPanIsStarting: true });
+        currentZoomRef.current = 8;
+        schedule(viewport, 0, { manualPanIsStarting: true });
+        schedule(viewport);
+        assert.deepEqual(showFile, [false, true, false, false]);
+        assert.equal(loads[0].mode, 'driving');
+        assert.equal(loads[1].mode, 'file');
+        assert.deepEqual(loads[2], viewport);
+        assert.deepEqual(loads[3], loads[0]);
+    }
+});
+
+test('clustered and unclustered sources use the GeoJSON URL only for overview browsing', () => {
+    const source = readSource('../map-canvas.js');
+    const markerFeatureCollection = { type: 'FeatureCollection', features: [] };
+    const props = (markerFileIsActive, slug = 'driversagainstflock') =>
+        callback(source, 'markerSourceProps', {
+            markerFileIsActive,
+            markerFeatureCollection,
+            product: { slug },
+            buildApiURL: (path, params) =>
+                '/api/' + path + '?' + new URLSearchParams(params),
+        });
+    assert.deepEqual(props(true), { url: '/api/markers?format=geojson' });
+    assert.deepEqual(props(false), { shape: markerFeatureCollection });
+    assert.deepEqual(props(true, 'navigator'), {
+        shape: markerFeatureCollection,
+    });
+    assert.equal(source.match(/\{\.\.\.markerSourceProps\}/g).length, 2);
+});
+
+test('overview taps focus a live marker and leave cluster expansion to the map', () => {
+    const events = [];
+    const locationController = {
+        markerFileIsActive: true,
+        moveCameraToCoordinate: (coordinate) => events.push(coordinate),
+        handleMarkerSourcePress: () => events.push('expand'),
+    };
+    const press = callback(
+        readSource('../use-map-marker-selection.js'),
+        'handleMarkerSourcePress',
+        {
+            useCallback: (fn) => fn,
+            locationController,
+            handleIndividualMarkerFeaturePress: () => events.push('select'),
+        },
+    );
+    const marker = { geometry: { coordinates: [-87, 42] } };
+    press({ features: [{ properties: { cluster: true } }] });
+    press({ features: [marker] });
+    locationController.markerFileIsActive = false;
+    press({ features: [marker] });
+    assert.deepEqual(events, ['expand', [-87, 42], 'select', 'select']);
 });
 
 test('recenter restores follow mode even when tracking had been stopped', () => {

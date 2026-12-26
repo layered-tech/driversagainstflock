@@ -33,6 +33,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { ContributeDraftPinMarkers } from '../contribute/contribute-draft-pin-markers';
 import {
     APP_ENVIRONMENT,
+    buildApiURL,
     MAPBOX_ACCESS_TOKEN,
     MAPBOX_STANDARD_STYLE_IMPORT_ID,
     MAPBOX_TRAFFIC_SOURCE_ID,
@@ -502,6 +503,7 @@ export const MapCanvas = memo(function MapCanvas({
         cameraConesVisible,
         mapViewRef,
         markerFeatureCollection,
+        markerFileIsActive,
         markerShapeSourceRef,
         locationPuckCameraFollowReleaseRef,
         nativeCameraFollowProps,
@@ -570,8 +572,16 @@ export const MapCanvas = memo(function MapCanvas({
     const mapRoutePalette = isDuskNightMapLightPreset
         ? MAP_ROUTE_PALETTES.duskNight
         : MAP_ROUTE_PALETTES.light;
-    const markerClusteredSourceID = 'map-markers-clustered-source';
-    const markerUnclusteredSourceID = 'map-markers-unclustered-source';
+    const markerSourceProps =
+        markerFileIsActive && product.slug !== 'navigator'
+            ? { url: buildApiURL('markers', { format: 'geojson' }) }
+            : { shape: markerFeatureCollection };
+    const markerClusteredSourceID = markerFileIsActive
+        ? 'map-markers-clustered-overview'
+        : 'map-markers-clustered-source';
+    const markerUnclusteredSourceID = markerFileIsActive
+        ? 'map-markers-unclustered-overview'
+        : 'map-markers-unclustered-source';
     const selectedDirectionsRouteColorExpression = useMemo(
         () =>
             navigatorRouteColorExpression ??
@@ -1523,7 +1533,7 @@ export const MapCanvas = memo(function MapCanvas({
                             clusterRadius={MARKER_CLUSTER_RADIUS}
                             hitbox={{ height: 48, width: 48 }}
                             onPress={handleMarkerSourcePress}
-                            shape={markerFeatureCollection}
+                            {...markerSourceProps}
                         >
                             {[
                                 ...(cameraConesVisible
@@ -1567,7 +1577,7 @@ export const MapCanvas = memo(function MapCanvas({
                             key={`${markerUnclusteredSourceID}-${locationPuckMapLoadEpoch}-${cameraOverlayLayerEpoch}-${cameraOverlayPlacement.aboveLayerID ?? 'unanchored'}`}
                             hitbox={{ height: 48, width: 48 }}
                             onPress={handleMarkerSourcePress}
-                            shape={markerFeatureCollection}
+                            {...markerSourceProps}
                         >
                             {[
                                 ...(cameraConesVisible

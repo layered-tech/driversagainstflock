@@ -143,6 +143,7 @@ export function useMapLocationController({
     );
     const [currentMapBearing, setCurrentMapBearing] = useState(0);
     const [isMapReady, setIsMapReady] = useState(false);
+    const [markerFileIsActive, setMarkerFileIsActive] = useState(false);
     const [locationTrackingMode, setLocationTrackingMode] = useState(
         LOCATION_TRACKING_NONE,
     );
@@ -317,6 +318,9 @@ export function useMapLocationController({
 
             const markerLoadBounds = resolveMarkerLoadBounds({
                 cameraBounds: bounds,
+                zoomLevel: mapApiMocksAreEnabled()
+                    ? undefined
+                    : currentZoomRef.current,
                 drivingFollowIsActive:
                     isDrivingMode &&
                     !manualPanIsStarting &&
@@ -326,6 +330,7 @@ export function useMapLocationController({
                 userLocation: userLocationRef.current,
             });
 
+            setMarkerFileIsActive(markerLoadBounds?.mode === 'file');
             scheduleSharedMarkerLoad(markerLoadBounds, delay);
         },
         [
@@ -340,6 +345,7 @@ export function useMapLocationController({
     useMarkerRefresh({
         enabled:
             isMapReady && markersAreVisible && phoneLocationUpdatesAreEnabled,
+        markerFileIsActive,
         loadedAt: markerLoadedAt,
         latestMapBoundsRef,
         scheduleMarkerLoad,
@@ -1149,6 +1155,7 @@ export function useMapLocationController({
         locationError,
         locationPuckCameraFollowReleaseRef,
         locationTrackingMode,
+        markerFileIsActive,
         markerShapeSourceRef,
         mapViewRef,
         moveCameraToCoordinate,

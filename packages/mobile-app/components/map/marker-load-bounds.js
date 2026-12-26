@@ -20,6 +20,7 @@ const MARKER_BOUNDS_BUFFER_RATIO = 0.25;
 const MARKER_BOUNDS_CONTAINMENT_EPSILON = 0.000001;
 const METERS_PER_MILE = 1609.344;
 const RECENTER_METERS = 3 * METERS_PER_MILE;
+const LIVE_MARKER_MIN_ZOOM = 8;
 
 export const DRIVING_MARKER_REQUIRED_RADIUS_METERS =
     (DRIVING_MILES / 2) * METERS_PER_MILE;
@@ -229,10 +230,13 @@ export function resolveMarkerLoadBounds({
     cameraBounds,
     drivingFollowIsActive,
     userLocation,
+    zoomLevel,
 }) {
-    if (!drivingFollowIsActive) {
-        return cameraBounds;
+    if (drivingFollowIsActive) {
+        return getDrivingMarkerRequiredBounds(userLocation);
     }
 
-    return getDrivingMarkerRequiredBounds(userLocation) ?? cameraBounds;
+    return Number.isFinite(zoomLevel) && zoomLevel < LIVE_MARKER_MIN_ZOOM
+        ? { mode: 'file' }
+        : cameraBounds;
 }

@@ -123,11 +123,19 @@ export function useMapMarkerInteractionHandlers({
                 return;
             }
 
+            if (locationController.markerFileIsActive) {
+                locationController.moveCameraToCoordinate(
+                    feature.geometry?.coordinates,
+                );
+            }
+
             handleIndividualMarkerFeaturePress(feature);
         },
         [
             handleIndividualMarkerFeaturePress,
             locationController.handleMarkerSourcePress,
+            locationController.markerFileIsActive,
+            locationController.moveCameraToCoordinate,
         ],
     );
     const handleMapPress = useCallback(

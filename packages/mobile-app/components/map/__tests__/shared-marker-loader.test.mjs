@@ -678,7 +678,143 @@ test('Navigator never schedules or hydrates ALPR markers on phone or car', async
     assert.equal(harness.requests.length, 0);
 });
 
-test('wide browsing cancels pending work, hides points and preserves confirmation inventory', async () => {
+const phoneView = (
+    zoomLevel,
+    cameraBounds = { sw: [-88.6, 41], ne: [-86.7, 43] },
+) =>
+    boundsHelpers.resolveMarkerLoadBounds({
+        zoomLevel,
+        cameraBounds,
+        drivingFollowIsActive: false,
+    });
+
+test('the phone file cancels live work and keeps the confirmation inventory separate', async () => {
+    const harness = createHarness();
+    const phone = harness.useMarkerLoader();
+    phone().scheduleMarkerLoad(bounds, 0);
+    await harness.flushTimers(1000);
+    await harness.respond(0, [marker]);
+    phone().scheduleMarkerLoad(phoneView(8));
+    await harness.flushTimers(1000);
+    const url = new URL(harness.requests[1].url);
+    assert.equal(url.searchParams.get('mode'), 'browsing');
+    assert.equal(Number(url.searchParams.get('sw_lat')), 41);
+    assert.equal(Number(url.searchParams.get('ne_lat')), 43);
+    phone().scheduleMarkerLoad(phoneView(7.999));
+    assert.equal(harness.requests[1].signal.aborted, true);
+    await harness.respond(1, []);
+    for (const zoom of [7, 6, 2]) {
+        phone().scheduleMarkerLoad(phoneView(zoom));
+        await harness.flushTimers();
+    }
+    assert.equal(harness.requests.length, 2);
+    assert.equal(phone().markersAreLoading, false);
+    assert.equal(phone().markerLoadError, '');
+    assert.deepEqual(phone().drivingInventory.markerPoints, [marker]);
+    phone().scheduleMarkerLoad(phoneView(8));
+    await harness.flushTimers(1000);
+    assert.equal(harness.requests.length, 3);
+    await harness.respond(2, []);
+    assert.equal(phone().markerCoverage.bounds.mode, 'browsing');
+    assert.deepEqual(phone().markerPoints, []);
+    assert.deepEqual(phone().drivingInventory.markerPoints, [marker]);
+    harness.cleanups[0]();
+});
+
+test('recentring immediately cancels an in-flight regional request', async () => {
+    const harness = createHarness();
+    const phone = harness.useMarkerLoader();
+    phone().scheduleMarkerLoad(phoneView(8));
+    await harness.flushTimers(1000);
+    phone().scheduleMarkerLoad(bounds, 0);
+    assert.equal(harness.requests[0].signal.aborted, true);
+    await harness.flushTimers(1000);
+    assert.equal(
+        new URL(harness.requests[1].url).searchParams.get('mode'),
+        'driving',
+    );
+    await harness.respond(1, [marker]);
+    await harness.respond(0, []);
+    assert.deepEqual(phone().markerPoints, [marker]);
+    assert.equal(phone().markerCoverage.bounds.mode, 'driving');
+    harness.cleanups[0]();
+});
+
+test('driving preempts a browsing retry and waits for GPS without using the horizon', async () => {
+    const harness = createHarness();
+    const phone = harness.useMarkerLoader();
+    phone().scheduleMarkerLoad(phoneView(8));
+    await harness.flushTimers(1000);
+    harness.requests[0].reject(Error('offline'));
+    await new Promise(setImmediate);
+    phone().scheduleMarkerLoad(bounds, 0);
+    await harness.flushTimers(1000);
+    assert.equal(harness.requests.length, 2);
+    assert.equal(phone().markerLoadError, '');
+    phone().scheduleMarkerLoad(null);
+    assert.equal(harness.requests[1].signal.aborted, true);
+    await harness.respond(1, [marker]);
+    await harness.flushTimers();
+    assert.equal(harness.requests.length, 2);
+    assert.equal(phone().markerCoverage, null);
+    harness.cleanups[0]();
+});
+
+test('a file view cancels both a pending live request and its retry timer', async () => {
+    const harness = createHarness();
+    const phone = harness.useMarkerLoader();
+    phone().scheduleMarkerLoad(phoneView(8));
+    phone().scheduleMarkerLoad(phoneView(7));
+    await harness.flushTimers();
+    assert.equal(harness.requests.length, 0);
+    phone().scheduleMarkerLoad(phoneView(8));
+    await harness.flushTimers(1000);
+    harness.requests[0].reject(Error('offline'));
+    await new Promise(setImmediate);
+    assert.ok(phone().markerLoadError);
+    phone().scheduleMarkerLoad(phoneView(7));
+    await harness.flushTimers();
+    assert.equal(harness.requests.length, 1);
+    assert.equal(phone().markerLoadError, '');
+    harness.cleanups[0]();
+});
+
+test('a tablet region splits across the dateline, retries density and only publishes the complete view', async () => {
+    const harness = createHarness();
+    const phone = harness.useMarkerLoader();
+    const view = phoneView(8, { sw: [178, -1], ne: [-178, 1] });
+    phone().scheduleMarkerLoad(view);
+    await harness.flushTimers(1000);
+    harness.requests[0].resolve({
+        ok: false,
+        status: 422,
+        json: async () => ({ code: 'marker_area_too_dense' }),
+    });
+    await new Promise(setImmediate);
+    const version = (osm_version) => ({
+        ...marker,
+        properties: { osm_id: 123, osm_version },
+    });
+    for (let index = 1; index <= 4; index++) {
+        assert.equal(phone().markerCoverage, null);
+        await harness.respond(index, [version(index)]);
+    }
+    assert.equal(harness.requests.length, 5);
+    for (const { url } of harness.requests) {
+        const params = Object.fromEntries(new URL(url).searchParams);
+        assert.equal(params.mode, 'browsing');
+    }
+    assert.deepEqual(phone().markerPoints, [version(4)]);
+    assert.ok(
+        boundsHelpers.markerRequestBoundsContainCameraBounds(
+            phone().markerCoverage.bounds,
+            view,
+        ),
+    );
+    harness.cleanups[0]();
+});
+
+test('switching to the nationwide file hides live points and preserves confirmation inventory', async () => {
     const harness = createHarness();
     const phone = harness.useMarkerLoader();
     phone().scheduleMarkerLoad(bounds, 0);
@@ -694,10 +830,10 @@ test('wide browsing cancels pending work, hides points and preserves confirmatio
         new URL(harness.requests[1].url).searchParams.get('mode'),
         'browsing',
     );
-    phone().scheduleMarkerLoad({ sw: [-88, 42], ne: [-85, 45] }, 0);
+    phone().scheduleMarkerLoad(phoneView(7), 0);
     assert.equal(harness.requests[1].signal.aborted, true);
     await harness.respond(1, [marker]);
-    assert.equal(phone().markerLoadError, 'Zoom in to see cameras.');
+    assert.equal(phone().markerLoadError, '');
     assert.deepEqual(phone().markerPoints, []);
     assert.equal(phone().markerCoverage, null);
     assert.deepEqual(phone().drivingInventory.markerPoints, [marker]);
@@ -787,9 +923,10 @@ test('the active map refreshes at expiry, retries offline, and stops while inact
     new Function('require', 'exports', code)((id) => dependencies[id], exports);
     const calls = [];
     const latestMapBoundsRef = { current: bounds };
-    const mount = (enabled) =>
+    const mount = (enabled, markerFileIsActive = false) =>
         exports.useMarkerRefresh({
             enabled,
+            markerFileIsActive,
             loadedAt: 45000,
             latestMapBoundsRef,
             scheduleMarkerLoad: (b) => calls.push(b),
@@ -808,17 +945,25 @@ test('the active map refreshes at expiry, retries offline, and stops while inact
     cleanups.forEach((cleanup) => cleanup());
     t.mock.timers.tick(60000);
     assert.equal(calls.length, 3);
+    mount(true, true);
+    assert.equal(calls.length, 4, 'recheck camera on resume');
+    t.mock.timers.tick(120000);
+    assert.equal(
+        calls.length,
+        4,
+        'the nationwide file does not poll the live API',
+    );
 });
 
 test('zooming out a second time cancels a debounced return to local markers', async () => {
     const harness = createHarness();
     const phone = harness.useMarkerLoader();
-    const wide = { sw: [-88, 42], ne: [-85, 45] };
+    const wide = phoneView(7);
     phone().scheduleMarkerLoad(wide);
     phone().scheduleMarkerLoad(bounds);
     phone().scheduleMarkerLoad(wide);
     await harness.flushTimers();
     assert.equal(harness.requests.length, 0);
-    assert.equal(phone().markerLoadError, 'Zoom in to see cameras.');
+    assert.equal(phone().markerLoadError, '');
     harness.cleanups[0]();
 });

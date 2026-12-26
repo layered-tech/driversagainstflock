@@ -124,10 +124,13 @@ function acquireMarkerRequest(bounds, requestBounds) {
                 reject(createMarkerAbortError());
                 abortController.abort();
             };
-            request.timeout = setTimeout(() => {
-                reject(new Error('Markers request timed out'));
-                abortController.abort();
-            }, 15000);
+            request.timeout = setTimeout(
+                () => {
+                    reject(new Error('Markers request timed out'));
+                    abortController.abort();
+                },
+                markerAreaFits(requestBounds) ? 15000 : 45000,
+            );
         });
         request.promise = Promise.race([responseData, cancellation])
             .then((entry) => {
@@ -136,7 +139,7 @@ function acquireMarkerRequest(bounds, requestBounds) {
                     request.revision !== markerCacheRevision
                 )
                     throw createMarkerAbortError();
-                markerCache.put(entry);
+                if (markerAreaFits(entry.bounds)) markerCache.put(entry);
                 return entry;
             })
             .finally(() => {
@@ -225,6 +228,7 @@ export function createMarkerLoader() {
 
     let retryTimeout = null;
     let queuedMarkerLoad = null;
+    let scheduledMode = null;
     const publishCoverage = ({ bounds, loadedAt, points }) => {
         const coverage = { bounds, loadedAt };
         const visiblePoints = pendingEdits.reconcile(points, bounds);
@@ -332,15 +336,6 @@ export function createMarkerLoader() {
             providedRequestBounds ?? expandBoundsForMarkerRequest(bounds);
 
         if (!requestBounds) {
-            return;
-        }
-
-        if (!markerAreaFits(requestBounds)) {
-            addMarkerBreadcrumb({
-                bounds: requestBounds,
-                message: 'Marker load skipped',
-                reason: 'bounds_too_large',
-            });
             return;
         }
 
@@ -516,27 +511,28 @@ export function createMarkerLoader() {
 
     const scheduleMarkerLoad = (bounds, delay = MARKER_LOAD_DEBOUNCE_MS) => {
         if (product.slug === 'navigator') return;
-        if (!bounds) {
+        if (!bounds || bounds.mode === 'file') {
+            abortMarkerRequest();
+            scheduledMode = null;
+            if (state.markersAreLoading) setMarkersAreLoading(false);
+            setMarkerLoadError('');
+            lastLoadedMarkerBoundsKeyRef.current = '';
+            lastLoadedMarkerRequestBoundsRef.current = null;
+            setMarkerCoverage(null);
+            if (state.markerPoints.length) setMarkerPoints([]);
             return;
         }
 
         const requestBounds = expandBoundsForMarkerRequest(bounds);
         if (!requestBounds) return;
-        if (!markerAreaFits(requestBounds)) {
+
+        // Recentring should preempt both the browsing download and its retry delay.
+        if (scheduledMode && scheduledMode !== requestBounds.mode) {
             abortMarkerRequest();
-            if (
-                state.markerLoadError === 'Zoom in to see cameras.' &&
-                !state.markerPoints.length
-            )
-                return;
             setMarkersAreLoading(false);
-            lastLoadedMarkerBoundsKeyRef.current = '';
-            lastLoadedMarkerRequestBoundsRef.current = null;
-            setMarkerCoverage(null);
-            setMarkerPoints([]);
-            setMarkerLoadError('Zoom in to see cameras.');
-            return;
+            setMarkerLoadError('');
         }
+        scheduledMode = requestBounds.mode;
 
         // Returning to cached coverage must also cancel a pending load for the
         // area we just left, or its response will replace the visible markers.

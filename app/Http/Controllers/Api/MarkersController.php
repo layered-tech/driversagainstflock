@@ -35,10 +35,14 @@ class MarkersController extends Controller implements HasMiddleware
     public function __invoke(Request $request): array|JsonResponse|BinaryFileResponse
     {
         if (! $request->hasAny(['sw_lng', 'sw_lat', 'ne_lng', 'ne_lat', 'mode'])) {
-            return response()->file($this->markerFileCache->getOrCreatePath(), [
-                'Content-Type' => 'application/json',
+            $geoJson = $request->query('format') === 'geojson';
+            $response = response()->file($this->markerFileCache->getOrCreatePath($geoJson), [
+                'Content-Type' => $geoJson ? 'application/geo+json' : 'application/json',
                 'Cache-Control' => 'public, max-age=300',
             ]);
+            $response->isNotModified($request);
+
+            return $response;
         }
 
         $validator = Validator::make($request->query(), [
@@ -65,8 +69,9 @@ class MarkersController extends Controller implements HasMiddleware
             return response()->json(['errors' => ['bounds' => ['Invalid latitude range.']]], 422);
         }
 
-        $miles = ($input['mode'] ?? null) === 'driving' ? 20 : 30;
-        $bounds = $requested->limitedTo($miles);
+        $mode = $input['mode'] ?? null;
+        $miles = $mode === 'driving' ? 20 : 30;
+        $bounds = $mode === 'browsing' ? $requested : $requested->limitedTo($miles);
         $reductions = isset($input['mode']) ? 0 : self::LEGACY_REDUCTIONS;
 
         for ($attempt = 0; $attempt <= $reductions; $attempt++) {

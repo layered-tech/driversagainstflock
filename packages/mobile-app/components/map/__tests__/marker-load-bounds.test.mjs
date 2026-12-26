@@ -91,7 +91,7 @@ describe('driving marker load bounds', () => {
         }
     });
 
-    test('limits browsing padding and rejects only views beyond thirty miles', () => {
+    test('limits browsing padding to the thirty-mile local request', () => {
         for (const miles of [10, 20, 29, 30, 30.01]) {
             const area = expandBoundsForMarkerRequest({
                 sw: [0, 0],
@@ -101,6 +101,42 @@ describe('driving marker load bounds', () => {
             if (miles <= 30)
                 assert.ok(markerDimensions(area).height <= 30.000001);
         }
+    });
+
+    test('uses the file below zoom eight and the entire live region from eight onward', () => {
+        const cameraBounds = { sw: [-88.6, 41], ne: [-86.7, 43] };
+        const resolve = (zoomLevel) =>
+            resolveMarkerLoadBounds({
+                cameraBounds,
+                drivingFollowIsActive: false,
+                zoomLevel,
+            });
+        for (const zoom of [1, 6, 7.999]) {
+            assert.deepEqual(resolve(zoom), { mode: 'file' });
+        }
+        for (const zoom of [8, 8.001, 9]) {
+            const request = expandBoundsForMarkerRequest(resolve(zoom));
+            assert.equal(request.mode, 'browsing');
+            assert.ok(markerDimensions(request).height > 100);
+            assert.ok(
+                markerRequestBoundsContainCameraBounds(request, cameraBounds),
+            );
+        }
+        const local = resolveMarkerLoadBounds({
+            cameraBounds: { sw: [-87.7, 41.8], ne: [-87.6, 41.9] },
+            drivingFollowIsActive: false,
+            zoomLevel: 12,
+        });
+        assert.equal(expandBoundsForMarkerRequest(local).mode, 'browsing');
+        assert.equal(
+            resolveMarkerLoadBounds({
+                cameraBounds,
+                drivingFollowIsActive: true,
+                userLocation: CHICAGO_LOCATION,
+                zoomLevel: 7,
+            }).mode,
+            'driving',
+        );
     });
 
     test('keeps viewport bounds outside active driving follow', () => {
@@ -119,7 +155,7 @@ describe('driving marker load bounds', () => {
         );
     });
 
-    test('falls back to viewport bounds without a valid location', () => {
+    test('waits for a valid vehicle location instead of requesting the horizon', () => {
         const cameraBounds = {
             sw: [-88, 41],
             ne: [-87, 42],
@@ -130,8 +166,9 @@ describe('driving marker load bounds', () => {
                 cameraBounds,
                 drivingFollowIsActive: true,
                 userLocation: null,
+                zoomLevel: 7,
             }),
-            cameraBounds,
+            null,
         );
     });
 

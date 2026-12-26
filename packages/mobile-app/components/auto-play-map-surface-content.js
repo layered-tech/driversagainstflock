@@ -66,7 +66,10 @@ import {
     createPresenceCameraDiagnostics,
     samplePresenceCamera,
 } from './map/alpr-presence-debug';
-import { useMockWazePoliceAlertsEnabled } from './map/api-mocks';
+import {
+    mapApiMocksAreEnabled,
+    useMockWazePoliceAlertsEnabled,
+} from './map/api-mocks';
 import { getBoundsFitCameraStop } from './map/camera-state';
 import { APP_ENVIRONMENT, SHOW_MAP_DEBUG_CONTROLS } from './map/config';
 import { DEFAULT_ZOOM_LEVEL, ZOOM_STEP } from './map/constants';
@@ -565,6 +568,7 @@ function useAutoPlayMapController({
     const { currentCameraDebugState, setPendingCameraDebugState } =
         useDeferredCameraDebugState(cameraDebugStateUpdatesEnabled);
     const [isMapReady, setIsMapReady] = useState(false);
+    const [markerFileIsActive, setMarkerFileIsActive] = useState(false);
     const [locationAccessGranted, setLocationAccessGranted] = useState(false);
     const [locationTrackingMode, setLocationTrackingMode] = useState(
         LOCATION_TRACKING_NONE,
@@ -812,6 +816,9 @@ function useAutoPlayMapController({
 
             const markerLoadBounds = resolveMarkerLoadBounds({
                 cameraBounds: bounds,
+                zoomLevel: mapApiMocksAreEnabled()
+                    ? undefined
+                    : currentZoomRef.current,
                 drivingFollowIsActive:
                     isDrivingMode &&
                     !mapBrowsingContextIsActiveRef.current &&
@@ -822,6 +829,7 @@ function useAutoPlayMapController({
                 userLocation: userLocationRef.current,
             });
 
+            setMarkerFileIsActive(markerLoadBounds?.mode === 'file');
             scheduleSharedMarkerLoad(markerLoadBounds, delay);
         },
         [
@@ -834,6 +842,7 @@ function useAutoPlayMapController({
 
     useMarkerRefresh({
         enabled: isMapReady && markersAreVisible,
+        markerFileIsActive,
         loadedAt: markerLoadedAt,
         latestMapBoundsRef,
         scheduleMarkerLoad,
@@ -1857,6 +1866,7 @@ function useAutoPlayMapController({
         locationAccessGranted,
         locationError,
         locationTrackingMode,
+        markerFileIsActive,
         markerShapeSourceRef,
         mapViewRef,
         locationPuckCameraFollowReleaseRef,

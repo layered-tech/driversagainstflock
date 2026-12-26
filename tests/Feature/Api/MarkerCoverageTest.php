@@ -28,6 +28,8 @@ it('limits marker candidates before hydration and handles grid overflow and dens
 
     $query = '?sw_lng=-0.1&sw_lat=-0.1&ne_lng=0.1&ne_lat=0.1';
     $this->getJson('/api/markers'.$query.'&mode=driving')->assertUnprocessable()->assertJsonPath('code', 'marker_area_too_dense');
+    $this->getJson('/api/markers?mode=browsing&sw_lng=-1&sw_lat=-1&ne_lng=1&ne_lat=1')
+        ->assertUnprocessable()->assertJsonPath('code', 'marker_area_too_dense');
     $this->getJson('/markers?sw_lng=-0.1&sw_lat=-0.1&ne_lng=0.095&ne_lat=0.1&mode=browsing')
         ->assertOk()->assertJsonCount(5000, 'points')->assertJsonPath('reduced', false);
     $this->getJson('/api/markers'.$query)->assertOk()->assertJsonCount(5000, 'points')
@@ -68,6 +70,15 @@ it('refuses an oversized tag payload even when only a single camera matches', fu
     $this->getJson('/api/markers?sw_lng=-0.1&sw_lat=-0.1&ne_lng=0.1&ne_lat=0.1')->assertUnprocessable();
 });
 
+it('includes distant markers when exploring but keeps legacy and driving requests local', function (): void {
+    addMarkerCoverageRows(1, 1, 0.9);
+    $query = '/api/markers?sw_lng=-1&sw_lat=-1&ne_lng=1&ne_lat=1';
+    $this->getJson($query.'&mode=browsing')->assertOk()->assertJsonCount(1, 'points')->assertJsonPath('reduced', false);
+    foreach (['', '&mode=driving'] as $mode) {
+        $this->getJson($query.$mode)->assertOk()->assertJsonCount(0, 'points')->assertJsonPath('reduced', true);
+    }
+});
+
 it('preserves all in-range markers at the client distance boundary', function (string $mode, float $miles, float $latitude): void {
     $radius = $miles / 2 / (6371008.8 * M_PI / 180 / 1609.344);
     $width = $radius / cos(deg2rad($latitude));
@@ -76,7 +87,7 @@ it('preserves all in-range markers at the client distance boundary', function (s
         'sw_lng' => -88 - $width, 'ne_lng' => -88 + $width,
     ]);
     $this->getJson('/api/markers?'.$query)->assertOk()->assertJsonPath('reduced', false);
-})->with([['driving', 20, 43.0], ['browsing', 30, 79.0]]);
+})->with([['driving', 20, 43.0], ['browsing', 30, 79.0], ['browsing', 250, 43.0]]);
 
 it('rejects invalid modes and incomplete marker queries without falling back to the nationwide file', function (string $query): void {
     $this->getJson('/api/markers?'.$query)->assertUnprocessable();

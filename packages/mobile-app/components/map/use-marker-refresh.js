@@ -5,6 +5,7 @@ import { MARKER_FRESH_MS } from '@shared/map-ui/camera/marker-coverage.js';
 // scheduler so display sharing, active requests and offline backoff still apply.
 export function useMarkerRefresh({
     enabled,
+    markerFileIsActive = false,
     loadedAt,
     latestMapBoundsRef,
     scheduleMarkerLoad,
@@ -27,7 +28,7 @@ export function useMarkerRefresh({
     }, [enabled, latestMapBoundsRef]);
 
     useEffect(() => {
-        if (!enabled) return;
+        if (!enabled || markerFileIsActive) return;
         let timer;
         const refresh = () => {
             if (latestMapBoundsRef.current)
@@ -40,5 +41,5 @@ export function useMarkerRefresh({
             : 15000;
         timer = setTimeout(refresh, Math.max(0, remaining));
         return () => clearTimeout(timer);
-    }, [enabled, loadedAt, latestMapBoundsRef]);
+    }, [enabled, loadedAt, latestMapBoundsRef, markerFileIsActive]);
 }
