@@ -62,6 +62,7 @@ import {
     shouldUseDeviceLocationWatch,
     shouldUseRoadMatchedLocationWatch,
 } from './location-watch-options';
+import { useMarkerRefresh } from './use-marker-refresh';
 import { resolveMarkerLoadBounds } from './marker-load-bounds';
 import { getPlaceCoordinate } from './place-formatters';
 import { useDeferredCameraDebugState } from './use-deferred-camera-debug-state';
@@ -94,6 +95,7 @@ export function useMapLocationController({
     mapBearingUpdatesEnabled = false,
     mapPreferencesAreLoaded,
     markersAreVisible = true,
+    markerLoadedAt,
     scheduleSharedMarkerLoad,
     screenIsFocused = true,
     setUserLocation,
@@ -120,7 +122,6 @@ export function useMapLocationController({
     const locationPuckCameraFollowReleaseRef = useRef(async () => false);
     const pendingCameraStopRef = useRef(null);
     const previousDrivingModeRef = useRef(isDrivingMode);
-    const previousMarkersAreVisibleRef = useRef(markersAreVisible);
     const publishedMapBearingRef = useRef(0);
     const roadMatchedLocationWatchEnabledRef = useRef(false);
     const userLocationRef = useRef(null);
@@ -307,6 +308,7 @@ export function useMapLocationController({
             if (
                 !bounds ||
                 !isMapReadyRef.current ||
+                !phoneLocationUpdatesAreEnabled ||
                 !markersAreVisible ||
                 !markerLoadsEnabledRef.current
             ) {
@@ -330,25 +332,18 @@ export function useMapLocationController({
             followLocationMode,
             isDrivingMode,
             markersAreVisible,
+            phoneLocationUpdatesAreEnabled,
             scheduleSharedMarkerLoad,
         ],
     );
 
-    useEffect(() => {
-        const markersWereVisible = previousMarkersAreVisibleRef.current;
-
-        previousMarkersAreVisibleRef.current = markersAreVisible;
-
-        if (
-            markersWereVisible ||
-            !markersAreVisible ||
-            !latestMapBoundsRef.current
-        ) {
-            return;
-        }
-
-        scheduleMarkerLoad(latestMapBoundsRef.current, 0);
-    }, [markersAreVisible, scheduleMarkerLoad]);
+    useMarkerRefresh({
+        enabled:
+            isMapReady && markersAreVisible && phoneLocationUpdatesAreEnabled,
+        loadedAt: markerLoadedAt,
+        latestMapBoundsRef,
+        scheduleMarkerLoad,
+    });
 
     const activeLocationMode = isDrivingMode
         ? followLocationMode

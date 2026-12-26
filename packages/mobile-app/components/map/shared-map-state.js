@@ -168,6 +168,7 @@ export function SharedMapStateProvider({ children }) {
                 mapPreferences.policeAlertsVisible || wazeMockIsEnabled,
             upcomingAlerts,
             markerLoadError: markerLoader.markerLoadError,
+            markerLoadedAt: markerLoader.markerCoverage?.loadedAt,
             markerLoadingIndicatorIsVisible:
                 markerLoader.markerLoadingIndicatorIsVisible,
             markerPoints: markerLoader.markerPoints,
@@ -233,6 +234,7 @@ export function SharedMapStateProvider({ children }) {
             mapPreferences.surveillanceMarkersVisible,
             markerLoader.handleMarkerLoadingIndicatorHidden,
             markerLoader.markerLoadError,
+            markerLoader.markerCoverage?.loadedAt,
             markerLoader.markerLoadingIndicatorIsVisible,
             markerLoader.markerPoints,
             markerLoader.renderMarkerLoadingIndicator,

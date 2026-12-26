@@ -1,40 +1,28 @@
-import { getLongitudeIntervals } from '@shared/map-ui/camera/map-bounds.js';
+import {
+    getCoordinateDistanceMeters,
+    normalizeLongitude,
+} from '@shared/navigation-core/coordinates.js';
+import {
+    clampLatitude,
+    getLongitudeIntervals,
+} from '@shared/map-ui/camera/map-bounds.js';
+import {
+    BROWSING_MILES,
+    DRIVING_MILES,
+    markerAreaFits,
+    markerDimensions,
+    MILES_PER_DEGREE,
+} from '@shared/map-ui/camera/marker-coverage.js';
 
 export { getLongitudeIntervals } from '@shared/map-ui/camera/map-bounds.js';
 
-const EARTH_RADIUS_METERS = 6371008.8;
 const MARKER_BOUNDS_BUFFER_RATIO = 0.25;
 const MARKER_BOUNDS_CONTAINMENT_EPSILON = 0.000001;
-const MAX_WEB_MERCATOR_LATITUDE = 85.05112878;
 const METERS_PER_MILE = 1609.344;
-const MIN_BOUNDS_SPAN_DEGREES = 0.0005;
+const RECENTER_METERS = 3 * METERS_PER_MILE;
 
-export const DRIVING_MARKER_REQUIRED_RADIUS_METERS = 10 * METERS_PER_MILE;
-
-function degreesToRadians(value) {
-    return (value * Math.PI) / 180;
-}
-
-function radiansToDegrees(value) {
-    return (value * 180) / Math.PI;
-}
-
-function normalizeLongitude(longitude) {
-    const normalized = ((((longitude + 180) % 360) + 360) % 360) - 180;
-
-    return normalized === -180 && longitude > 0 ? 180 : normalized;
-}
-
-function clampLatitude(latitude) {
-    return Math.min(
-        MAX_WEB_MERCATOR_LATITUDE,
-        Math.max(-MAX_WEB_MERCATOR_LATITUDE, latitude),
-    );
-}
-
-function roundCoordinate(coordinate) {
-    return Number(coordinate.toFixed(6));
-}
+export const DRIVING_MARKER_REQUIRED_RADIUS_METERS =
+    (DRIVING_MILES / 2) * METERS_PER_MILE;
 
 function getFiniteNumber(value) {
     if (value === null || value === undefined || value === '') {
@@ -95,131 +83,72 @@ function getCameraBoundsCoordinates(bounds) {
     };
 }
 
-function getCoordinateDistanceMeters(fromCoordinate, toCoordinate) {
-    const fromLatitudeRadians = degreesToRadians(fromCoordinate[1]);
-    const toLatitudeRadians = degreesToRadians(toCoordinate[1]);
-    const latitudeDelta = degreesToRadians(toCoordinate[1] - fromCoordinate[1]);
-    const longitudeDelta = degreesToRadians(
-        toCoordinate[0] - fromCoordinate[0],
-    );
-    const haversine =
-        Math.sin(latitudeDelta / 2) ** 2 +
-        Math.cos(fromLatitudeRadians) *
-            Math.cos(toLatitudeRadians) *
-            Math.sin(longitudeDelta / 2) ** 2;
-    const clampedHaversine = Math.min(1, Math.max(0, haversine));
-
-    return (
-        EARTH_RADIUS_METERS *
-        2 *
-        Math.atan2(Math.sqrt(clampedHaversine), Math.sqrt(1 - clampedHaversine))
-    );
-}
-
-export function getDrivingMarkerRequiredRadiusMeters(location, cameraBounds) {
+export function getDrivingMarkerRequiredBounds(location) {
     const coordinate = getLocationCoordinate(location);
-    const bounds = getCameraBoundsCoordinates(cameraBounds);
+    if (!coordinate) return null;
 
-    if (!coordinate || !bounds) {
-        return DRIVING_MARKER_REQUIRED_RADIUS_METERS;
-    }
-
-    const corners = [
-        [bounds.westLongitude, bounds.southLatitude],
-        [bounds.westLongitude, bounds.northLatitude],
-        [bounds.eastLongitude, bounds.southLatitude],
-        [bounds.eastLongitude, bounds.northLatitude],
-    ];
-
-    return Math.max(
-        DRIVING_MARKER_REQUIRED_RADIUS_METERS,
-        ...corners.map((corner) =>
-            getCoordinateDistanceMeters(coordinate, corner),
-        ),
-    );
-}
-
-export function getDrivingMarkerRequiredBounds(location, cameraBounds) {
-    const coordinate = getLocationCoordinate(location);
-
-    if (!coordinate) {
-        return null;
-    }
-
-    const radius = getDrivingMarkerRequiredRadiusMeters(location, cameraBounds);
     const [longitude, latitude] = coordinate;
-    const angularDistanceRadians = radius / EARTH_RADIUS_METERS;
-    const latitudeRadians = degreesToRadians(latitude);
-    const latitudeDistanceDegrees = radiansToDegrees(angularDistanceRadians);
-    const southLatitude = clampLatitude(latitude - latitudeDistanceDegrees);
-    const northLatitude = clampLatitude(latitude + latitudeDistanceDegrees);
-    const longitudeDistanceRadians = Math.asin(
-        Math.min(
-            1,
-            Math.sin(angularDistanceRadians) / Math.cos(latitudeRadians),
-        ),
-    );
-    const longitudeDistanceDegrees = radiansToDegrees(longitudeDistanceRadians);
-
+    const latRadius = DRIVING_MILES / 2 / MILES_PER_DEGREE;
+    const lngRadius = latRadius / Math.cos((latitude * Math.PI) / 180);
     return {
-        sw: [
-            roundCoordinate(
-                normalizeLongitude(longitude - longitudeDistanceDegrees),
-            ),
-            roundCoordinate(southLatitude),
-        ],
-        ne: [
-            roundCoordinate(
-                normalizeLongitude(longitude + longitudeDistanceDegrees),
-            ),
-            roundCoordinate(northLatitude),
-        ],
+        mode: 'driving',
+        sw: [normalizeLongitude(longitude - lngRadius), latitude - latRadius],
+        ne: [normalizeLongitude(longitude + lngRadius), latitude + latRadius],
     };
 }
 
 export function expandBoundsForMarkerRequest(bounds) {
-    const coordinates = getCameraBoundsCoordinates(bounds);
-
-    if (!coordinates) {
-        return null;
-    }
-
-    const { eastLongitude, northLatitude, southLatitude, westLongitude } =
-        coordinates;
-    const latitudeSpan = Math.max(
-        MIN_BOUNDS_SPAN_DEGREES,
-        northLatitude - southLatitude,
-    );
-    const latitudeBuffer = latitudeSpan * MARKER_BOUNDS_BUFFER_RATIO;
-    const crossesAntimeridian = westLongitude > eastLongitude;
-    const longitudeSpan = crossesAntimeridian
-        ? 360 - westLongitude + eastLongitude
-        : eastLongitude - westLongitude;
-    const longitudeBuffer =
-        Math.max(MIN_BOUNDS_SPAN_DEGREES, longitudeSpan) *
-        MARKER_BOUNDS_BUFFER_RATIO;
-    const expandedSouthLatitude = clampLatitude(southLatitude - latitudeBuffer);
-    const expandedNorthLatitude = clampLatitude(northLatitude + latitudeBuffer);
-
-    if (longitudeSpan + longitudeBuffer * 2 >= 360) {
+    if (bounds?.mode === 'driving') {
         return {
-            sw_lng: -180,
-            sw_lat: roundCoordinate(expandedSouthLatitude),
-            ne_lng: 180,
-            ne_lat: roundCoordinate(expandedNorthLatitude),
+            mode: 'driving',
+            sw_lng: bounds.sw[0],
+            sw_lat: bounds.sw[1],
+            ne_lng: bounds.ne[0],
+            ne_lat: bounds.ne[1],
         };
     }
-
-    return {
-        sw_lng: roundCoordinate(
-            normalizeLongitude(westLongitude - longitudeBuffer),
-        ),
-        sw_lat: roundCoordinate(expandedSouthLatitude),
-        ne_lng: roundCoordinate(
-            normalizeLongitude(eastLongitude + longitudeBuffer),
-        ),
-        ne_lat: roundCoordinate(expandedNorthLatitude),
+    const coordinates = getCameraBoundsCoordinates(bounds);
+    if (!coordinates) return null;
+    const { eastLongitude, northLatitude, southLatitude, westLongitude } =
+        coordinates;
+    const area = {
+        mode: 'browsing',
+        sw_lng: westLongitude,
+        sw_lat: southLatitude,
+        ne_lng: eastLongitude,
+        ne_lat: northLatitude,
     };
+    if (!markerAreaFits(area)) return area;
+
+    // Spend only the unused portion of the 30 mile limit on prefetching.
+    const { width, height, longitudeScale } = markerDimensions(area);
+    const buffer = (span) =>
+        Math.max(
+            0,
+            Math.min(
+                span * MARKER_BOUNDS_BUFFER_RATIO,
+                (BROWSING_MILES - span) / 2,
+            ),
+        );
+    const latitudeBuffer = buffer(height) / MILES_PER_DEGREE;
+    const longitudeBuffer = buffer(width) / longitudeScale;
+    const expanded = {
+        mode: 'browsing',
+        sw_lng: normalizeLongitude(westLongitude - longitudeBuffer),
+        sw_lat: clampLatitude(southLatitude - latitudeBuffer),
+        ne_lng: normalizeLongitude(eastLongitude + longitudeBuffer),
+        ne_lat: clampLatitude(northLatitude + latitudeBuffer),
+    };
+    return markerAreaFits(expanded) ? expanded : area;
+}
+
+function markerCenter(area) {
+    return [
+        normalizeLongitude(
+            area.sw_lng + markerDimensions(area).longitudeSpan / 2,
+        ),
+        (area.sw_lat + area.ne_lat) / 2,
+    ];
 }
 
 export function longitudeIntervalsContain(outerIntervals, innerIntervals) {
@@ -236,6 +165,18 @@ export function markerRequestBoundsContainCameraBounds(
     requestBounds,
     cameraBounds,
 ) {
+    if (cameraBounds?.mode === 'driving' || requestBounds?.mode === 'driving') {
+        if (
+            cameraBounds?.mode !== 'driving' ||
+            requestBounds?.mode !== 'driving'
+        )
+            return false;
+        const distance = getCoordinateDistanceMeters(
+            markerCenter(requestBounds),
+            markerCenter(expandBoundsForMarkerRequest(cameraBounds)),
+        );
+        return distance !== null && distance < RECENTER_METERS;
+    }
     const bounds = getCameraBoundsCoordinates(cameraBounds);
     const requestSouthLatitude = getFiniteNumber(requestBounds?.sw_lat);
     const requestNorthLatitude = getFiniteNumber(requestBounds?.ne_lat);
@@ -293,8 +234,5 @@ export function resolveMarkerLoadBounds({
         return cameraBounds;
     }
 
-    return (
-        getDrivingMarkerRequiredBounds(userLocation, cameraBounds) ??
-        cameraBounds
-    );
+    return getDrivingMarkerRequiredBounds(userLocation) ?? cameraBounds;
 }

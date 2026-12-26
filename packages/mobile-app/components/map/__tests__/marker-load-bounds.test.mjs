@@ -2,10 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import {
+    markerAreaFits,
+    markerDimensions,
+    MILES_PER_DEGREE,
+} from '@shared/map-ui/camera/marker-coverage.js';
+import {
     DRIVING_MARKER_REQUIRED_RADIUS_METERS,
     expandBoundsForMarkerRequest,
     getDrivingMarkerRequiredBounds,
-    getDrivingMarkerRequiredRadiusMeters,
     markerRequestBoundsContainCameraBounds,
     resolveMarkerLoadBounds,
     shouldSkipMarkerLoadRequest,
@@ -44,135 +48,59 @@ describe('driving marker load bounds', () => {
         );
     });
 
-    test('coalesces heading changes and small movements into one request', () => {
-        const headingBounds = [
-            {
-                sw: [-87.68, 41.84],
-                ne: [-87.58, 42.13],
-            },
-            {
-                sw: [-87.67, 41.83],
-                ne: [-87.25, 41.93],
-            },
-            {
-                sw: [-87.68, 41.63],
-                ne: [-87.58, 41.92],
-            },
-            {
-                sw: [-88.01, 41.83],
-                ne: [-87.59, 41.93],
-            },
-        ];
-        const samples = headingBounds.map((cameraBounds) => ({
-            cameraBounds,
-            userLocation: CHICAGO_LOCATION,
-        }));
-        const smallLongitudeMovement = 0.05;
-        const largeLongitudeMovement = 0.2;
-        const northFacingBounds = headingBounds[0];
-
-        samples.push({
-            cameraBounds: {
-                sw: [
-                    northFacingBounds.sw[0] + smallLongitudeMovement,
-                    northFacingBounds.sw[1],
-                ],
-                ne: [
-                    northFacingBounds.ne[0] + smallLongitudeMovement,
-                    northFacingBounds.ne[1],
-                ],
-            },
-            userLocation: {
-                ...CHICAGO_LOCATION,
-                longitude: CHICAGO_LOCATION.longitude + smallLongitudeMovement,
-            },
-        });
-        samples.push({
-            cameraBounds: {
-                sw: [
-                    northFacingBounds.sw[0] + largeLongitudeMovement,
-                    northFacingBounds.sw[1],
-                ],
-                ne: [
-                    northFacingBounds.ne[0] + largeLongitudeMovement,
-                    northFacingBounds.ne[1],
-                ],
-            },
-            userLocation: {
-                ...CHICAGO_LOCATION,
-                longitude: CHICAGO_LOCATION.longitude + largeLongitudeMovement,
-            },
-        });
-
-        let currentRequestBounds = null;
-        const requestBounds = [];
-
-        for (const [sampleIndex, sample] of samples.entries()) {
-            const requiredBounds = resolveMarkerLoadBounds({
-                cameraBounds: sample.cameraBounds,
-                drivingFollowIsActive: true,
-                userLocation: sample.userLocation,
-            });
-
-            if (
-                !markerRequestBoundsContainCameraBounds(
-                    currentRequestBounds,
-                    requiredBounds,
-                )
-            ) {
-                currentRequestBounds =
-                    expandBoundsForMarkerRequest(requiredBounds);
-                requestBounds.push(currentRequestBounds);
-            }
-
-            assert.equal(
-                markerRequestBoundsContainCameraBounds(
-                    currentRequestBounds,
-                    sample.cameraBounds,
-                ),
-                true,
+    test('uses the same vehicle square at every heading and horizon distance', () => {
+        for (const latitude of [0, 43, 79]) {
+            const userLocation = { latitude, longitude: 179.95 };
+            const expected = getDrivingMarkerRequiredBounds(userLocation);
+            const area = expandBoundsForMarkerRequest(expected);
+            const { width, height } = markerDimensions(area);
+            assert.ok(
+                Math.abs(width - 20) < 1e-8 && Math.abs(height - 20) < 1e-8,
             );
-
-            if (sampleIndex < samples.length - 1) {
-                assert.equal(requestBounds.length, 1);
+            assert.ok(markerAreaFits(area));
+            assert.ok(area.sw_lng > area.ne_lng);
+            for (const cameraBounds of [
+                { sw: [179.7, latitude - 5], ne: [-178, latitude + 2] },
+                { sw: [179.94, latitude], ne: [179.96, latitude + 0.01] },
+            ]) {
+                assert.deepEqual(
+                    resolveMarkerLoadBounds({
+                        cameraBounds,
+                        drivingFollowIsActive: true,
+                        userLocation,
+                    }),
+                    expected,
+                );
             }
         }
-
-        assert.equal(requestBounds.length, 2);
-        assert.equal(
-            markerRequestBoundsContainCameraBounds(
-                requestBounds[0],
-                resolveMarkerLoadBounds({
-                    cameraBounds: samples[4].cameraBounds,
-                    drivingFollowIsActive: true,
-                    userLocation: samples[4].userLocation,
-                }),
-            ),
-            true,
-        );
     });
 
-    test('grows beyond ten miles to cover a distant visible horizon', () => {
-        const cameraBounds = {
-            sw: [-87.68, 41.84],
-            ne: [-87.58, 42.13],
-        };
-        const requiredBounds = getDrivingMarkerRequiredBounds(
-            CHICAGO_LOCATION,
-            cameraBounds,
+    test('reuses the vehicle area until the driver moves three miles', () => {
+        const area = expandBoundsForMarkerRequest(
+            getDrivingMarkerRequiredBounds(CHICAGO_LOCATION),
         );
-        const requestBounds = expandBoundsForMarkerRequest(requiredBounds);
+        for (const miles of [0, 0.05, 2.99, 3.01, 8]) {
+            const moved = getDrivingMarkerRequiredBounds({
+                ...CHICAGO_LOCATION,
+                latitude: CHICAGO_LOCATION.latitude + miles / MILES_PER_DEGREE,
+            });
+            assert.equal(
+                markerRequestBoundsContainCameraBounds(area, moved),
+                miles < 3,
+            );
+        }
+    });
 
-        assert.ok(
-            getDrivingMarkerRequiredRadiusMeters(
-                CHICAGO_LOCATION,
-                cameraBounds,
-            ) > DRIVING_MARKER_REQUIRED_RADIUS_METERS,
-        );
-        assert.equal(
-            markerRequestBoundsContainCameraBounds(requestBounds, cameraBounds),
-            true,
-        );
+    test('limits browsing padding and rejects only views beyond thirty miles', () => {
+        for (const miles of [10, 20, 29, 30, 30.01]) {
+            const area = expandBoundsForMarkerRequest({
+                sw: [0, 0],
+                ne: [0.1, miles / MILES_PER_DEGREE],
+            });
+            assert.equal(markerAreaFits(area), miles <= 30);
+            if (miles <= 30)
+                assert.ok(markerDimensions(area).height <= 30.000001);
+        }
     });
 
     test('keeps viewport bounds outside active driving follow', () => {

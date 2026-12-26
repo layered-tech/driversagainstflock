@@ -10,6 +10,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 class LogApiRequest
 {
+    private const MAX_BODY_BYTES = 64 * 1024;
+
     private const SENSITIVE_HEADER_FRAGMENTS = [
         'authorization',
         'client-ip',
@@ -70,7 +72,7 @@ class LogApiRequest
     public function handle(Request $request, Closure $next): Response
     {
         $mobile = str_starts_with($request->bearerToken() ?? '', 'mobile_');
-        $privatePayload = $mobile || $request->is('api/v1/areas', 'api/v1/areas/*', 'api/v1/area-devices', 'api/v1/mobile-users', 'api/sanctum/token', 'api/user');
+        $privatePayload = $mobile || $request->is('api/markers', 'api/v1/areas', 'api/v1/areas/*', 'api/v1/area-devices', 'api/v1/mobile-users', 'api/sanctum/token', 'api/user');
         $startedAt = hrtime(true);
         $response = $next($request);
 
@@ -80,7 +82,7 @@ class LogApiRequest
             'status' => $response->getStatusCode(),
             'elapsed_ms' => (int) round((hrtime(true) - $startedAt) / 1_000_000),
             'request_headers' => $this->redactHeaders($request->headers->all()),
-            'request_payload' => $privatePayload ? ['redacted' => true] : $this->redactPayload($request->all()),
+            'request_payload' => $privatePayload ? ['redacted' => true] : $this->requestPayload($request),
             'response_headers' => $this->redactHeaders($response->headers->all()),
             'response_payload' => $privatePayload ? ['redacted' => true] : $this->responsePayload($response),
         ]);
@@ -141,12 +143,26 @@ class LogApiRequest
         return preg_replace(self::COORDINATE_PAIR_PATTERN, '[REDACTED]', $value) ?? $value;
     }
 
+    private function requestPayload(Request $request): array
+    {
+        $remaining = self::MAX_BODY_BYTES - strlen($request->server('QUERY_STRING', ''));
+        if ((int) $request->header('Content-Length') > $remaining || strlen($request->getContent()) > $remaining) {
+            return ['redacted' => true];
+        }
+
+        return $this->redactPayload($request->all());
+    }
+
     private function responsePayload(Response $response): mixed
     {
         $content = $response->getContent();
 
         if ($content === false) {
             return null;
+        }
+
+        if (strlen($content) > self::MAX_BODY_BYTES) {
+            return ['redacted' => true];
         }
 
         try {

@@ -37,10 +37,6 @@ export {
 } from '@shared/map-ui/camera/map-bounds.js';
 export const ZOOM_STEP = 1;
 export const MARKER_LOAD_DEBOUNCE_MS = 450;
-export const MARKER_BOUNDS_BUFFER_RATIO = 0.25;
-export const MARKER_BOUNDS_CONTAINMENT_EPSILON = 0.000001;
-export const MAX_MARKER_REQUEST_LATITUDE_SPAN_DEGREES = 12;
-export const MAX_MARKER_REQUEST_LONGITUDE_SPAN_DEGREES = 12;
 export const MARKER_LOADING_FADE_DURATION_MS = 180;
 export const MARKER_LOADING_MIN_VISIBLE_MS = 1000;
 export const MARKER_CLUSTER_MAX_ZOOM_LEVEL = 15;

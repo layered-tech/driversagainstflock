@@ -17,13 +17,20 @@ import {
     expandBoundsForMarkerRequest,
     getMarkerBoundsKey,
     getMarkerRequestBoundsSpan,
-    markerRequestBoundsAreLoadable,
     markerRequestBoundsContainCameraBounds,
     shouldSkipMarkerLoadRequest,
 } from './geo';
-import { upsertMarkerPointList } from './marker-point-merge';
+import {
+    loadMarkerCoverage,
+    markerAreaFits,
+} from '@shared/map-ui/camera/marker-coverage.js';
+import {
+    createPendingMarkerEdits,
+    upsertMarkerPointList,
+} from './marker-point-merge';
 
-const cacheKey = `driversagainstflock.markers.v1.${buildApiURL('markers')}`;
+const pendingEdits = createPendingMarkerEdits();
+const cacheKey = `driversagainstflock.markers.v2.${buildApiURL('markers')}`;
 const markerCache = createMarkerCache({
     read: () => getPrivateCacheItem(cacheKey),
     write: (value) => setPrivateCacheItem(cacheKey, value),
@@ -55,7 +62,10 @@ function buildMarkerRequestURL(bounds) {
         return null;
     }
 
-    return buildApiURL('markers', markerRequestBounds);
+    return buildApiURL('markers', {
+        ...markerRequestBounds,
+        mode: bounds.mode,
+    });
 }
 
 function addMarkerBreadcrumb({ bounds, message, reason }) {
@@ -78,7 +88,17 @@ function createMarkerAbortError() {
     return error;
 }
 
-function acquireMarkerRequest(bounds, requestBounds, requestURL) {
+async function fetchMarkerArea(area, signal) {
+    const url = buildMarkerRequestURL(area);
+    if (!url) throw new Error('Invalid marker bounds');
+    const response = await fetchMobileApi(url, { signal });
+    if (!response.ok && response.status !== 422) {
+        throw new Error(`Markers request failed with ${response.status}`);
+    }
+    return { status: response.status, data: await response.json() };
+}
+
+function acquireMarkerRequest(bounds, requestBounds) {
     let request = [...inFlightMarkerRequests].find(
         (candidate) =>
             candidate.revision === markerCacheRevision &&
@@ -93,16 +113,11 @@ function acquireMarkerRequest(bounds, requestBounds, requestURL) {
             consumers: 0,
             settled: false,
         };
-        const responseData = (async () => {
-            const response = await fetchMobileApi(requestURL, {
-                signal: abortController.signal,
-            });
-            if (!response.ok)
-                throw new Error(
-                    `Markers request failed with ${response.status}`,
-                );
-            return response.json();
-        })();
+        const responseData = loadMarkerCoverage(
+            requestBounds,
+            fetchMarkerArea,
+            abortController.signal,
+        );
         const cancellation = new Promise((_, reject) => {
             request.cancel = () => {
                 clearTimeout(request.timeout);
@@ -115,20 +130,12 @@ function acquireMarkerRequest(bounds, requestBounds, requestURL) {
             }, 15000);
         });
         request.promise = Promise.race([responseData, cancellation])
-            .then((data) => {
+            .then((entry) => {
                 if (
                     abortController.signal.aborted ||
                     request.revision !== markerCacheRevision
                 )
                     throw createMarkerAbortError();
-                const points = data?.points?.data ?? data?.points;
-                if (!Array.isArray(points))
-                    throw new Error('Invalid marker response');
-                const entry = {
-                    bounds: request.bounds,
-                    points,
-                    loadedAt: Date.now(),
-                };
                 markerCache.put(entry);
                 return entry;
             })
@@ -165,6 +172,7 @@ export function createMarkerLoader() {
         markerLoadError: '',
         markerPoints: [],
         markerCoverage: null,
+        drivingInventory: null,
         markersAreLoading: false,
         markerLoadingIndicatorIsVisible: false,
         renderMarkerLoadingIndicator: false,
@@ -217,6 +225,23 @@ export function createMarkerLoader() {
 
     let retryTimeout = null;
     let queuedMarkerLoad = null;
+    const publishCoverage = ({ bounds, loadedAt, points }) => {
+        const coverage = { bounds, loadedAt };
+        const visiblePoints = pendingEdits.reconcile(points, bounds);
+        lastLoadedMarkerBoundsKeyRef.current = getMarkerBoundsKey(bounds);
+        lastLoadedMarkerRequestBoundsRef.current = bounds;
+        state = {
+            ...state,
+            markerPoints: visiblePoints,
+            markerCoverage: coverage,
+            drivingInventory:
+                bounds.mode === 'driving'
+                    ? { markerPoints: visiblePoints, markerCoverage: coverage }
+                    : state.drivingInventory,
+        };
+        snapshot = null;
+        listeners.forEach((listener) => listener());
+    };
     const coverageIsFresh = () =>
         state.markerCoverage &&
         Date.now() - state.markerCoverage.loadedAt < MARKER_CACHE_FRESH_MS;
@@ -265,6 +290,7 @@ export function createMarkerLoader() {
 
         abortMarkerRequest();
         setMarkersAreLoading(false);
+        pendingEdits.remember(incomingMarkerPoints);
         markerCacheRevision++;
         markerCache.clear();
         lastLoadedMarkerBoundsKeyRef.current = '';
@@ -309,7 +335,7 @@ export function createMarkerLoader() {
             return;
         }
 
-        if (!markerRequestBoundsAreLoadable(requestBounds)) {
+        if (!markerAreaFits(requestBounds)) {
             addMarkerBreadcrumb({
                 bounds: requestBounds,
                 message: 'Marker load skipped',
@@ -343,17 +369,6 @@ export function createMarkerLoader() {
 
         const requestId = markerRequestIdRef.current + 1;
         const abortController = new AbortController();
-        const requestURL = buildMarkerRequestURL(requestBounds);
-
-        if (!requestURL) {
-            addMarkerBreadcrumb({
-                bounds: requestBounds,
-                message: 'Marker load skipped',
-                reason: 'invalid_bounds',
-            });
-            return;
-        }
-
         markerRequestIdRef.current = requestId;
         activeMarkerBoundsKeyRef.current = boundsKey;
         activeMarkerRequestBoundsRef.current = requestBounds;
@@ -380,15 +395,16 @@ export function createMarkerLoader() {
                     return;
                 const cached = markerCache.find(bounds);
                 if (cached) {
-                    setMarkerPoints(cached.points);
-                    setMarkerCoverage({
-                        bounds: cached.bounds,
-                        loadedAt: cached.loadedAt,
-                    });
-                    lastLoadedMarkerBoundsKeyRef.current = getMarkerBoundsKey(
-                        cached.bounds,
-                    );
-                    lastLoadedMarkerRequestBoundsRef.current = cached.bounds;
+                    if (
+                        !state.markerCoverage ||
+                        cached.loadedAt >= state.markerCoverage.loadedAt ||
+                        !markerRequestBoundsContainCameraBounds(
+                            state.markerCoverage.bounds,
+                            bounds,
+                        )
+                    ) {
+                        publishCoverage(cached);
+                    }
                     if (coverageIsFresh()) return;
                 }
             }
@@ -402,23 +418,17 @@ export function createMarkerLoader() {
                     markerRequestIdRef.current === requestId &&
                     !queuedMarkerLoad
                 ) {
-                    setMarkerPoints(nextMarkerPoints);
-                    setMarkerCoverage({
+                    publishCoverage({
                         bounds: requestBounds,
                         loadedAt: Date.now(),
+                        points: nextMarkerPoints,
                     });
-                    lastLoadedMarkerBoundsKeyRef.current = boundsKey;
-                    lastLoadedMarkerRequestBoundsRef.current = requestBounds;
                 }
 
                 return;
             }
 
-            const markerRequest = acquireMarkerRequest(
-                bounds,
-                requestBounds,
-                requestURL,
-            );
+            const markerRequest = acquireMarkerRequest(bounds, requestBounds);
             activeMarkerRequestBoundsRef.current = markerRequest.bounds;
             activeMarkerBoundsKeyRef.current = getMarkerBoundsKey(
                 markerRequest.bounds,
@@ -451,15 +461,7 @@ export function createMarkerLoader() {
                 markerRequest.revision === markerCacheRevision &&
                 !queuedMarkerLoad
             ) {
-                setMarkerPoints(entry.points);
-                setMarkerCoverage({
-                    bounds: entry.bounds,
-                    loadedAt: entry.loadedAt,
-                });
-                lastLoadedMarkerBoundsKeyRef.current = getMarkerBoundsKey(
-                    entry.bounds,
-                );
-                lastLoadedMarkerRequestBoundsRef.current = entry.bounds;
+                publishCoverage(entry);
             }
         } catch (error) {
             if (error?.name === 'AbortError') {
@@ -518,6 +520,24 @@ export function createMarkerLoader() {
             return;
         }
 
+        const requestBounds = expandBoundsForMarkerRequest(bounds);
+        if (!requestBounds) return;
+        if (!markerAreaFits(requestBounds)) {
+            abortMarkerRequest();
+            if (
+                state.markerLoadError === 'Zoom in to see cameras.' &&
+                !state.markerPoints.length
+            )
+                return;
+            setMarkersAreLoading(false);
+            lastLoadedMarkerBoundsKeyRef.current = '';
+            lastLoadedMarkerRequestBoundsRef.current = null;
+            setMarkerCoverage(null);
+            setMarkerPoints([]);
+            setMarkerLoadError('Zoom in to see cameras.');
+            return;
+        }
+
         // Returning to cached coverage must also cancel a pending load for the
         // area we just left, or its response will replace the visible markers.
         if (
@@ -536,21 +556,6 @@ export function createMarkerLoader() {
                 setMarkersAreLoading(false);
             }
             setMarkerLoadError('');
-            return;
-        }
-
-        const requestBounds = expandBoundsForMarkerRequest(bounds);
-
-        if (!requestBounds) {
-            return;
-        }
-
-        if (!markerRequestBoundsAreLoadable(requestBounds)) {
-            addMarkerBreadcrumb({
-                bounds: requestBounds,
-                message: 'Marker load skipped',
-                reason: 'bounds_too_large',
-            });
             return;
         }
 
@@ -627,6 +632,7 @@ export function createMarkerLoader() {
             lastLoadedMarkerBoundsKeyRef.current = '';
             lastLoadedMarkerRequestBoundsRef.current = null;
             setMarkerCoverage(null);
+            updateState('drivingInventory', null);
             markerLoadingIndicatorVisibleRef.current = false;
             markerLoadingShownAtRef.current = 0;
             updateState('markersAreLoading', false);

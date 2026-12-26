@@ -5,8 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Repositories\MapRepository;
 use App\Services\MarkerFileCache;
-use DateInterval;
-use DateTimeInterface;
+use App\Support\MarkerBounds;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -17,11 +16,9 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class MarkersController extends Controller implements HasMiddleware
 {
-    private const CACHE_GRID_SCALE = 100;
+    private const CACHE_SECONDS = 60;
 
-    private const MAX_MARKER_REQUEST_LATITUDE_SPAN_DEGREES = 40.0;
-
-    private const MAX_MARKER_REQUEST_LONGITUDE_SPAN_DEGREES = 40.0;
+    private const LEGACY_REDUCTIONS = 3;
 
     public function __construct(
         private readonly MapRepository $markerRepository,
@@ -37,7 +34,7 @@ class MarkersController extends Controller implements HasMiddleware
 
     public function __invoke(Request $request): array|JsonResponse|BinaryFileResponse
     {
-        if (! $this->hasMarkerBounds($request)) {
+        if (! $request->hasAny(['sw_lng', 'sw_lat', 'ne_lng', 'ne_lat', 'mode'])) {
             return response()->file($this->markerFileCache->getOrCreatePath(), [
                 'Content-Type' => 'application/json',
                 'Cache-Control' => 'public, max-age=300',
@@ -49,6 +46,7 @@ class MarkersController extends Controller implements HasMiddleware
             'sw_lat' => ['required', 'numeric', 'between:-90,90'],
             'ne_lng' => ['required', 'numeric', 'between:-180,180'],
             'ne_lat' => ['required', 'numeric', 'between:-90,90'],
+            'mode' => ['sometimes', 'string', 'in:driving,browsing'],
         ]);
 
         if ($validator->fails()) {
@@ -58,106 +56,64 @@ class MarkersController extends Controller implements HasMiddleware
             ], 422);
         }
 
-        $bounds = $validator->validated();
-        $swLng = (float) $bounds['sw_lng'];
-        $swLat = (float) $bounds['sw_lat'];
-        $neLng = (float) $bounds['ne_lng'];
-        $neLat = (float) $bounds['ne_lat'];
-
-        if ($this->markerBoundsAreTooLarge($swLng, $swLat, $neLng, $neLat)) {
-            return response()->json([
-                'message' => 'The requested marker viewport is too large.',
-                'errors' => [
-                    'bounds' => ['Zoom in to load nearby markers.'],
-                ],
-            ], 422);
+        $input = $validator->validated();
+        $requested = new MarkerBounds(
+            (float) $input['sw_lng'], (float) $input['sw_lat'],
+            (float) $input['ne_lng'], (float) $input['ne_lat'],
+        );
+        if ($requested->south > $requested->north) {
+            return response()->json(['errors' => ['bounds' => ['Invalid latitude range.']]], 422);
         }
 
-        $cacheBounds = [
-            floor($swLng * self::CACHE_GRID_SCALE) / self::CACHE_GRID_SCALE,
-            floor($swLat * self::CACHE_GRID_SCALE) / self::CACHE_GRID_SCALE,
-            ceil($neLng * self::CACHE_GRID_SCALE) / self::CACHE_GRID_SCALE,
-            ceil($neLat * self::CACHE_GRID_SCALE) / self::CACHE_GRID_SCALE,
-        ];
-        $cacheKey = $this->markerBoundsCacheKey(...$cacheBounds);
+        $miles = ($input['mode'] ?? null) === 'driving' ? 20 : 30;
+        $bounds = $requested->limitedTo($miles);
+        $reductions = isset($input['mode']) ? 0 : self::LEGACY_REDUCTIONS;
 
-        $inventory = Cache::remember(
-            $cacheKey,
-            $this->markersCacheTtl(),
-            fn (): array => $this->markerRepository->getPoints(...$cacheBounds),
-        );
-
-        return [
-            'points' => array_values(array_filter($inventory['points'], function (array $point) use ($swLng, $swLat, $neLng, $neLat): bool {
-                [$longitude, $latitude] = $point['location'];
-                $longitudeIsWithinBounds = $swLng <= $neLng
-                    ? $longitude >= $swLng && $longitude <= $neLng
-                    : $longitude >= $swLng || $longitude <= $neLng;
-
-                return $longitudeIsWithinBounds && $latitude >= $swLat && $latitude <= $neLat;
-            })),
-        ];
-    }
-
-    private function hasMarkerBounds(Request $request): bool
-    {
-        foreach (['sw_lng', 'sw_lat', 'ne_lng', 'ne_lat'] as $key) {
-            if ($request->query->has($key)) {
-                return true;
+        for ($attempt = 0; $attempt <= $reductions; $attempt++) {
+            $grid = $bounds->grid();
+            $inventory = null;
+            if ($grid != $bounds && $grid->limitedTo($miles) == $grid) {
+                $inventory = $this->inventory($grid);
             }
+            $inventory ??= $this->inventory($bounds);
+
+            if ($inventory !== null) {
+                return [
+                    'points' => array_values(array_filter($inventory['points'], fn (array $point): bool => $bounds->contains(...$point['location']))),
+                    'bounds' => $bounds->coordinates(),
+                    'reduced' => $bounds != $requested,
+                    'read_at_ms' => $inventory['read_at_ms'],
+                    'age_ms' => now()->getTimestampMs() - $inventory['read_at_ms'],
+                ];
+            }
+
+            $bounds = $bounds->halfSize();
         }
 
-        return false;
+        return response()->json([
+            'code' => 'marker_area_too_dense',
+            'message' => 'Request a smaller area to load all cameras.',
+        ], 422);
     }
 
-    private function markerBoundsAreTooLarge(
-        float $swLng,
-        float $swLat,
-        float $neLng,
-        float $neLat,
-    ): bool {
-        if ($swLat > $neLat) {
-            return true;
+    /** @return array{points: list<array>, read_at_ms: int}|null */
+    private function inventory(MarkerBounds $bounds): ?array
+    {
+        $key = 'markers:v5:'.hash('sha256', json_encode($bounds->coordinates(), JSON_THROW_ON_ERROR));
+        $cached = Cache::get($key);
+        if ($cached !== null) {
+            return json_decode($cached, true, flags: JSON_THROW_ON_ERROR);
         }
 
-        return abs($neLat - $swLat) > self::MAX_MARKER_REQUEST_LATITUDE_SPAN_DEGREES
-            || $this->longitudeSpan($swLng, $neLng) > self::MAX_MARKER_REQUEST_LONGITUDE_SPAN_DEGREES;
-    }
-
-    private function longitudeSpan(float $west, float $east): float
-    {
-        if ($west <= $east) {
-            return $east - $west;
+        $started = now();
+        $data = $this->markerRepository->getPoints($bounds->west, $bounds->south, $bounds->east, $bounds->north);
+        if ($data === null) {
+            return null;
         }
 
-        return 360 - $west + $east;
-    }
+        $data['read_at_ms'] = $started->getTimestampMs();
+        Cache::put($key, json_encode($data, JSON_THROW_ON_ERROR), $started->addSeconds(self::CACHE_SECONDS));
 
-    private function markerBoundsCacheKey(
-        float $swLng,
-        float $swLat,
-        float $neLng,
-        float $neLat,
-    ): string {
-        return sprintf(
-            'markers:%s:grid:%s,%s,%s,%s',
-            MarkerFileCache::PAYLOAD_VERSION,
-            $this->normalizeCoordinateForCache($swLng),
-            $this->normalizeCoordinateForCache($swLat),
-            $this->normalizeCoordinateForCache($neLng),
-            $this->normalizeCoordinateForCache($neLat),
-        );
-    }
-
-    private function normalizeCoordinateForCache(float $coordinate): string
-    {
-        return number_format($coordinate, 5, '.', '');
-    }
-
-    private function markersCacheTtl(): DateTimeInterface|DateInterval
-    {
-        return app()->environment('production')
-            ? now()->addHours(6)
-            : now()->addMinutes(5);
+        return $data;
     }
 }

@@ -1,6 +1,6 @@
 import { markerRequestBoundsContainCameraBounds } from './marker-load-bounds.js';
 
-export const MARKER_CACHE_FRESH_MS = 5 * 60 * 1000;
+export { MARKER_FRESH_MS as MARKER_CACHE_FRESH_MS } from '@shared/map-ui/camera/marker-coverage.js';
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_ENTRIES = 8;
 const MAX_CHARACTERS = 500000;

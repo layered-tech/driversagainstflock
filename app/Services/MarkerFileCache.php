@@ -23,7 +23,7 @@ class MarkerFileCache
     public function getOrCreatePath(): string
     {
         if (! File::exists($this->path())) {
-            return $this->refresh();
+            return $this->withExclusiveLock(fn (): string => File::exists($this->path()) ? $this->path() : $this->writeMarkerFile());
         }
 
         return $this->path();
@@ -119,7 +119,7 @@ class MarkerFileCache
 
     private function write(mixed $handle, string $contents): void
     {
-        if (fwrite($handle, $contents) === false) {
+        if (fwrite($handle, $contents) !== strlen($contents)) {
             throw new RuntimeException('Unable to write marker file contents.');
         }
     }
