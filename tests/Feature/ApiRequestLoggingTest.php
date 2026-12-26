@@ -135,3 +135,11 @@ it('seeds API log records', function () {
 
     expect(ApiLog::query()->get())->toHaveCount(10);
 });
+
+it('skips oversized request and response bodies without losing request metadata', function (): void {
+    Route::post('/api/large-log', fn () => response()->json(['result' => str_repeat('x', 65536)]))->middleware('api');
+    $this->postJson('/api/large-log', ['data' => str_repeat('y', 65536)])->assertOk();
+    $log = ApiLog::sole();
+    expect($log->status)->toBe(200)->and($log->response_payload)->toBe(['redacted' => true])
+        ->and($log->request_payload)->toBe(['redacted' => true]);
+});

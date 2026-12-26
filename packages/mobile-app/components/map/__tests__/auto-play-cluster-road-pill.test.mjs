@@ -79,6 +79,7 @@ const { AutoPlayMapStatusOverlay } = loadComponent(
         './map/driving-location-road-stack': roadStack,
         './map/marker-loading-indicator': {
             MarkerLoadingIndicator: 'MarkerLoadingIndicator',
+            MarkerNotice: 'MarkerNotice',
         },
         './map/navigation-puck-layout': {
             AUTO_PLAY_NAVIGATION_PUCK_SIZE: 62.5,
@@ -282,4 +283,19 @@ test('the cluster enables its road pill independently of other overlays', () => 
         source,
         /statusChromeIsVisible=\{\s*rendersAppOverlays && !searchResultsMapIsActive/,
     );
+});
+
+test('the browsing hint stays off secondary displays and the confirmation view', () => {
+    const markerLoadError = 'Zoom in to see cameras.';
+    const notice = (overrides) =>
+        renderOverlay({
+            markerLoader: { markerLoadError },
+            markersAreVisible: true,
+            statusChromeIsVisible: true,
+            ...overrides,
+        }).find((node) => node.type === 'MarkerNotice');
+    assert.equal(notice({}).props.message, markerLoadError);
+    assert.equal(notice({ markersAreVisible: false }), undefined);
+    assert.equal(notice({ statusChromeIsVisible: false }), undefined);
+    assert.equal(notice({ confirmationIsActive: true }), undefined);
 });

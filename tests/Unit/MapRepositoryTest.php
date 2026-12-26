@@ -7,13 +7,14 @@ use Tests\TestCase;
 
 uses(TestCase::class);
 
-test('it leaves unbounded marker queries available for the full inventory', function () {
+test('it streams the unbounded inventory in limited batches for the nationwide file', function () {
     $queries = DB::connection((string) config('osm.reader.connection'))->pretend(
-        fn (): array => (new MapRepository)->getPoints(),
+        fn (): array => iterator_to_array((new MapRepository)->lazyMarkerFilePoints()),
     );
 
     expect($queries)->toHaveCount(1)
         ->and($queries[0]['query'])->not->toContain('ST_MakeEnvelope')
+        ->and($queries[0]['query'])->toContain('limit 5000')
         ->and($queries[0]['bindings'])->toBe([]);
 });
 

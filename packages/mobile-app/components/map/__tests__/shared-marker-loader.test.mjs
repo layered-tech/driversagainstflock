@@ -5,7 +5,8 @@ import test from 'node:test';
 import { normalizeLongitude } from '@shared/navigation-core/coordinates.js';
 import { createMarkerCache, MARKER_CACHE_FRESH_MS } from '../marker-cache.js';
 import * as boundsHelpers from '../marker-load-bounds.js';
-import { upsertMarkerPointList } from '../marker-point-merge.js';
+import * as markerMerge from '../marker-point-merge.js';
+import * as coverage from '@shared/map-ui/camera/marker-coverage.js';
 
 const require = createRequire(import.meta.url);
 const { transformSync } = require('@babel/core');
@@ -19,17 +20,14 @@ const geoFunctions = parse(geoSource, { sourceType: 'module' })
             'getLongitudeSpanDegrees',
             'getMarkerBoundsKey',
             'getMarkerRequestBoundsSpan',
-            'markerRequestBoundsAreLoadable',
         ].includes(node.id?.name),
     )
     .map((node) => geoSource.slice(node.start, node.end))
     .join('\n');
 const geo = new Function(
     'normalizeLongitude',
-    'MAX_MARKER_REQUEST_LATITUDE_SPAN_DEGREES',
-    'MAX_MARKER_REQUEST_LONGITUDE_SPAN_DEGREES',
-    `${geoFunctions}\nreturn { getMarkerBoundsKey, getMarkerRequestBoundsSpan, markerRequestBoundsAreLoadable };`,
-)(normalizeLongitude, 12, 12);
+    `${geoFunctions}\nreturn { getMarkerBoundsKey, getMarkerRequestBoundsSpan };`,
+)(normalizeLongitude);
 
 function createHarness({
     stored = null,
@@ -73,7 +71,8 @@ function createHarness({
             MARKER_LOADING_MIN_VISIBLE_MS: 500,
         },
         './geo': { ...boundsHelpers, ...geo },
-        './marker-point-merge': { upsertMarkerPointList },
+        './marker-point-merge': markerMerge,
+        '@shared/map-ui/camera/marker-coverage.js': coverage,
     };
     const { code } = transformSync(sourceAt('../use-marker-loader.js'), {
         babelrc: false,
@@ -117,6 +116,7 @@ function createHarness({
         async respond(index, points) {
             requests[index].resolve({
                 ok: true,
+                status: 200,
                 json: async () => ({ points: { data: points } }),
             });
             await new Promise(setImmediate);
@@ -304,12 +304,12 @@ test('independent displays share compatible downloads but keep independent state
 
     phone().scheduleMarkerLoad(
         {
-            sw: bounds.sw.map((coordinate) => coordinate - 0.1),
-            ne: bounds.ne.map((coordinate) => coordinate + 0.1),
+            sw: bounds.sw.map((coordinate) => coordinate - 0.02),
+            ne: bounds.ne.map((coordinate) => coordinate + 0.02),
         },
         0,
     );
-    car().scheduleMarkerLoad(bounds, 0);
+    car().scheduleMarkerLoad({ sw: bounds.sw, ne: bounds.ne }, 0);
     await harness.flushTimers();
 
     assert.equal(harness.requests.length, 1);
@@ -676,4 +676,149 @@ test('Navigator never schedules or hydrates ALPR markers on phone or car', async
         assert.equal(loader().markerPoints.length, 0);
     }
     assert.equal(harness.requests.length, 0);
+});
+
+test('wide browsing cancels pending work, hides points and preserves confirmation inventory', async () => {
+    const harness = createHarness();
+    const phone = harness.useMarkerLoader();
+    phone().scheduleMarkerLoad(bounds, 0);
+    await harness.flushTimers();
+    assert.equal(
+        new URL(harness.requests[0].url).searchParams.get('mode'),
+        'driving',
+    );
+    await harness.respond(0, [marker]);
+    phone().scheduleMarkerLoad({ sw: [-88, 42], ne: [-87.98, 42.05] }, 0);
+    await harness.flushTimers(1000);
+    assert.equal(
+        new URL(harness.requests[1].url).searchParams.get('mode'),
+        'browsing',
+    );
+    phone().scheduleMarkerLoad({ sw: [-88, 42], ne: [-85, 45] }, 0);
+    assert.equal(harness.requests[1].signal.aborted, true);
+    await harness.respond(1, [marker]);
+    assert.equal(phone().markerLoadError, 'Zoom in to see cameras.');
+    assert.deepEqual(phone().markerPoints, []);
+    assert.equal(phone().markerCoverage, null);
+    assert.deepEqual(phone().drivingInventory.markerPoints, [marker]);
+    phone().scheduleMarkerLoad(bounds, 0);
+    await harness.flushTimers();
+    assert.deepEqual(phone().markerPoints, [marker]);
+    assert.equal(phone().markerLoadError, '');
+    harness.cleanups[0]();
+});
+
+test('keeps verified edits until the reader catches up and then honors removal', async () => {
+    const harness = createHarness();
+    const phone = harness.useMarkerLoader();
+    const version = (osm_version) => ({
+        ...marker,
+        properties: { osm_id: 123, osm_version },
+    });
+    phone().upsertMarkerPoints([version(2)]);
+    for (const [index, returned, expected] of [
+        [0, [], [version(2)]],
+        [1, [version(1)], [version(2)]],
+        [2, [version(3)], [version(3)]],
+        [3, [], []],
+    ]) {
+        phone().scheduleMarkerLoad(bounds, 0);
+        await harness.flushTimers(1000);
+        harness.requests[index].resolve({
+            status: 200,
+            ok: true,
+            json: async () => ({ points: returned, age_ms: 60000 }),
+        });
+        await new Promise(setImmediate);
+        assert.deepEqual(phone().markerPoints, expected);
+    }
+    harness.cleanups[0]();
+});
+
+test('a failed dense subarea preserves the previous complete coverage', async () => {
+    const harness = createHarness();
+    const phone = harness.useMarkerLoader();
+    phone().scheduleMarkerLoad(bounds, 0);
+    await harness.flushTimers();
+    await harness.respond(0, [marker]);
+    const previous = phone().markerCoverage;
+    phone().scheduleMarkerLoad(
+        boundsHelpers.getDrivingMarkerRequiredBounds({
+            latitude: 45,
+            longitude: -90,
+        }),
+        0,
+    );
+    await harness.flushTimers(1000);
+    harness.requests[1].resolve({
+        ok: false,
+        status: 422,
+        json: async () => ({ code: 'marker_area_too_dense' }),
+    });
+    await new Promise(setImmediate);
+    await harness.respond(2, []);
+    harness.requests[3].reject(Error('offline'));
+    await new Promise(setImmediate);
+    assert.equal(phone().markerCoverage, previous);
+    assert.deepEqual(phone().markerPoints, [marker]);
+    assert.ok(phone().markerLoadError);
+    harness.cleanups[0]();
+});
+
+test('the active map refreshes at expiry, retries offline, and stops while inactive', (t) => {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 100000 });
+    const { code } = transformSync(sourceAt('../use-marker-refresh.js'), {
+        babelrc: false,
+        configFile: false,
+        plugins: ['@babel/plugin-transform-modules-commonjs'],
+    });
+    const cleanups = [];
+    const dependencies = {
+        react: {
+            useRef: (current) => ({ current }),
+            useEffect: (effect) => {
+                const cleanup = effect();
+                if (cleanup) cleanups.push(cleanup);
+            },
+        },
+        '@shared/map-ui/camera/marker-coverage.js': coverage,
+    };
+    const exports = {};
+    new Function('require', 'exports', code)((id) => dependencies[id], exports);
+    const calls = [];
+    const latestMapBoundsRef = { current: bounds };
+    const mount = (enabled) =>
+        exports.useMarkerRefresh({
+            enabled,
+            loadedAt: 45000,
+            latestMapBoundsRef,
+            scheduleMarkerLoad: (b) => calls.push(b),
+        });
+    mount(false);
+    assert.equal(calls.length, 0);
+    mount(true);
+    assert.deepEqual(calls, [bounds]);
+    t.mock.timers.tick(4999);
+    assert.equal(calls.length, 1);
+    latestMapBoundsRef.current = { sw: [0, 0], ne: [0.1, 0.1] };
+    t.mock.timers.tick(1);
+    assert.equal(calls[1], latestMapBoundsRef.current);
+    t.mock.timers.tick(15000);
+    assert.equal(calls.length, 3);
+    cleanups.forEach((cleanup) => cleanup());
+    t.mock.timers.tick(60000);
+    assert.equal(calls.length, 3);
+});
+
+test('zooming out a second time cancels a debounced return to local markers', async () => {
+    const harness = createHarness();
+    const phone = harness.useMarkerLoader();
+    const wide = { sw: [-88, 42], ne: [-85, 45] };
+    phone().scheduleMarkerLoad(wide);
+    phone().scheduleMarkerLoad(bounds);
+    phone().scheduleMarkerLoad(wide);
+    await harness.flushTimers();
+    assert.equal(harness.requests.length, 0);
+    assert.equal(phone().markerLoadError, 'Zoom in to see cameras.');
+    harness.cleanups[0]();
 });

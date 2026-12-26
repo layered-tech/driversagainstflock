@@ -14,7 +14,10 @@ import {
 import { dafSemanticColors } from './design-system/tokens';
 import { AUTO_PLAY_CURRENT_ROAD_PILL_PUCK_TARGET_GAP } from './map/current-road-pill-layout';
 import { DrivingLocationRoadStack } from './map/driving-location-road-stack';
-import { MarkerLoadingIndicator } from './map/marker-loading-indicator';
+import {
+    MarkerLoadingIndicator,
+    MarkerNotice,
+} from './map/marker-loading-indicator';
 import {
     getCurrentSpeedMph,
     SpeedLimitSign,
@@ -100,6 +103,7 @@ export function AutoPlayMapStatusOverlay({
     freeDriveIsActive,
     isDarkMode,
     markerLoader,
+    markersAreVisible,
     mapPreferencesAreLoaded,
     onLocationAnchorLayout,
     presentation,
@@ -222,6 +226,13 @@ export function AutoPlayMapStatusOverlay({
                         viewportHeight={viewportMetrics.height}
                     />
                 </View>
+            ) : null}
+
+            {statusChromeIsVisible &&
+            markersAreVisible &&
+            !confirmationIsActive &&
+            markerLoader.markerLoadError ? (
+                <MarkerNotice message={markerLoader.markerLoadError} />
             ) : null}
 
             {markerLoadingIsVisible || speedStatusIsVisible ? (

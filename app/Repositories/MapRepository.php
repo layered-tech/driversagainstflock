@@ -8,6 +8,10 @@ use Illuminate\Database\Eloquent\Builder;
 
 class MapRepository
 {
+    private const MAX_POINTS = 5000;
+
+    private const MAX_PAYLOAD_BYTES = 6 * 1024 * 1024;
+
     private array $defaultStyle = [
         'circle_color' => '#59FF89',
         'stroke_color' => '#032E32',
@@ -47,8 +51,8 @@ class MapRepository
                 'type' => 'OpenStreetMap ALPR',
                 'heading' => $heading,
                 'style' => $this->defaultStyle,
-                'created_at' => $node->created_at,
-                'updated_at' => $node->updated_at,
+                'created_at' => $node->created_at?->toJSON(),
+                'updated_at' => $node->updated_at?->toJSON(),
                 'osm_nodes' => [[
                     'id' => $node->id,
                     'node_id' => $node->osm_id,
@@ -58,30 +62,45 @@ class MapRepository
         ];
     }
 
-    public function getPoints(?float $swLng = null, ?float $swLat = null, ?float $neLng = null, ?float $neLat = null): array
+    /**
+     * A null result means that the caller must request a smaller area.
+     *
+     * @return array{points: list<array>}|null
+     */
+    public function getPoints(float $swLng, float $swLat, float $neLng, float $neLat): ?array
     {
-        $points = [];
+        $query = $this->osmNodeQuery()->withinSpatialBounds([
+            'west' => $swLng,
+            'south' => $swLat,
+            'east' => $neLng,
+            'north' => $neLat,
+        ]);
 
-        $nodeQuery = $this->osmNodeQuery();
+        $candidates = (clone $query)->toBase()
+            ->select('id')
+            ->selectRaw('octet_length(tags::text) as tag_bytes')
+            ->limit(self::MAX_POINTS + 1)
+            ->get();
 
-        if ($swLng !== null && $swLat !== null && $neLng !== null && $neLat !== null) {
-            $nodeQuery->withinSpatialBounds([
-                'west' => $swLng,
-                'south' => $swLat,
-                'east' => $neLng,
-                'north' => $neLat,
-            ]);
+        if ($candidates->count() > self::MAX_POINTS || $candidates->sum('tag_bytes') > self::MAX_PAYLOAD_BYTES) {
+            return null;
         }
 
-        $nodeQuery->chunkById(5000, function ($nodes) use (&$points) {
+        $points = [];
+        $bytes = 0;
+        if ($candidates->isNotEmpty()) {
+            $nodes = $query->whereIntegerInRaw('id', $candidates->pluck('id')->all())->orderBy('id')->cursor();
             foreach ($nodes as $node) {
-                $points[] = $this->transformOsmNode($node);
+                $point = $this->transformOsmNode($node);
+                $bytes += strlen(json_encode($point, JSON_THROW_ON_ERROR)) + 1;
+                if ($bytes > self::MAX_PAYLOAD_BYTES) {
+                    return null;
+                }
+                $points[] = $point;
             }
-        });
+        }
 
-        return [
-            'points' => $points,
-        ];
+        return ['points' => $points];
     }
 
     private function osmNodeQuery(): Builder

@@ -68,3 +68,24 @@ it('reuses an existing marker file without regenerating it', function () {
 
     expect($markerFileCache->getOrCreatePath())->toBe(markerFileCacheTestPath());
 });
+
+it('keeps the last good nationwide file when a refresh fails', function (): void {
+    File::ensureDirectoryExists(dirname(markerFileCacheTestPath()));
+    File::put(markerFileCacheTestPath(), '{"points":[]}');
+    $repository = mock(MapRepository::class);
+    $repository->shouldReceive('lazyMarkerFilePoints')->once()->andThrow(new RuntimeException('reader unavailable'));
+    $cache = new MarkerFileCache($repository, markerFileCacheTestPath());
+    expect(fn () => $cache->refresh())->toThrow(RuntimeException::class)
+        ->and(File::get($cache->getOrCreatePath()))->toBe('{"points":[]}')
+        ->and(File::exists(markerFileCacheTestPath().'.tmp'))->toBeFalse();
+});
+
+it('creates the nationwide inventory once on a cold read', function (): void {
+    File::delete(markerFileCacheTestPath());
+    $repository = mock(MapRepository::class);
+    $repository->shouldReceive('lazyMarkerFilePoints')->once()->andReturn([]);
+    $cache = new MarkerFileCache($repository, markerFileCacheTestPath());
+    expect(File::get($cache->getOrCreatePath()))->toBe('{"points":[]}')
+        ->and($cache->getOrCreatePath())->toBe(markerFileCacheTestPath())
+        ->and(File::exists(markerFileCacheTestPath().'.tmp'))->toBeFalse();
+});

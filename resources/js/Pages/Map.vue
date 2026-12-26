@@ -26,6 +26,7 @@ import {
 } from '@/alpr-markers';
 import { makeMarkerConeFeatureCollection } from '@/marker-cones';
 import { normalizeMapboxColor } from '@/mapbox-colors';
+import { createWebsiteMarkerLoader } from '@/website-markers';
 import axios from 'axios';
 import mapboxgl from 'mapbox-gl';
 import {
@@ -58,8 +59,6 @@ const props = defineProps({
 });
 
 const accessToken = import.meta.env.VITE_MAPBOX_TOKEN;
-const MAX_MARKER_REQUEST_LATITUDE_SPAN_DEGREES = 40;
-const MAX_MARKER_REQUEST_LONGITUDE_SPAN_DEGREES = 40;
 const MARKER_CONE_MIN_ZOOM = 11;
 const EARTH_RADIUS_METERS = 6371008.8;
 const METERS_PER_MILE = 1609.344;
@@ -209,7 +208,7 @@ const activeMode = ref('map');
 const mapOptionsOpen = ref(false);
 const mapStyle = ref('standard');
 const mapTimeOfDay = ref('auto');
-const markerLoadMode = ref(null);
+const markerMessage = ref('');
 const markerRequestsInFlight = ref(0);
 const markerLoadingStage = ref(MARKER_LOADING_STAGES[0].key);
 const currentPosition = ref(null);
@@ -665,12 +664,17 @@ const selectedMarkerFields = computed(() => [
 ]);
 
 const floatingMapMessage = computed(
-    () => localityBoundaryMessage.value || mapMessage.value,
+    () =>
+        localityBoundaryMessage.value ||
+        mapMessage.value ||
+        markerMessage.value,
 );
 
 onMounted(() => {
     setMarkerPoints(toRaw(props.points));
     window.addEventListener('keydown', handleMapOptionsKeydown);
+    window.addEventListener('online', getMarkers);
+    document.addEventListener('visibilitychange', getMarkers);
     bindSystemThemeListener();
     applyUiThemeForMapTimeOfDay();
 
@@ -689,6 +693,9 @@ watch(activeMode, handleActiveModeChanged);
 
 onBeforeUnmount(() => {
     window.removeEventListener('keydown', handleMapOptionsKeydown);
+    window.removeEventListener('online', getMarkers);
+    document.removeEventListener('visibilitychange', getMarkers);
+    markerLoader.pause();
     unbindSystemThemeListener();
 
     if (searchDebounceTimer) {
@@ -2239,62 +2246,41 @@ function expandBounds(bounds, bufferRatio) {
     );
 }
 
-async function getMarkers() {
-    markerLoadingStage.value = 'bounds';
-
-    if (!map.value) {
+const markerLoader = createWebsiteMarkerLoader({
+    fetchArea: (params, signal) =>
+        axios.get('/markers', {
+            params,
+            signal,
+            timeout: params ? 15000 : 120000,
+            validateStatus: (status) => status === 200 || status === 422,
+        }),
+    show(points) {
+        markerMessage.value = '';
+        setMarkerPoints(points);
         completeInitialMarkerLoad();
+    },
+    failed() {
+        markerMessage.value = 'Some cameras could not be refreshed.';
+        completeInitialMarkerLoad();
+    },
+    loading(active) {
+        markerRequestsInFlight.value = active ? 1 : 0;
+        if (active) markerLoadingStage.value = 'markers';
+    },
+});
 
+function getMarkers() {
+    if (document.hidden) {
+        markerLoader.pause();
         return;
     }
-
+    if (!map.value || !mapLoaded.value) return;
     const bounds = visibleMapBounds();
-
     if (!bounds) {
         completeInitialMarkerLoad();
-
         return;
     }
-
-    const requestConfig = {};
-    const requestIsBounded = markerBoundsAreRequestable(bounds);
-
-    if (!requestIsBounded && markerLoadMode.value === 'nationwide') {
-        completeInitialMarkerLoad();
-
-        return;
-    }
-
-    if (requestIsBounded) {
-        const sw = bounds.getSouthWest();
-        const ne = bounds.getNorthEast();
-
-        requestConfig.params = {
-            ne_lat: ne.lat,
-            ne_lng: ne.lng,
-            sw_lat: sw.lat,
-            sw_lng: sw.lng,
-        };
-    }
-
-    markerRequestsInFlight.value += 1;
-    markerLoadingStage.value = 'markers';
-
-    try {
-        const response = await axios.get('/markers', requestConfig);
-
-        markerLoadMode.value = requestIsBounded ? 'viewport' : 'nationwide';
-        markerLoadingStage.value = 'render';
-        setMarkerPoints(response.data?.points ?? []);
-    } catch {
-        mapMessage.value = 'Zoom in to load nearby cameras.';
-    } finally {
-        markerRequestsInFlight.value = Math.max(
-            0,
-            markerRequestsInFlight.value - 1,
-        );
-        completeInitialMarkerLoad();
-    }
+    return markerLoader.update(bounds);
 }
 
 function visibleMapBounds() {
@@ -2964,18 +2950,6 @@ function normalizeMarkerFeature(point) {
         },
         type: 'Feature',
     };
-}
-
-function markerBoundsAreRequestable(bounds) {
-    const sw = bounds.getSouthWest();
-    const ne = bounds.getNorthEast();
-    const latitudeSpan = Math.abs(ne.lat - sw.lat);
-    const longitudeSpan = getLongitudeSpan(sw.lng, ne.lng);
-
-    return (
-        latitudeSpan <= MAX_MARKER_REQUEST_LATITUDE_SPAN_DEGREES &&
-        longitudeSpan <= MAX_MARKER_REQUEST_LONGITUDE_SPAN_DEGREES
-    );
 }
 
 function getLongitudeSpan(west, east) {

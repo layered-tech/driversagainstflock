@@ -81,6 +81,7 @@ import {
     useSearchResultsContextValue,
 } from './map/map-screen-context';
 import { MapSearchOverlay } from './map/map-search-overlay';
+import { MarkerNotice } from './map/marker-loading-indicator';
 import { MarkerDetailsSheet } from './map/marker-details-sheet';
 import { getNavigationPuckSize } from './map/navigation-puck-layout';
 import { RoadCorridorE2EProbe } from './map/road-corridor-e2e-probe';
@@ -198,6 +199,7 @@ export default function LocationMapScreen({
         policeAlerts,
         policeAlertsVisible,
         directionsRoute,
+        markerLoadedAt,
         markerLoadError,
         markerLoadingIndicatorIsVisible,
         markerPoints,
@@ -291,6 +293,7 @@ export default function LocationMapScreen({
         mapBearingUpdatesEnabled: Boolean(selectedMarker),
         mapPreferencesAreLoaded,
         markersAreVisible: surveillanceMarkersVisible,
+        markerLoadedAt,
         scheduleSharedMarkerLoad,
         screenIsFocused,
         setUserLocation,
@@ -885,6 +888,11 @@ export default function LocationMapScreen({
                 {screenIsFocused ? (
                     <>
                         {isDrivingMode ? <DrivingKeepAwake /> : null}
+                        {surveillanceMarkersVisible &&
+                        !contributePlacementIsActive &&
+                        markerLoadError ? (
+                            <MarkerNotice message={markerLoadError} />
+                        ) : null}
                         {SHOW_MAP_DEBUG_CONTROLS &&
                         process.env.EXPO_PUBLIC_E2E_CORRIDOR_PROBE === '1' ? (
                             <RoadCorridorE2EProbe

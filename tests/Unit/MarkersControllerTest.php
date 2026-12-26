@@ -54,21 +54,22 @@ it('rejects marker requests with incomplete viewport bounds', function () {
         ]);
 });
 
-it('rejects marker requests for overly broad viewport bounds', function () {
-    $controller = app(MarkersController::class);
-    $request = Request::create('/markers', 'GET', [
-        'sw_lng' => -125,
-        'sw_lat' => 24,
-        'ne_lng' => -66,
-        'ne_lat' => 50,
-    ]);
+it('limits oversized requests around the original center before querying', function (?string $mode, int $miles): void {
+    $repository = mock(MapRepository::class);
+    $repository->shouldReceive('getPoints')->once()->withArgs(function ($west, $south, $east, $north) use ($miles) {
+        return abs(($east + $west) / 2 + 95.5) < 1e-6 && abs(($north + $south) / 2 - 37) < 1e-6
+            && abs(($north - $south) * 69.09342 - $miles) < 0.001
+            && abs(($east - $west) * 69.09342 * cos(deg2rad(37)) - $miles) < 0.001;
+    })->andReturn(['points' => []]);
+    $this->app->instance(MapRepository::class, $repository);
+    $request = Request::create('/api/markers', 'GET', array_filter([
+        'sw_lng' => -125, 'sw_lat' => 24, 'ne_lng' => -66, 'ne_lat' => 50, 'mode' => $mode,
+    ]));
 
-    $response = $controller($request);
-
-    expect($response)->toBeInstanceOf(JsonResponse::class)
-        ->and($response->getStatusCode())->toBe(422)
-        ->and($response->getData(true)['errors'])->toHaveKey('bounds');
-});
+    $result = app(MarkersController::class)($request);
+    expect($result['reduced'])->toBeTrue()
+        ->and($result['bounds'])->toHaveKeys(['sw_lng', 'sw_lat', 'ne_lng', 'ne_lat']);
+})->with([[null, 30], ['driving', 20], ['browsing', 30]]);
 
 it('rejects marker requests with inverted latitude bounds', function () {
     $controller = app(MarkersController::class);
@@ -87,6 +88,7 @@ it('rejects marker requests with inverted latitude bounds', function () {
 });
 
 it('caches marker requests for viewport bounds', function () {
+    $this->freezeSecond();
     Cache::flush();
 
     $markerRepository = mock(MapRepository::class);
@@ -114,10 +116,12 @@ it('caches marker requests for viewport bounds', function () {
     $secondResult = $controller($request);
 
     expect($firstResult)->toEqual($secondResult)
-        ->and(Cache::has('markers:v4:grid:-88.20000,43.00000,-88.10000,43.10000'))->toBeTrue();
+        ->and($firstResult['reduced'])->toBeFalse()
+        ->and($firstResult['read_at_ms'])->toBeInt();
 });
 
 it('caches marker requests for the same viewport bounds', function () {
+    $this->freezeSecond();
     Cache::flush();
 
     $markerRepository = mock(MapRepository::class);
@@ -148,6 +152,7 @@ it('caches marker requests for the same viewport bounds', function () {
 });
 
 it('uses separate caches for separate viewport bounds', function () {
+    $this->freezeSecond();
     Cache::flush();
 
     $markerRepository = mock(MapRepository::class);
@@ -189,13 +194,13 @@ it('uses separate caches for separate viewport bounds', function () {
     $firstResult = $controller($firstRequest);
     $secondResult = $controller($secondRequest);
 
-    expect($firstResult)->toEqual([
+    expect($firstResult)->toMatchArray([
         'points' => [
             ['id' => 1, 'location' => [-122.45, 45.55]],
         ],
     ]);
 
-    expect($secondResult)->toEqual([
+    expect($secondResult)->toMatchArray([
         'points' => [
             ['id' => 2, 'location' => [-120.95, 44.15]],
         ],
@@ -203,6 +208,7 @@ it('uses separate caches for separate viewport bounds', function () {
 });
 
 it('shares marker candidates across nearby viewports and filters their exact edges', function (): void {
+    $this->freezeSecond();
     Cache::flush();
     $points = [
         ['id' => 1, 'location' => [-88.199, 43.001]],
@@ -228,6 +234,7 @@ it('shares marker candidates across nearby viewports and filters their exact edg
 });
 
 it('preserves marker bounds at geographic edges', function (array $bounds, array $grid, array $locations): void {
+    $this->freezeSecond();
     Cache::flush();
     $points = array_map(fn (array $location): array => ['location' => $location], $locations);
     $this->app->instance(MapRepository::class, mock(MapRepository::class)
@@ -241,9 +248,9 @@ it('preserves marker bounds at geographic edges', function (array $bounds, array
     expect($result['points'])->toBe(array_slice($points, 0, 2));
 })->with([
     'antimeridian' => [
-        [179.901, -0.999, -179.901, 0.999],
-        [179.9, -1.0, -179.9, 1.0],
-        [[179.901, -0.999], [-179.901, 0.999], [179.9005, 0.0], [0.0, 0.0]],
+        [179.901, -0.099, -179.901, 0.099],
+        [179.9, -0.1, -179.9, 0.1],
+        [[179.901, -0.099], [-179.901, 0.099], [179.9005, 0.0], [0.0, 0.0]],
     ],
     'north pole and western edge' => [
         [-180.0, 89.901, -179.901, 90.0],

@@ -94,7 +94,12 @@ export function useAutoPlayAlprPresence({
         startPresenceRuntime();
         const lookup = createPresenceInventory({
             getLocation: () => latest.current.location,
-            getMapInventory: () => latest.current.markerLoader,
+            getMapInventory: () => {
+                const loader = latest.current.markerLoader;
+                return loader.drivingInventory
+                    ? { ...loader, ...loader.drivingInventory }
+                    : loader;
+            },
         });
         inventory.current = lookup;
 

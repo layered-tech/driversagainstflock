@@ -127,6 +127,7 @@ import {
     MapScreenProviders,
     useAutoPlayMapScreenContextValues,
 } from './map/map-screen-context';
+import { useMarkerRefresh } from './map/use-marker-refresh';
 import { resolveMarkerLoadBounds } from './map/marker-load-bounds';
 import { getNavigationPuckSize } from './map/navigation-puck-layout';
 import { SafeAreaDebugOverlay } from './map/safe-area-debug-overlay';
@@ -466,6 +467,7 @@ function useAutoPlayMapController({
     mapBrowsingContextIsActive = false,
     mapPreferencesAreLoaded,
     markersAreVisible = true,
+    markerLoadedAt,
     onCompassNorthDirectionChange,
     scheduleSharedMarkerLoad,
     setUserLocation,
@@ -557,7 +559,6 @@ function useAutoPlayMapController({
     }, [cameraUpdatesAreAllowed]);
     const presenceFollowModeRef = useRef(null);
     const previousDrivingModeRef = useRef(isDrivingMode);
-    const previousMarkersAreVisibleRef = useRef(markersAreVisible);
     const roadMatchedLocationWatchEnabledRef = useRef(false);
     const userLocationRef = useRef(null);
     const viewportMetricsRef = useRef(viewportMetrics);
@@ -813,6 +814,7 @@ function useAutoPlayMapController({
                 cameraBounds: bounds,
                 drivingFollowIsActive:
                     isDrivingMode &&
+                    !mapBrowsingContextIsActiveRef.current &&
                     !manualPanIsStarting &&
                     !followLocationMode.getRecenterIsNeeded() &&
                     locationTrackingModeRef.current ===
@@ -830,21 +832,12 @@ function useAutoPlayMapController({
         ],
     );
 
-    useEffect(() => {
-        const markersWereVisible = previousMarkersAreVisibleRef.current;
-
-        previousMarkersAreVisibleRef.current = markersAreVisible;
-
-        if (
-            markersWereVisible ||
-            !markersAreVisible ||
-            !latestMapBoundsRef.current
-        ) {
-            return;
-        }
-
-        scheduleMarkerLoad(latestMapBoundsRef.current, 0);
-    }, [markersAreVisible, scheduleMarkerLoad]);
+    useMarkerRefresh({
+        enabled: isMapReady && markersAreVisible,
+        loadedAt: markerLoadedAt,
+        latestMapBoundsRef,
+        scheduleMarkerLoad,
+    });
 
     const activeLocationMode = isDrivingMode
         ? followLocationMode
@@ -2089,6 +2082,7 @@ export function AutoPlayMapSurfaceContent({
         mapPreferencesAreLoaded: mapPreferences.mapPreferencesAreLoaded,
         markersAreVisible: alertSurfaceVisibility.surveillanceMarkersVisible,
         onCompassNorthDirectionChange: setCompassNorthDirection,
+        markerLoadedAt: markerLoader.markerCoverage?.loadedAt,
         scheduleSharedMarkerLoad: markerLoader.scheduleMarkerLoad,
         setUserLocation: mapPreferences.setUserLocation,
         userLocation: mapPreferences.userLocation,
@@ -2584,6 +2578,9 @@ export function AutoPlayMapSurfaceContent({
                     freeDriveIsActive={freeDriveIsActive}
                     isDarkMode={presentation.isDarkMapLayer}
                     markerLoader={markerLoader}
+                    markersAreVisible={
+                        mapContentVisibility.surveillanceMarkersVisible
+                    }
                     mapPreferencesAreLoaded={
                         mapPreferences.mapPreferencesAreLoaded
                     }

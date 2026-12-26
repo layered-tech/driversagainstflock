@@ -32,7 +32,9 @@ it('can use the geometry index while preserving viewport edges and exclusions', 
     }
 
     expect(array_column(array_column($points, 'properties'), 'osm_id'))->toBe([9000, 9001])
-        ->and($queries)->toHaveCount(1);
+        ->and($queries)->toHaveCount(2)
+        ->and($queries[0]['query'])->toContain('limit 5001')
+        ->and($queries[1]['query'])->toContain('"id" in');
 
     $plan = $connection->select('EXPLAIN (FORMAT JSON) '.$queries[0]['query'], $queries[0]['bindings']);
 

@@ -13,8 +13,6 @@ import {
     EMPTY_FEATURE_COLLECTION,
     MARKER_CONE_DIRECTION_PROPERTY_NAMES,
     MAX_MARKER_CONE_DIRECTIONS,
-    MAX_MARKER_REQUEST_LATITUDE_SPAN_DEGREES,
-    MAX_MARKER_REQUEST_LONGITUDE_SPAN_DEGREES,
     MAX_ZOOM_LEVEL,
     MIN_ZOOM_LEVEL,
     MINIMUM_DRIVING_COURSE_SPEED_MPS,
@@ -198,9 +196,13 @@ export function getBoundsFromCameraState(state) {
 }
 
 export function getMarkerBoundsKey(bounds) {
-    return [bounds.sw_lng, bounds.sw_lat, bounds.ne_lng, bounds.ne_lat].join(
-        ',',
-    );
+    return [
+        bounds.mode,
+        bounds.sw_lng,
+        bounds.sw_lat,
+        bounds.ne_lng,
+        bounds.ne_lat,
+    ].join(',');
 }
 
 function getLongitudeSpanDegrees(westLongitude, eastLongitude) {
@@ -228,19 +230,6 @@ export function getMarkerRequestBoundsSpan(bounds) {
         latitudeSpan: Math.abs(northLatitude - southLatitude),
         longitudeSpan: getLongitudeSpanDegrees(westLongitude, eastLongitude),
     };
-}
-
-export function markerRequestBoundsAreLoadable(bounds) {
-    const span = getMarkerRequestBoundsSpan(bounds);
-
-    if (!span) {
-        return false;
-    }
-
-    return (
-        span.latitudeSpan <= MAX_MARKER_REQUEST_LATITUDE_SPAN_DEGREES &&
-        span.longitudeSpan <= MAX_MARKER_REQUEST_LONGITUDE_SPAN_DEGREES
-    );
 }
 
 export function getMarkerCoordinate(marker) {
