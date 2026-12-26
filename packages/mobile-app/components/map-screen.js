@@ -48,6 +48,7 @@ import {
 } from './map/directions';
 import { DirectionsRouteSheet } from './map/directions-route-sheet';
 import { DrivingGuidanceOverlay } from './map/driving-guidance-overlay';
+import { DrivingKeepAwake } from './map/driving-keep-awake';
 import {
     DRIVING_MAP_VIEW_PERSPECTIVE,
     DRIVING_MAP_VIEW_ROUTE_OVERVIEW,
@@ -883,6 +884,7 @@ export default function LocationMapScreen({
                 />
                 {screenIsFocused ? (
                     <>
+                        {isDrivingMode ? <DrivingKeepAwake /> : null}
                         {SHOW_MAP_DEBUG_CONTROLS &&
                         process.env.EXPO_PUBLIC_E2E_CORRIDOR_PROBE === '1' ? (
                             <RoadCorridorE2EProbe
