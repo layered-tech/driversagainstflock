@@ -29,8 +29,10 @@ test('moderation requires an authenticated approved OSM user on every endpoint',
     $this->get('/moderation/audit')->assertForbidden();
 });
 test('moderation and operations share permission checked monitoring links', function () {
+    $this->get(route('pulse'))->assertForbidden();
     $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->missing('tools'));
     $this->moderator();
+    $this->get(route('pulse'))->assertForbidden();
     Gate::define('viewPulse', fn (User $user): bool => true);
     Gate::define('viewHorizon', fn (User $user): bool => false);
 
